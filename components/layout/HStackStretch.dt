@@ -10,9 +10,6 @@
     y: Distance = parent.top,
     gap: Distance = 0
 ) {
-    \alias right = x + width;
-    \alias bottom = y + height;
-
     \Children(
         x: prev ? prev.right + gap : x,
         y: y,
@@ -28,8 +25,6 @@
     gap: Distance = 0
 ) {
     \alias width = sum(children.width) + max(0, children.len - 1) * gap;
-    \alias right = x + width;
-    \alias bottom = y + height;
 
     \Children(
         x: prev ? prev.right + gap : x,

@@ -8,18 +8,14 @@
     color: Color = #334155,
     thickness: Distance = 1px
 ) {
-    \let resolved_height = parent.height;
-
     \alias width = thickness;
-    \alias right = x + thickness;
-    \alias bottom = y + resolved_height;
-    \alias height = resolved_height;
+    \alias height = parent.height;
 
     \Rect(
         x: x,
         y: y,
         width: thickness,
-        height: resolved_height,
+        height: height,
         color: color
     )
 }
@@ -33,8 +29,6 @@
     thickness: Distance = 1px
 ) {
     \alias width = thickness;
-    \alias right = x + thickness;
-    \alias bottom = y + height;
 
     \Rect(
         x: x,

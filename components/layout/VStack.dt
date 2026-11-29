@@ -12,15 +12,9 @@
     width: Distance = max(min_width, max(children.width)),
     height: Distance = max(min_height, sum(children.height) + max(0, children.len - 1) * gap)
 ) {
-    \let is_center = align == Align.Center;
-    \let is_right = align == Align.Right;
-
-    \alias right: Distance = x + width;
-    \alias bottom: Distance = y + height;
-
     \Children(
-        x: is_center ? (x + (width - child.width) / 2) : (
-            is_right ? (x + width - child.width) : (
+        x: align == Align.Center ? (x + (width - child.width) / 2) : (
+            align == Align.Right ? (x + width - child.width) : (
                 x
             )
         ),

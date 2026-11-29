@@ -12,8 +12,6 @@
 
     \alias width = only(children.width) + (2 * padding);
     \alias height = only(children.height) + (2 * padding);
-    \alias right = x + width;
-    \alias bottom = y + height;
 
     \Children(
         x: x + padding,
@@ -32,8 +30,6 @@
 
     \alias width = only(children.width) + (2 * padding_x);
     \alias height = only(children.height) + (2 * padding_y);
-    \alias right = x + width;
-    \alias bottom = y + height;
 
     \Children(
         x: x + padding_x,
@@ -51,8 +47,6 @@
 
     \alias width = only(children.width) + (2 * padding_x);
     \alias height = only(children.height);
-    \alias right = x + width;
-    \alias bottom = y + height;
 
     \Children(
         x: x + padding_x,
@@ -70,8 +64,6 @@
 
     \alias width = only(children.width);
     \alias height = only(children.height) + (2 * padding_y);
-    \alias right = x + width;
-    \alias bottom = y + height;
 
     \Children(
         x: x,

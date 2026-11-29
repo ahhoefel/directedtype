@@ -19,11 +19,6 @@
     \state scroll_y: Distance = 0;
     \state scroll_x: Distance = 0;
 
-    \alias left = x;
-    \alias top = y;
-    \alias right = x + width;
-    \alias bottom = y + height;
-
     // 1. Background frame & event capture surface
     \Rect(
         x: x,
@@ -51,14 +46,11 @@
         scroll_y: scroll_y
     );
 
-    \let content_top = y + padding;
-    \let content_left = x + padding;
-
     // 3. Children inherit the clip context and are positioned statically (decoupled from scroll state)
     \Children(
         clip: clip,
-        x: prev ? prev.left : content_left,
-        y: prev ? prev.bottom : content_top
+        x: prev ? prev.left : x + padding,
+        y: prev ? prev.bottom : y + padding
     )
 
     // 4. Dynamic scrollbar

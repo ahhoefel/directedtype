@@ -8,8 +8,6 @@
     x: Distance,
     y: Distance
 ) {
-    \alias right = x;
-    \alias bottom = y + height;
     \alias width = 0px;
 }
 
@@ -19,8 +17,6 @@
     x: Distance,
     y: Distance
 ) {
-    \alias right = x + width;
-    \alias bottom = y;
     \alias height = 0px;
 }
 
@@ -31,6 +27,4 @@
     x: Distance,
     y: Distance
 ) {
-    \alias right = x + width;
-    \alias bottom = y + height;
 }

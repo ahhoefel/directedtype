@@ -13,8 +13,6 @@
     \assert children.len == 1 as "Should have only one child.";
 
     \alias width = only(children.width);
-    \alias right = x + width;
-    \alias bottom = y + height;
 
     \Children(
         x: x,
@@ -29,17 +27,12 @@
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
-    \let available_height = parent.height - (2 * (y - parent.top));
-    \let resolved_height = max(available_height, only(children.height));
-
     \alias width = only(children.width);
-    \alias right = x + width;
-    \alias height = resolved_height;
-    \alias bottom = y + resolved_height;
+    \alias height = max(parent.height - (2 * (y - parent.top)), only(children.height));
 
     \Children(
         x: x,
-        y: y + max(0, (available_height - child.height) / 2)
+        y: y + max(0, (parent.height - (2 * (y - parent.top)) - child.height) / 2)
     )
 }
 
@@ -49,18 +42,13 @@
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
-    \let available_height = parent.height;
-    \let resolved_height = max(available_height, only(children.height));
-
-    \alias width = only(children.width);
-    \alias right = x + width;
-    \alias height = resolved_height;
     \alias y = parent.top;
-    \alias bottom = parent.top + resolved_height;
+    \alias width = only(children.width);
+    \alias height = max(parent.height, only(children.height));
 
     \Children(
         x: x,
-        y: y + max(0, (available_height - child.height) / 2)
+        y: y + max(0, (parent.height - child.height) / 2)
     )
 }
 
@@ -68,19 +56,13 @@
 \Component VCenterUp {
     \assert children.len == 1 as "Should have only one child.";
 
-    \let available_height = parent.height;
-    \let resolved_height = max(available_height, only(children.height));
-
-    \alias width = only(children.width);
-    \alias height = resolved_height;
     \alias x = parent.left;
     \alias y = parent.top;
-    \alias right = x + width;
-    \alias bottom = parent.top + resolved_height;
+    \alias width = only(children.width);
+    \alias height = max(parent.height, only(children.height));
 
     \Children(
         x: x,
-        y: y + max(0, (available_height - child.height) / 2)
+        y: y + max(0, (parent.height - child.height) / 2)
     )
 }
-

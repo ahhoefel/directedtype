@@ -8,22 +8,14 @@
     y: Distance = parent.top
 ) {
     \assert children.len == 1 as "Should have only one child.";
-
-    \let available_width = parent.width - (2 * (x - parent.left));
-    \let inner_width = available_width - (2 * padding);
-    \let available_height = parent.height - (2 * (y - parent.top));
-    \let inner_height = available_height - (2 * padding);
-
-    \alias width = available_width;
-    \alias height = available_height;
-    \alias right = x + width;
-    \alias bottom = y + height;
+    \alias width = parent.width - (2 * (x - parent.left));
+    \alias height = parent.height - (2 * (y - parent.top));
 
     \Children(
         x: x + padding,
         y: y + padding,
-        width: inner_width,
-        height: inner_height
+        width: width - (2 * padding),
+        height: height - (2 * padding)
     )
 }
 
@@ -35,22 +27,14 @@
     y: Distance = parent.top
 ) {
     \assert children.len == 1 as "Should have only one child.";
-
-    \let available_width = parent.width - (2 * (x - parent.left));
-    \let inner_width = available_width - (2 * padding_x);
-    \let available_height = parent.height - (2 * (y - parent.top));
-    \let inner_height = available_height - (2 * padding_y);
-
-    \alias width = available_width;
-    \alias height = available_height;
-    \alias right = x + width;
-    \alias bottom = y + height;
+    \alias width = parent.width - (2 * (x - parent.left));
+    \alias height = parent.height - (2 * (y - parent.top));
 
     \Children(
         x: x + padding_x,
         y: y + padding_y,
-        width: inner_width,
-        height: inner_height
+        width: width - (2 * padding_x),
+        height: height - (2 * padding_y)
     )
 }
 
@@ -61,19 +45,13 @@
     y: Distance = parent.top
 ) {
     \assert children.len == 1 as "Should have only one child.";
-
-    \let available_width = parent.width - (2 * (x - parent.left));
-    \let inner_width = available_width - (2 * padding_x);
-
-    \alias width = available_width;
-    \alias right = x + width;
+    \alias width = parent.width - (2 * (x - parent.left));
     \alias height = only(children.height);
-    \alias bottom = y + height;
 
     \Children(
         x: x + padding_x,
         y: y,
-        width: inner_width
+        width: width - (2 * padding_x)
     )
 }
 
@@ -84,18 +62,12 @@
     y: Distance = parent.top
 ) {
     \assert children.len == 1 as "Should have only one child.";
-
-    \let available_height = parent.height - (2 * (y - parent.top));
-    \let inner_height = available_height - (2 * padding_y);
-
-    \alias height = available_height;
-    \alias bottom = y + height;
+    \alias height = parent.height - (2 * (y - parent.top));
     \alias width = only(children.width);
-    \alias right = x + width;
 
     \Children(
         x: x,
         y: y + padding_y,
-        height: inner_height
+        height: height - (2 * padding_y)
     )
 }
