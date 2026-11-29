@@ -740,5 +740,94 @@ fn test_all_children_depending_on_parent_width_or_multi_level_cycle_rejected() {
     );
 }
 
+#[test]
+fn test_material_paper_four_overloads_and_padding_defaults() {
+    let input = r#"
+    \use "components/layout/Center.dt"
+    \use "components/layout/VCenter.dt"
+    \use "components/layout/PadIn.dt"
+    \use "components/layout/HStackStretch.dt"
+    \use "components/material/Paper.dt"
+    \env font = \Font(family: "Arial", size: 12pt);
+
+    // 1. Both axes top-down via PadIn -> Paper(width, height) -> VCenter -> PadIn(padding_x) -> Text
+    \PadIn(padding: 24px) {
+        \Paper("both_top_down"; elevation: 4, radius: 12px) {
+            \VCenter {
+                \PadIn(padding_x: 20px) {
+                    \Text("wrapped_text";) {
+                        DirectedType lays out documents in a single pass over a DAG.
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Explicit width + height with uniform `padding:` shorthand and Center
+    \Paper("uniform_pad"; x: 10px, y: 10px, width: 200px, height: 100px, padding: 15px) {
+        \Center {
+            \Rect("centered_rect"; width: 50px, height: 30px, color: #3b82f6)
+        }
+    }
+
+    // 3. Width bottom-up, height top-down inside HStackStretch
+    \HStackStretch(height: 120px) {
+        \Paper("height_top_down"; padding: 10px) {
+            \Rect("stretched_rect"; width: 80px, color: #10b981)
+        }
+    }
+
+    // 4. Both axes bottom-up with default 0px padding
+    \Paper("zero_pad_default";) {
+        \Rect(width: 64px, height: 48px, color: #f59e0b)
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile all four Paper overloads ok");
+
+    // 1. both_top_down: PadIn(24px) in 800x600 => 752x552; wrapped_text width = 752 - 40 = 712
+    let both_top_down = compiled.find_by_key(None, &ComponentKey::string("both_top_down")).unwrap();
+    let both_layout = compiled.layout.get_node(both_top_down.id).unwrap();
+    assert_eq!(both_layout.rect.x, 24.0);
+    assert_eq!(both_layout.rect.y, 24.0);
+    assert_eq!(both_layout.rect.width, 752.0);
+    assert_eq!(both_layout.rect.height, 552.0);
+    let wrapped_text = compiled.find_by_key(None, &ComponentKey::string("wrapped_text")).unwrap();
+    let text_layout = compiled.layout.get_node(wrapped_text.id).unwrap();
+    assert_eq!(text_layout.rect.x, 44.0);
+    assert_eq!(text_layout.rect.width, 712.0);
+
+    // 2. uniform_pad: inner bounds = (25, 25, 170, 70), centered 50x30 => x=25+60=85, y=25+20=45
+    let centered_rect = compiled.find_by_key(None, &ComponentKey::string("centered_rect")).unwrap();
+    let centered_layout = compiled.layout.get_node(centered_rect.id).unwrap();
+    assert_eq!(centered_layout.rect.x, 85.0);
+    assert_eq!(centered_layout.rect.y, 45.0);
+
+    // 3. height_top_down: height=120 pushed down, padding=10 => child height=100, paper width=80+20=100
+    let height_td = compiled.find_by_key(None, &ComponentKey::string("height_top_down")).unwrap();
+    let height_td_layout = compiled.layout.get_node(height_td.id).unwrap();
+    assert_eq!(height_td_layout.rect.width, 100.0);
+    assert_eq!(height_td_layout.rect.height, 120.0);
+    let stretched_rect = compiled.find_by_key(None, &ComponentKey::string("stretched_rect")).unwrap();
+    let stretched_layout = compiled.layout.get_node(stretched_rect.id).unwrap();
+    assert_eq!(stretched_layout.rect.height, 100.0);
+
+    // 4. zero_pad_default: default padding is 0px => exact 64x48
+    let zero_pad = compiled.find_by_key(None, &ComponentKey::string("zero_pad_default")).unwrap();
+    let zero_pad_layout = compiled.layout.get_node(zero_pad.id).unwrap();
+    assert_eq!(zero_pad_layout.rect.width, 64.0);
+    assert_eq!(zero_pad_layout.rect.height, 48.0);
+}
+
 
 

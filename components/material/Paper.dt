@@ -7,7 +7,51 @@
     Outlined
 }
 
-// 1. Width Pushed Down: explicit `width` parameter pushed down to single child
+// 1. Both Axes Top-Down: explicit `width` and `height` pushed down to single child
+\Component Paper(
+    width: Distance,
+    height: Distance,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    variant: PaperVariant = PaperVariant.Elevation,
+    elevation: Integer = 1,
+    square: Boolean = false,
+    radius: Distance = 4px,
+    bg: Color = #ffffff,
+    border_color: Color = #0000001f,
+    padding: Distance = 0px,
+    padding_x: Distance = padding,
+    padding_y: Distance = padding
+) {
+    \assert children.len == 1 as "Should have only one child.";
+
+    \Rect(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        color: bg,
+        radius: square ? 0px : radius,
+        border_color: border_color,
+        border_width: variant == PaperVariant.Outlined ? 1px : 0px,
+        shadow: \Shadow(
+            offset_x: 0px,
+            offset_y: (variant == PaperVariant.Outlined || elevation <= 0) ? 0px : (1px + (min(24, elevation) * 0.75px)),
+            blur: (variant == PaperVariant.Outlined || elevation <= 0) ? 0px : (3px + (min(24, elevation) * 1.8px)),
+            spread: 0px,
+            color: (variant == PaperVariant.Outlined || elevation <= 0) ? #00000000 : #0000002e
+        )
+    )
+
+    \Children(
+        x: x + padding_x,
+        y: y + padding_y,
+        width: width - (2 * padding_x),
+        height: height - (2 * padding_y)
+    )
+}
+
+// 2. Width Top-Down, Height Bottom-Up: explicit `width` pushed down, `height` derived from single child
 \Component Paper(
     width: Distance,
     x: Distance = parent.left,
@@ -18,28 +62,13 @@
     radius: Distance = 4px,
     bg: Color = #ffffff,
     border_color: Color = #0000001f,
-    padding_x: Distance = 16px,
-    padding_y: Distance = 16px
+    padding: Distance = 0px,
+    padding_x: Distance = padding,
+    padding_y: Distance = padding
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
-    \let is_outlined = variant == PaperVariant.Outlined;
-    \let eff_elev = is_outlined ? 0 : min(24, max(0, elevation));
-    \let has_shadow = eff_elev > 0;
-    \let resolved_radius = square ? 0 : radius;
-    \let resolved_border_width = is_outlined ? 1px : 0;
-
-    \alias right = x + width;
     \alias height = only(children.height) + (2 * padding_y);
-    \alias bottom = y + height;
-
-    \let paper_shadow = \Shadow(
-        offset_x: 0,
-        offset_y: has_shadow ? (1px + (eff_elev * 0.75px)) : 0,
-        blur: has_shadow ? (3px + (eff_elev * 1.8px)) : 0,
-        spread: 0,
-        color: has_shadow ? #0000002e : #00000000
-    );
 
     \Rect(
         x: x,
@@ -47,22 +76,70 @@
         width: width,
         height: height,
         color: bg,
-        radius: resolved_radius,
+        radius: square ? 0px : radius,
         border_color: border_color,
-        border_width: resolved_border_width,
-        shadow: paper_shadow
+        border_width: variant == PaperVariant.Outlined ? 1px : 0px,
+        shadow: \Shadow(
+            offset_x: 0px,
+            offset_y: (variant == PaperVariant.Outlined || elevation <= 0) ? 0px : (1px + (min(24, elevation) * 0.75px)),
+            blur: (variant == PaperVariant.Outlined || elevation <= 0) ? 0px : (3px + (min(24, elevation) * 1.8px)),
+            spread: 0px,
+            color: (variant == PaperVariant.Outlined || elevation <= 0) ? #00000000 : #0000002e
+        )
     )
-
-    \let inner_width = width - (2 * padding_x);
 
     \Children(
         x: x + padding_x,
         y: y + padding_y,
-        width: inner_width
+        width: width - (2 * padding_x)
     )
 }
 
-// 2. Width Pulled Up: width and height derived bottom-up from single child
+// 3. Width Bottom-Up, Height Top-Down: explicit `height` pushed down, `width` derived from single child
+\Component Paper(
+    height: Distance,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    variant: PaperVariant = PaperVariant.Elevation,
+    elevation: Integer = 1,
+    square: Boolean = false,
+    radius: Distance = 4px,
+    bg: Color = #ffffff,
+    border_color: Color = #0000001f,
+    padding: Distance = 0px,
+    padding_x: Distance = padding,
+    padding_y: Distance = padding
+) {
+    \assert children.len == 1 as "Should have only one child.";
+
+    \alias width = only(children.width) + (2 * padding_x);
+
+    \Rect(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        color: bg,
+        radius: square ? 0px : radius,
+        border_color: border_color,
+        border_width: variant == PaperVariant.Outlined ? 1px : 0px,
+        shadow: \Shadow(
+            offset_x: 0px,
+            offset_y: (variant == PaperVariant.Outlined || elevation <= 0) ? 0px : (1px + (min(24, elevation) * 0.75px)),
+            blur: (variant == PaperVariant.Outlined || elevation <= 0) ? 0px : (3px + (min(24, elevation) * 1.8px)),
+            spread: 0px,
+            color: (variant == PaperVariant.Outlined || elevation <= 0) ? #00000000 : #0000002e
+        )
+    )
+
+    \Children(
+        x: x + padding_x,
+        y: y + padding_y,
+        height: height - (2 * padding_y)
+    )
+}
+
+// 4. Both Axes Bottom-Up: `width` and `height` derived from single child
 \Component Paper(
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -72,29 +149,14 @@
     radius: Distance = 4px,
     bg: Color = #ffffff,
     border_color: Color = #0000001f,
-    padding_x: Distance = 16px,
-    padding_y: Distance = 16px
+    padding: Distance = 0px,
+    padding_x: Distance = padding,
+    padding_y: Distance = padding
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
-    \let is_outlined = variant == PaperVariant.Outlined;
-    \let eff_elev = is_outlined ? 0 : min(24, max(0, elevation));
-    \let has_shadow = eff_elev > 0;
-    \let resolved_radius = square ? 0 : radius;
-    \let resolved_border_width = is_outlined ? 1px : 0;
-
     \alias width = only(children.width) + (2 * padding_x);
-    \alias right = x + width;
     \alias height = only(children.height) + (2 * padding_y);
-    \alias bottom = y + height;
-
-    \let paper_shadow = \Shadow(
-        offset_x: 0,
-        offset_y: has_shadow ? (1px + (eff_elev * 0.75px)) : 0,
-        blur: has_shadow ? (3px + (eff_elev * 1.8px)) : 0,
-        spread: 0,
-        color: has_shadow ? #0000002e : #00000000
-    );
 
     \Rect(
         x: x,
@@ -102,10 +164,16 @@
         width: width,
         height: height,
         color: bg,
-        radius: resolved_radius,
+        radius: square ? 0px : radius,
         border_color: border_color,
-        border_width: resolved_border_width,
-        shadow: paper_shadow
+        border_width: variant == PaperVariant.Outlined ? 1px : 0px,
+        shadow: \Shadow(
+            offset_x: 0px,
+            offset_y: (variant == PaperVariant.Outlined || elevation <= 0) ? 0px : (1px + (min(24, elevation) * 0.75px)),
+            blur: (variant == PaperVariant.Outlined || elevation <= 0) ? 0px : (3px + (min(24, elevation) * 1.8px)),
+            spread: 0px,
+            color: (variant == PaperVariant.Outlined || elevation <= 0) ? #00000000 : #0000002e
+        )
     )
 
     \Children(
@@ -113,4 +181,3 @@
         y: y + padding_y
     )
 }
-
