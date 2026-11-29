@@ -2,54 +2,12 @@
 // Declarative container that geometrically centers its children along both horizontal and vertical axes
 // without clamping offsets when children exceed container bounds.
 
-// 1. Explicit Spatial Bounds CenterNoClamp
 \Component CenterNoClamp(
-    width: Distance,
-    height: Distance,
-    x: Distance,
-    y: Distance
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    width: Distance = parent.width - (2 * (x - parent.left)),
+    height: Distance = parent.height - (2 * (y - parent.top))
 ) {
-    \Children(
-        x: x + (width - child.width) / 2,
-        y: y + (height - child.height) / 2
-    )
-}
-
-// 2. Explicit Dimensions CenterNoClamp (inherits origin from parent container)
-\Component CenterNoClamp(
-    width: Distance,
-    height: Distance
-) {
-    \alias x = parent.left;
-    \alias y = parent.top;
-
-    \Children(
-        x: x + (width - child.width) / 2,
-        y: y + (height - child.height) / 2
-    )
-}
-
-// 3. Fluid Dimensions CenterNoClamp (explicit origin, fills remaining parent space)
-\Component CenterNoClamp(
-    x: Distance,
-    y: Distance
-) {
-    \alias width = parent.width - (2 * (x - parent.left));
-    \alias height = parent.height - (2 * (y - parent.top));
-
-    \Children(
-        x: x + (width - child.width) / 2,
-        y: y + (height - child.height) / 2
-    )
-}
-
-// 4. Fluid Parent-Fitting CenterNoClamp: automatically fits parent container bounds
-\Component CenterNoClamp {
-    \alias x = parent.left;
-    \alias y = parent.top;
-    \alias width = parent.width;
-    \alias height = parent.height;
-
     \Children(
         x: x + (width - child.width) / 2,
         y: y + (height - child.height) / 2

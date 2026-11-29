@@ -3,64 +3,16 @@
 // Anchors the child with minimum left/top alignment when available bounds are smaller than the child,
 // and caps width and height on the lower end by the dimensions of its child.
 
-// 1. Explicit Spatial Bounds Center
 \Component Center(
-    width: Distance,
-    height: Distance,
-    x: Distance,
-    y: Distance
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width)),
+    height: Distance = max(parent.height - (2 * (y - parent.top)), only(children.height))
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
     \Children(
         x: x + max(0, (width - child.width) / 2),
         y: y + max(0, (height - child.height) / 2)
-    )
-}
-
-// 2. Explicit Dimensions Center (inherits origin from parent container)
-\Component Center(
-    width: Distance,
-    height: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias x = parent.left;
-    \alias y = parent.top;
-
-    \Children(
-        x: x + max(0, (width - child.width) / 2),
-        y: y + max(0, (height - child.height) / 2)
-    )
-}
-
-// 3. Fluid Dimensions Center (explicit origin, fills remaining parent space)
-\Component Center(
-    x: Distance,
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias width = max(parent.width - (2 * (x - parent.left)), only(children.width));
-    \alias height = max(parent.height - (2 * (y - parent.top)), only(children.height));
-
-    \Children(
-        x: x + max(0, (parent.width - (2 * (x - parent.left)) - child.width) / 2),
-        y: y + max(0, (parent.height - (2 * (y - parent.top)) - child.height) / 2)
-    )
-}
-
-// 4. Fluid Parent-Fitting Center: automatically fits parent container bounds
-\Component Center {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias x = parent.left;
-    \alias y = parent.top;
-    \alias width = max(parent.width, only(children.width));
-    \alias height = max(parent.height, only(children.height));
-
-    \Children(
-        x: x + max(0, (parent.width - child.width) / 2),
-        y: y + max(0, (parent.height - child.height) / 2)
     )
 }

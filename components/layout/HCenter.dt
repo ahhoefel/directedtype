@@ -4,65 +4,16 @@
 // Anchors the child with minimum left alignment when available width is smaller than the child.
 // Caps width on the lower end by the width of its contents.
 
-// 1. Explicit Width HCenter
 \Component HCenter(
-    width: Distance,
     x: Distance = parent.left,
-    y: Distance = parent.top
+    y: Distance = parent.top,
+    width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width)),
+    height: Distance = parent.bottom - y
 ) {
     \assert children.len == 1 as "Should have only one child.";
-
-    \alias height = parent.height;
 
     \Children(
         x: x + max(0, (width - child.width) / 2),
-        y: y
-    )
-}
-
-// 2. Fluid Width HCenter with explicit origin
-\Component HCenter(
-    x: Distance,
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias width = max(parent.width - (2 * (x - parent.left)), only(children.width));
-    \alias height = parent.height - (2 * (y - parent.top));
-
-    \Children(
-        x: x + max(0, (parent.width - (2 * (x - parent.left)) - child.width) / 2),
-        y: y
-    )
-}
-
-// 3. Fluid Parent-Fitting HCenter with explicit y
-\Component HCenter(
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias x = parent.left;
-    \alias width = max(parent.width, only(children.width));
-    \alias height = parent.height - (2 * (y - parent.top));
-
-    \Children(
-        x: x + max(0, (parent.width - child.width) / 2),
-        y: y
-    )
-}
-
-// 4. Fluid Parent-Fitting HCenter
-\Component HCenter {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias x = parent.left;
-    \alias y = parent.top;
-    \alias width = max(parent.width, only(children.width));
-    \alias height = parent.height;
-
-    \Children(
-        x: x + max(0, (parent.width - child.width) / 2),
         y: y
     )
 }

@@ -461,4 +461,115 @@ fn test_hcenter_wrapping_padout_capped_by_child_width() {
     assert_eq!(rect.rect.width, 480.0);
 }
 
+#[test]
+fn test_hcenter_and_vcenter_inside_2d_padin() {
+    let input_v = r#"
+    \use "components/layout/PadIn.dt"
+    \use "components/layout/VCenter.dt"
+
+    \PadIn(padding: 20px) {
+        \VCenter {
+            \Rect(width: 200px, height: 100px, color: #10b981)
+        }
+    }
+    "#;
+
+    let doc_v = parse(input_v).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled_v = CompiledDocument::compile_with_registry(
+        &doc_v,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok: VCenter inside 2D PadIn");
+
+    let rect_v = compiled_v.layout.nodes.iter().find(|n| n.name == "Rect").expect("rect found");
+    // PadIn(padding: 20px) in 800x600 => x=20, y=20, width=760, height=560
+    // VCenter => x=20, y=20 + (560 - 100)/2 = 250
+    assert_eq!(rect_v.rect.x, 20.0);
+    assert_eq!(rect_v.rect.y, 250.0);
+
+    let input_h = r#"
+    \use "components/layout/PadIn.dt"
+    \use "components/layout/HCenter.dt"
+
+    \PadIn(padding: 20px) {
+        \HCenter {
+            \Rect(width: 200px, height: 100px, color: #3b82f6)
+        }
+    }
+    "#;
+
+    let doc_h = parse(input_h).expect("parse ok");
+    let compiled_h = CompiledDocument::compile_with_registry(
+        &doc_h,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok: HCenter inside 2D PadIn");
+
+    let rect_h = compiled_h.layout.nodes.iter().find(|n| n.name == "Rect").expect("rect found");
+    // HCenter => x=20 + (760 - 200)/2 = 300, y=20
+    assert_eq!(rect_h.rect.x, 300.0);
+    assert_eq!(rect_h.rect.y, 20.0);
+}
+
+#[test]
+fn test_hcenter_y_offset_and_vcenter_x_offset_off_axis_defaults() {
+    let input_h = r#"
+    \use "components/layout/HCenter.dt"
+
+    \HCenter(y: 100px) {
+        \Rect(width: 200px, height: 50px, color: #3b82f6)
+    }
+    "#;
+
+    let doc_h = parse(input_h).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled_h = CompiledDocument::compile_with_registry(
+        &doc_h,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+
+    let hcenter = compiled_h.layout.nodes.iter().find(|n| n.name == "HCenter").expect("HCenter found");
+    // height defaults to parent.bottom - y = 600 - 100 = 500
+    assert_eq!(hcenter.rect.y, 100.0);
+    assert_eq!(hcenter.rect.height, 500.0);
+
+    let input_v = r#"
+    \use "components/layout/VCenter.dt"
+
+    \VCenter(x: 100px) {
+        \Rect(width: 50px, height: 200px, color: #10b981)
+    }
+    "#;
+
+    let doc_v = parse(input_v).expect("parse ok");
+    let compiled_v = CompiledDocument::compile_with_registry(
+        &doc_v,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+
+    let vcenter = compiled_v.layout.nodes.iter().find(|n| n.name == "VCenter").expect("VCenter found");
+    // width defaults to parent.right - x = 800 - 100 = 700
+    assert_eq!(vcenter.rect.x, 100.0);
+    assert_eq!(vcenter.rect.width, 700.0);
+}
+
 

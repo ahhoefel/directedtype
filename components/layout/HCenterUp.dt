@@ -4,65 +4,16 @@
 // Anchors the child with minimum left alignment when available width is smaller than the child.
 // Caps width on the lower end by the width of its contents.
 
-// 1. Explicit Width HCenterUp
 \Component HCenterUp(
-    width: Distance,
     x: Distance = parent.left,
-    y: Distance = parent.top
+    y: Distance = parent.top,
+    width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width))
 ) {
     \assert children.len == 1 as "Should have only one child.";
-
     \alias height = only(children.height);
 
     \Children(
         x: x + max(0, (width - child.width) / 2),
-        y: y
-    )
-}
-
-// 2. Fluid Width HCenterUp with explicit origin
-\Component HCenterUp(
-    x: Distance,
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias width = max(parent.width - (2 * (x - parent.left)), only(children.width));
-    \alias height = only(children.height);
-
-    \Children(
-        x: x + max(0, (parent.width - (2 * (x - parent.left)) - child.width) / 2),
-        y: y
-    )
-}
-
-// 3. Fluid Parent-Fitting HCenterUp with explicit y
-\Component HCenterUp(
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias x = parent.left;
-    \alias width = max(parent.width, only(children.width));
-    \alias height = only(children.height);
-
-    \Children(
-        x: x + max(0, (parent.width - child.width) / 2),
-        y: y
-    )
-}
-
-// 4. Fluid Parent-Fitting HCenterUp
-\Component HCenterUp {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias x = parent.left;
-    \alias y = parent.top;
-    \alias width = max(parent.width, only(children.width));
-    \alias height = only(children.height);
-
-    \Children(
-        x: x + max(0, (parent.width - child.width) / 2),
         y: y
     )
 }

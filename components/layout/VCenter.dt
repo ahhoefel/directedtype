@@ -4,65 +4,16 @@
 // Anchors the child with minimum top alignment when available height is smaller than the child.
 // Caps height on the lower end by the height of its contents.
 
-// 1. Explicit Height VCenter
 \Component VCenter(
-    height: Distance,
     x: Distance = parent.left,
-    y: Distance = parent.top
+    y: Distance = parent.top,
+    width: Distance = parent.right - x,
+    height: Distance = max(parent.height - (2 * (y - parent.top)), only(children.height))
 ) {
     \assert children.len == 1 as "Should have only one child.";
-
-    \alias width = parent.width;
 
     \Children(
         x: x,
         y: y + max(0, (height - child.height) / 2)
-    )
-}
-
-// 2. Fluid Height VCenter with explicit origin
-\Component VCenter(
-    x: Distance,
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias width = parent.width - (2 * (x - parent.left));
-    \alias height = max(parent.height - (2 * (y - parent.top)), only(children.height));
-
-    \Children(
-        x: x,
-        y: y + max(0, (parent.height - (2 * (y - parent.top)) - child.height) / 2)
-    )
-}
-
-// 3. Fluid Parent-Fitting VCenter with explicit x
-\Component VCenter(
-    x: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias y = parent.top;
-    \alias width = parent.width - (2 * (x - parent.left));
-    \alias height = max(parent.height, only(children.height));
-
-    \Children(
-        x: x,
-        y: y + max(0, (parent.height - child.height) / 2)
-    )
-}
-
-// 4. Fluid Parent-Fitting VCenter
-\Component VCenter {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias x = parent.left;
-    \alias y = parent.top;
-    \alias width = parent.width;
-    \alias height = max(parent.height, only(children.height));
-
-    \Children(
-        x: x,
-        y: y + max(0, (parent.height - child.height) / 2)
     )
 }

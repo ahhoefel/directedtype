@@ -139,11 +139,11 @@ fn test_extract_all_components_catalog_and_scoped_xrefs() {
         Some(font_comp.anchor.as_str())
     );
 
-    // 5. Center.dt overload with zero parameters and single child (`{ . }`), plus material Switch (`<= 1`) and VDivider (`== 0`)
+    // 5. Center.dt single definition with optional parameters and single child (`{ . }`), plus material HDivider (`<= 1`) and VDivider (`== 0`)
     let center_mod = find_mod("components/layout/Center.dt");
     assert_eq!(
-        format_overload_signature("Center", center_mod.components[0].overloads.last().unwrap()),
-        "\\Component Center() { . }"
+        format_overload_signature("Center", &center_mod.components[0].overloads[0]),
+        "\\Component Center(...) { . }"
     );
     let mat_div_mod = find_mod("components/material/Divider.dt");
     let mat_hdiv = mat_div_mod.components.iter().find(|c| c.name == "HDivider").unwrap();
