@@ -231,3 +231,108 @@ fn test_padin_assertion_rejects_multiple_children() {
         other => panic!("expected CompileError::AssertionFailed, got {:?}", other),
     }
 }
+
+#[test]
+fn test_padin_horizontal_inside_material_card() {
+    let input = r#"
+    \use {Card} from "components/material/Card.dt"
+    \use "components/layout/PadIn.dt"
+    \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
+
+    \Card(x: 60px, y: 60px, width: 400px, padding_x: 16px, padding_y: 12px) {
+        \PadIn(padding_x: 20px) {
+            \Text {
+                DirectedType lays out documents in a single pass over a directed acyclic graph.
+            }
+        }
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+
+    let padin = compiled.layout.nodes.iter().find(|n| n.name == "PadIn").expect("PadIn found");
+    let text = compiled.layout.nodes.iter().find(|n| n.name == "Text").expect("Text found");
+
+    // Card inner width = 400 - 32 = 368, x = 60 + 16 = 76
+    assert_eq!(padin.rect.x, 76.0);
+    assert_eq!(padin.rect.width, 368.0);
+    // Text inside PadIn(padding_x: 20px): x = 76 + 20 = 96, width = 368 - 40 = 328
+    assert_eq!(text.rect.x, 96.0);
+    assert_eq!(text.rect.width, 328.0);
+    assert_eq!(padin.rect.height, text.rect.height);
+}
+
+#[test]
+fn test_padin_nested_inside_padin() {
+    let input = r#"
+    \use "components/layout/PadIn.dt"
+
+    \PadIn(padding: 20px) {
+        \PadIn(padding: 10px) {
+            \Rect(color: #3b82f6)
+        }
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+
+    let rect = compiled.layout.nodes.iter().find(|n| n.name == "Rect").expect("Rect found");
+    assert_eq!(rect.rect.x, 30.0);
+    assert_eq!(rect.rect.y, 30.0);
+    assert_eq!(rect.rect.width, 740.0);
+    assert_eq!(rect.rect.height, 540.0);
+}
+
+#[test]
+fn test_padin_explicit_width_inside_padout_no_cycle() {
+    let input = r#"
+    \use "components/layout/PadIn.dt"
+    \use "components/layout/PadOut.dt"
+    \env font = \Font(family: "Arial", size: 12pt);
+
+    \PadOut(padding: 16px) {
+        \PadIn(padding_x: 20px, width: 240px) {
+            \Text {
+                Hello world!
+            }
+        }
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok: explicit width on PadIn must not depend on parent.width");
+
+    let padout = compiled.layout.nodes.iter().find(|n| n.name == "PadOut").expect("PadOut found");
+    let text = compiled.layout.nodes.iter().find(|n| n.name == "Text").expect("Text found");
+    assert_eq!(padout.rect.width, 272.0); // 240 + 32
+    assert_eq!(text.rect.width, 200.0);   // 240 - 40
+}
