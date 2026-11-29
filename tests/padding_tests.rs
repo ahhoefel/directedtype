@@ -336,3 +336,121 @@ fn test_padin_explicit_width_inside_padout_no_cycle() {
     assert_eq!(padout.rect.width, 272.0); // 240 + 32
     assert_eq!(text.rect.width, 200.0);   // 240 - 40
 }
+
+#[test]
+fn test_padout_vertical_passthrough_inside_material_card() {
+    let input = r#"
+    \use {Card} from "components/material/Card.dt"
+    \use "components/layout/PadOut.dt"
+    \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
+
+    \Card(x: 60px, y: 60px, width: 400px, padding_x: 16px) {
+        \PadOut(padding_y: 32px) {
+            \Text {
+                DirectedType lays out documents in a single pass over a directed acyclic graph.
+            }
+        }
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok: PadOut(padding_y:) accepts width pushed by Card");
+
+    let card = compiled.layout.nodes.iter().find(|n| n.name == "Card").expect("Card found");
+    let padout = compiled.layout.nodes.iter().find(|n| n.name == "PadOut").expect("PadOut found");
+    let text = compiled.layout.nodes.iter().find(|n| n.name == "Text").expect("Text found");
+
+    // Card inner width = 400 - 32 = 368; PadOut passes width straight to Text
+    assert_eq!(padout.rect.width, 368.0);
+    assert_eq!(text.rect.width, 368.0);
+    assert_eq!(text.rect.y, 60.0 + 32.0);
+    assert_eq!(padout.rect.height, text.rect.height + 64.0);
+    assert_eq!(card.rect.height, text.rect.height + 64.0);
+}
+
+#[test]
+fn test_padin_horizontal_composing_with_padout_vertical() {
+    let input = r#"
+    \use "components/layout/PadIn.dt"
+    \use "components/layout/PadOut.dt"
+    \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
+
+    \PadIn(padding_x: 20px) {
+        \PadOut(padding_y: 16px) {
+            \Text {
+                DirectedType lays out documents in a single pass over a directed acyclic graph.
+            }
+        }
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        400.0,
+        300.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok: PadIn(padding_x:) composes with PadOut(padding_y:)");
+
+    let padin = compiled.layout.nodes.iter().find(|n| n.name == "PadIn").expect("PadIn found");
+    let padout = compiled.layout.nodes.iter().find(|n| n.name == "PadOut").expect("PadOut found");
+    let text = compiled.layout.nodes.iter().find(|n| n.name == "Text").expect("Text found");
+
+    assert_eq!(padin.rect.width, 400.0);
+    assert_eq!(padout.rect.width, 360.0);
+    assert_eq!(text.rect.width, 360.0);
+    assert_eq!(text.rect.x, 20.0);
+    assert_eq!(text.rect.y, 16.0);
+    assert_eq!(padout.rect.height, text.rect.height + 32.0);
+    assert_eq!(padin.rect.height, text.rect.height + 32.0);
+}
+
+#[test]
+fn test_padout_horizontal_passthrough_inside_hstack_stretch() {
+    let input = r#"
+    \use "components/layout/HStackStretch.dt"
+    \use "components/layout/PadOut.dt"
+
+    \HStackStretch(height: 120px) {
+        \PadOut(padding_x: 16px) {
+            \Rect(width: 80px, color: #3b82f6)
+        }
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok: PadOut(padding_x:) accepts height pushed by HStackStretch");
+
+    let hstack = compiled.layout.nodes.iter().find(|n| n.name == "HStackStretch").expect("HStackStretch found");
+    let padout = compiled.layout.nodes.iter().find(|n| n.name == "PadOut").expect("PadOut found");
+    let rect = compiled.layout.nodes.iter().find(|n| n.name == "Rect").expect("Rect found");
+
+    assert_eq!(rect.rect.x, 16.0);
+    assert_eq!(rect.rect.width, 80.0);
+    assert_eq!(rect.rect.height, 120.0);
+    assert_eq!(padout.rect.width, 112.0);
+    assert_eq!(padout.rect.height, 120.0);
+    assert_eq!(hstack.rect.width, 112.0);
+}

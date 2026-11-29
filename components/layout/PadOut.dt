@@ -1,6 +1,6 @@
 // DirectedType Standard Component Library: PadOut
 // Outward/bottom-up padding container: sizes itself by adding margins to its single child's bounds.
-// Does NOT push width or height down into child.
+// 1D overloads also support top-down pass-through on the unpadded axis when `width` or `height` is supplied.
 
 // 1. 2D Uniform Outward Padding
 \Component PadOut(
@@ -54,7 +54,25 @@
     )
 }
 
-// 4. 1D Vertical Outward Padding (horizontal is child's width)
+// 4. 1D Horizontal Outward Padding with top-down height pass-through
+\Component PadOut(
+    padding_x: Distance,
+    height: Distance,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \assert children.len == 1 as "Should have only one child.";
+
+    \alias width = only(children.width) + (2 * padding_x);
+
+    \Children(
+        x: x + padding_x,
+        y: y,
+        height: height
+    )
+}
+
+// 5. 1D Vertical Outward Padding (horizontal is child's width)
 \Component PadOut(
     padding_y: Distance,
     x: Distance = parent.left,
@@ -68,5 +86,23 @@
     \Children(
         x: x,
         y: y + padding_y
+    )
+}
+
+// 6. 1D Vertical Outward Padding with top-down width pass-through
+\Component PadOut(
+    padding_y: Distance,
+    width: Distance,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \assert children.len == 1 as "Should have only one child.";
+
+    \alias height = only(children.height) + (2 * padding_y);
+
+    \Children(
+        x: x,
+        y: y + padding_y,
+        width: width
     )
 }
