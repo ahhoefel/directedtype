@@ -8,7 +8,7 @@
 \Window(min_width: 480px)
 
 \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt)
-\env paragraph_style = \ParagraphStyle(align: Align.Justify)
+\env paragraph_style = \ParagraphStyle(align: Align.Justify, min_width: 8em)
 \Paper(
     x: 60px,
     y: 60px, 

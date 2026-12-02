@@ -7,6 +7,8 @@
 * **Compile-Time DAG Flow Checks & Cycle Diagnostics**: Find ways to compile-time check DAG flow compatibility. For example, does wrapping a top-down sized component with `\PadOut` produce a clear error? Identify component combinations that conflict or need clearer diagnostics explaining why certain component pairs cannot compose.
 * **Optional Types for `Timer` & `Handler`**: Consider wrapping `Timer` and `Handler` in an explicit optional type (`Option<Timer>`, `Option<Handler>`) rather than relying on `unset` sentinels and special-cased truthiness guards.
 * **Cross-Page References & Table of Contents Ergonomics**: Evaluate how forward page-number references (e.g. auto-generated Tables of Contents, indices, and cross-references) should work alongside `\PageValue`, `\PageList`, `\Deposit`, and `\Collect` — specifically how much should remain pure `.dt` markup versus companion/application logic.
+* Introduce a LazyDistance type that will capture typographic units at literal site and can later be coerced (explicitly) into a distance in the 
+context of an env font.
 
 ### 2. Compiler Architecture & Modularity ([docs/designs/compiler_modularity.md](file:///Users/hoefel/dev/directedtype/docs/designs/compiler_modularity.md))
 *(Note: The core compiler modules have grown well past the sizes in the original design doc — `typecheck.rs` ~4.1k lines, `rewrite.rs` ~3.3k, `schema.rs` ~2.5k, `component.rs` ~2.5k, `eval.rs` ~2.2k, `builtins/mod.rs` ~1.9k, `builtins/pagination.rs` ~1.7k — making this refactor increasingly high-leverage.)*
