@@ -1,5 +1,6 @@
 use crate::ast::{
-    ComponentDef, EnumDef, Expr, Ident, Literal, MemberAccessExpr,
+    BinaryExpr, BinaryOp, ComponentDef, DistanceUnit, EnumDef, Expr, Ident, Literal,
+    MemberAccessExpr,
 };
 use crate::compiler::error::CompileError;
 use crate::compiler::expand::builtins::{
@@ -196,6 +197,33 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
                     .entry(pname.to_string())
                     .or_insert_with(|| default_paragraph_style_port_expr(pname, span));
             }
+        }
+
+        if state.elem.ports.iter().any(|p| p.name.as_str() == "min_width") {
+            let self_ident = Expr::Ident(Ident::from_node(state.node_id, span));
+            let nonneg_min_w = Expr::Binary(BinaryExpr {
+                op: BinaryOp::Ge,
+                left: std::sync::Arc::new(Expr::MemberAccess(MemberAccessExpr {
+                    target: std::sync::Arc::new(self_ident),
+                    member: Ident::new("min_width", span),
+                    span,
+                })),
+                right: std::sync::Arc::new(Expr::Literal(Literal::Distance(
+                    0.0,
+                    DistanceUnit::Px,
+                    span,
+                ))),
+                span,
+            });
+            state
+                .doc
+                .push_layout_assert(crate::compiler::expanded::LayoutAssert {
+                    owner: state.node_id,
+                    condition: nonneg_min_w,
+                    message: Some("ParagraphStyle min_width must be non-negative".to_string()),
+                    span,
+                    is_implicit: false,
+                });
         }
 
         Ok(())

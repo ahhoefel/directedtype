@@ -417,12 +417,12 @@ fn test_4c_state_combination_cap_warning_and_strict_error() {
 }
 
 // ============================================================================
-// Step 4D: Text.min_width, ParagraphStyle.min_width, implicit non-negativity
+// Step 4D: ParagraphStyle.min_width & implicit non-negativity
 // ============================================================================
 
 #[test]
-fn test_4d_text_and_paragraph_style_min_width_and_implicit_nonneg() {
-    // 1. Constrained Text with min_width: 180px vs available 160px fails, 150px passes
+fn test_4d_paragraph_style_min_width_and_implicit_nonneg() {
+    // 1. Constrained Text with ParagraphStyle(min_width: 180px) vs available 160px fails, 150px passes
     let text_min_fail = r#"
     \use {Paper} from "components/material/Paper.dt"
     \use "components/layout/PadIn.dt"
@@ -430,7 +430,7 @@ fn test_4d_text_and_paragraph_style_min_width_and_implicit_nonneg() {
     \Window(min_width: 400px)
     \Paper(x: 0px, y: 0px, width: window.width, padding_x: 100px) {
         \PadIn(padding_x: 20px) {
-            \Text(min_width: 180px) {
+            \Text(paragraph_style: \ParagraphStyle(min_width: 180px)) {
                 Narrow card body that still demands at least 180px.
             }
         }
@@ -454,7 +454,7 @@ fn test_4d_text_and_paragraph_style_min_width_and_implicit_nonneg() {
     \Window(min_width: 400px)
     \Paper(x: 0px, y: 0px, width: window.width, padding_x: 100px) {
         \PadIn(padding_x: 20px) {
-            \Text(min_width: 150px) {
+            \Text(paragraph_style: \ParagraphStyle(min_width: 150px)) {
                 Narrow card body comfortably wider than 150px.
             }
         }
@@ -482,21 +482,52 @@ fn test_4d_text_and_paragraph_style_min_width_and_implicit_nonneg() {
         ),
     }
 
-    // 3. Explicit Text.min_width overrides ParagraphStyle.min_width
+    // 3. Per-Text paragraph_style overrides ambient \env paragraph_style.min_width,
+    //    and direct \Text(min_width: ...) is rejected (min_width lives exclusively on ParagraphStyle)
     let override_pass = r#"
     \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
-    \env paragraph_style = \ParagraphStyle(min_width: 500px);
+    \let wide_style = \ParagraphStyle(min_width: 500px);
+    \env paragraph_style = wide_style;
     \Window(min_width: 200px)
-    \Text(x: 0px, y: 0px, width: window.width, min_width: 80px) {
-        Explicit min_width overrides ParagraphStyle.
+    \Text(
+        x: 0px,
+        y: 0px,
+        width: window.width,
+        paragraph_style: \ParagraphStyle(paragraph_style: wide_style, min_width: 80px)
+    ) {
+        Derived ParagraphStyle overrides ambient min_width.
     }
     "#;
     assert!(compile_default(override_pass, 800.0, 600.0).is_ok());
 
+    let direct_text_min_width = r#"
+    \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
+    \Text(x: 0px, y: 0px, width: 200px, min_width: 80px) {
+        Direct min_width on Text is rejected.
+    }
+    "#;
+    assert!(
+        compile_default(direct_text_min_width, 800.0, 600.0).is_err(),
+        "Text should not accept min_width directly"
+    );
+
+    let neg_para_min_width = r#"
+    \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
+    \env paragraph_style = \ParagraphStyle(min_width: -10px);
+    \Text(x: 0px, y: 0px, width: 200px) {
+        Negative ParagraphStyle min_width is rejected.
+    }
+    "#;
+    assert!(matches!(
+        compile_default(neg_para_min_width, 800.0, 600.0),
+        Err(CompileError::LayoutAssertionViolated { .. })
+    ));
+
     // 4. Unconstrained Text (no width constraint) emits neither error nor non-geometric warning
     let unconstrained_text = r#"
     \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
-    \Text(x: 0px, y: 0px, min_width: 500px) {
+    \env paragraph_style = \ParagraphStyle(min_width: 500px);
+    \Text(x: 0px, y: 0px) {
         Short
     }
     "#;
