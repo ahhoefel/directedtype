@@ -2,7 +2,8 @@ use crate::ast::{ElementNode, EnumDef, Expr, Ident, Item, MemberAccessExpr, Symb
 use crate::compiler::error::CompileError;
 use crate::compiler::expand::builtins::{
     static_type_from_canonical_name, BuiltinChildren, BuiltinDefault, SpecialBuiltinSpec,
-    DEFAULT_WINDOW_DPI, DEFAULT_WINDOW_HSCROLL, DEFAULT_WINDOW_VSCROLL,
+    DEFAULT_WINDOW_DPI, DEFAULT_WINDOW_HSCROLL, DEFAULT_WINDOW_MIN_HEIGHT,
+    DEFAULT_WINDOW_MIN_WIDTH, DEFAULT_WINDOW_VSCROLL,
 };
 use crate::compiler::expand::context::{EnvEntry, LexicalBinding};
 use crate::compiler::expand::rewrite::default_expr_for_state_with_enums;
@@ -18,6 +19,8 @@ pub const WINDOW_SPEC: SpecialBuiltinSpec = SpecialBuiltinSpec {
         ("vscroll", "Boolean"),
         ("hscroll", "Boolean"),
         ("dpi", "Float"),
+        ("min_width", "Distance"),
+        ("min_height", "Distance"),
     ],
     required_ports: &[],
     default_ports: &[
@@ -25,6 +28,8 @@ pub const WINDOW_SPEC: SpecialBuiltinSpec = SpecialBuiltinSpec {
         ("vscroll", BuiltinDefault::Bool(DEFAULT_WINDOW_VSCROLL)),
         ("hscroll", BuiltinDefault::Bool(DEFAULT_WINDOW_HSCROLL)),
         ("dpi", BuiltinDefault::Float(DEFAULT_WINDOW_DPI)),
+        ("min_width", BuiltinDefault::Px(DEFAULT_WINDOW_MIN_WIDTH)),
+        ("min_height", BuiltinDefault::Px(DEFAULT_WINDOW_MIN_HEIGHT)),
     ],
     output_ports: &[
         ("x", "Distance"),
@@ -87,6 +92,8 @@ pub(in crate::compiler::expand) fn init_window_and_top_level_declarations(
         "right".to_string(),
         "bottom".to_string(),
         "dpi".to_string(),
+        "min_width".to_string(),
+        "min_height".to_string(),
     ];
 
     // Pre-register top-level Window declaration

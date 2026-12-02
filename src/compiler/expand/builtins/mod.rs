@@ -110,6 +110,8 @@ impl BuiltinDefault {
 pub const DEFAULT_WINDOW_DPI: f64 = 96.0;
 pub const DEFAULT_WINDOW_VSCROLL: bool = true;
 pub const DEFAULT_WINDOW_HSCROLL: bool = true;
+pub const DEFAULT_WINDOW_MIN_WIDTH: f64 = 0.0;
+pub const DEFAULT_WINDOW_MIN_HEIGHT: f64 = 0.0;
 pub const DEFAULT_BORDER_COLOR: &str = "#000000";
 pub const DEFAULT_OUTLINE_LEVEL: i64 = 1;
 pub const DEFAULT_OPACITY: f64 = 1.0;

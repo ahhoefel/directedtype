@@ -526,6 +526,9 @@ impl CompiledDocument {
 
     /// Updates the ambient window dimensions (`window.width`, `window.height`, `window.right`, `window.bottom`)
     /// and incrementally re-evaluates all downstream layout variables.
+    ///
+    /// If `\Window(min_width: ...)` or `\Window(min_height: ...)` was declared, `window.width`
+    /// and `window.height` remain clamped to at least those declared floors.
     pub fn resize_window(
         &mut self,
         window_width: f64,
@@ -538,19 +541,37 @@ impl CompiledDocument {
         let bottom_id = VarId::new(NodeId::WINDOW, "bottom");
         let px = crate::ast::DistanceUnit::Px;
 
-        let width_expr =
-            crate::ast::Expr::Literal(crate::ast::Literal::Distance(window_width, px, window_span));
-        let height_expr = crate::ast::Expr::Literal(crate::ast::Literal::Distance(
-            window_height,
-            px,
-            window_span,
-        ));
+        let has_min_width = self.expanded.window_ports.contains_key("min_width");
+        let has_min_height = self.expanded.window_ports.contains_key("min_height");
+
+        let width_expr = if has_min_width {
+            crate::compiler::graph::clamped_window_dim_expr(window_width, "min_width", window_span)
+        } else {
+            crate::ast::Expr::Literal(crate::ast::Literal::Distance(window_width, px, window_span))
+        };
+        let height_expr = if has_min_height {
+            crate::compiler::graph::clamped_window_dim_expr(
+                window_height,
+                "min_height",
+                window_span,
+            )
+        } else {
+            crate::ast::Expr::Literal(crate::ast::Literal::Distance(
+                window_height,
+                px,
+                window_span,
+            ))
+        };
         self.layout.graph = None;
         let graph_mut = std::sync::Arc::make_mut(&mut self.graph);
         graph_mut.update_variable_equation(&width_id, width_expr.clone());
         graph_mut.update_variable_equation(&height_id, height_expr.clone());
-        graph_mut.update_variable_equation(&right_id, width_expr);
-        graph_mut.update_variable_equation(&bottom_id, height_expr);
+        if !has_min_width {
+            graph_mut.update_variable_equation(&right_id, width_expr);
+        }
+        if !has_min_height {
+            graph_mut.update_variable_equation(&bottom_id, height_expr);
+        }
         self.layout.graph = Some(std::sync::Arc::clone(&self.graph));
 
         let dirty_roots = [width_id, height_id, right_id, bottom_id];
@@ -565,6 +586,26 @@ impl CompiledDocument {
         update_resolved_layout(&mut self.layout, &self.expanded, &changed);
 
         Ok(changed)
+    }
+
+    /// Returns the resolved `\Window(min_width: ...)` floor in logical pixels (`0.0` if unset).
+    pub fn window_min_width(&self) -> f64 {
+        self.layout
+            .values
+            .get(&VarId::new(NodeId::WINDOW, "min_width"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(crate::compiler::expand::builtins::DEFAULT_WINDOW_MIN_WIDTH)
+            .max(0.0)
+    }
+
+    /// Returns the resolved `\Window(min_height: ...)` floor in logical pixels (`0.0` if unset).
+    pub fn window_min_height(&self) -> f64 {
+        self.layout
+            .values
+            .get(&VarId::new(NodeId::WINDOW, "min_height"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(crate::compiler::expand::builtins::DEFAULT_WINDOW_MIN_HEIGHT)
+            .max(0.0)
     }
 
     /// Returns the current resolved layout.

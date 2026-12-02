@@ -286,6 +286,24 @@ pub fn build_variable_graph_with_window(
     )
 }
 
+/// Builds the layout expression `max(<dim_px>px, window.<min_port>)` used when
+/// `\Window(min_width: ...)` or `\Window(min_height: ...)` is declared.
+pub fn clamped_window_dim_expr(dim_px: f64, min_port: &str, span: Span) -> Expr {
+    let min_ref = Expr::MemberAccess(MemberAccessExpr {
+        target: std::sync::Arc::new(Expr::Ident(Ident::from_node(NodeId::WINDOW, span))),
+        member: Ident::new(min_port, span),
+        span,
+    });
+    Expr::Call(CallExpr {
+        callee: Ident::new("max", span),
+        args: vec![
+            Expr::Literal(Literal::Distance(dim_px, DistanceUnit::Px, span)),
+            min_ref,
+        ],
+        span,
+    })
+}
+
 /// Builds a `VariableGraph` from an `ExpandedDocument` with explicit viewport dimensions and default DPI.
 pub fn build_variable_graph_with_window_and_dpi(
     doc: &ExpandedDocument,
@@ -314,16 +332,57 @@ pub fn build_variable_graph_with_window_and_dpi(
         Expr::Literal(Literal::Integer(0, window_span)),
         window_span,
     );
+    let has_min_width = doc.window_ports.contains_key("min_width");
+    let has_min_height = doc.window_ports.contains_key("min_height");
+
     graph.add_variable(
-        VarId::new(NodeId::WINDOW, "width"),
-        Expr::Literal(Literal::Distance(window_width, DistanceUnit::Px, window_span)),
+        VarId::new(NodeId::WINDOW, "min_width"),
+        Expr::Literal(Literal::Distance(
+            crate::compiler::expand::builtins::DEFAULT_WINDOW_MIN_WIDTH,
+            DistanceUnit::Px,
+            window_span,
+        )),
         window_span,
     );
     graph.add_variable(
-        VarId::new(NodeId::WINDOW, "height"),
-        Expr::Literal(Literal::Distance(window_height, DistanceUnit::Px, window_span)),
+        VarId::new(NodeId::WINDOW, "min_height"),
+        Expr::Literal(Literal::Distance(
+            crate::compiler::expand::builtins::DEFAULT_WINDOW_MIN_HEIGHT,
+            DistanceUnit::Px,
+            window_span,
+        )),
         window_span,
     );
+    let width_expr = if has_min_width {
+        clamped_window_dim_expr(window_width, "min_width", window_span)
+    } else {
+        Expr::Literal(Literal::Distance(window_width, DistanceUnit::Px, window_span))
+    };
+    let height_expr = if has_min_height {
+        clamped_window_dim_expr(window_height, "min_height", window_span)
+    } else {
+        Expr::Literal(Literal::Distance(window_height, DistanceUnit::Px, window_span))
+    };
+    let right_expr = if has_min_width {
+        Expr::MemberAccess(MemberAccessExpr {
+            target: std::sync::Arc::new(Expr::Ident(Ident::from_node(NodeId::WINDOW, window_span))),
+            member: Ident::new("width", window_span),
+            span: window_span,
+        })
+    } else {
+        Expr::Literal(Literal::Distance(window_width, DistanceUnit::Px, window_span))
+    };
+    let bottom_expr = if has_min_height {
+        Expr::MemberAccess(MemberAccessExpr {
+            target: std::sync::Arc::new(Expr::Ident(Ident::from_node(NodeId::WINDOW, window_span))),
+            member: Ident::new("height", window_span),
+            span: window_span,
+        })
+    } else {
+        Expr::Literal(Literal::Distance(window_height, DistanceUnit::Px, window_span))
+    };
+    graph.add_variable(VarId::new(NodeId::WINDOW, "width"), width_expr, window_span);
+    graph.add_variable(VarId::new(NodeId::WINDOW, "height"), height_expr, window_span);
     graph.add_variable(
         VarId::new(NodeId::WINDOW, "dpi"),
         Expr::Literal(Literal::Float(default_dpi, window_span)),
@@ -344,16 +403,8 @@ pub fn build_variable_graph_with_window_and_dpi(
         Expr::Literal(Literal::Distance(0.0, DistanceUnit::Px, window_span)),
         window_span,
     );
-    graph.add_variable(
-        VarId::new(NodeId::WINDOW, "right"),
-        Expr::Literal(Literal::Distance(window_width, DistanceUnit::Px, window_span)),
-        window_span,
-    );
-    graph.add_variable(
-        VarId::new(NodeId::WINDOW, "bottom"),
-        Expr::Literal(Literal::Distance(window_height, DistanceUnit::Px, window_span)),
-        window_span,
-    );
+    graph.add_variable(VarId::new(NodeId::WINDOW, "right"), right_expr, window_span);
+    graph.add_variable(VarId::new(NodeId::WINDOW, "bottom"), bottom_expr, window_span);
 
     for (port_name, expr) in &doc.window_ports {
         if matches!(expr, Expr::ExprDef(_))

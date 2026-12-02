@@ -184,7 +184,7 @@ pub enum CompileError {
         span: Span,
     },
 
-    #[error("Disallowed property '{port}' on \\Window. Ambient spatial geometry and arbitrary custom properties cannot be set on \\Window; only viewer runtime control properties ('title', 'dpi', 'vscroll', 'hscroll') are supported{}", .span.format_location_suffix())]
+    #[error("Disallowed property '{port}' on \\Window. Ambient spatial geometry and arbitrary custom properties cannot be set on \\Window; only viewer runtime control properties ('title', 'dpi', 'vscroll', 'hscroll', 'min_width', 'min_height') are supported{}", .span.format_location_suffix())]
     DisallowedWindowPort {
         port: String,
         span: Span,

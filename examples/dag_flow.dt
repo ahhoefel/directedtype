@@ -1,0 +1,32 @@
+
+\use {Paper} from "components/material/Paper.dt"   
+\use {PadIn} from "components/layout/PadIn.dt"       
+\use {PadOut} from "components/layout/PadOut.dt"       
+\use {VCenter} from "components/layout/VCenter.dt"       
+\use {Align} from "components/Align.dt"
+
+\Window(min_width: 480px)
+
+\env font = \Font(family: "Arial", size: 14pt, line_height: 18pt)
+\env paragraph_style = \ParagraphStyle(align: Align.Justify)
+\Paper(
+    x: 60px,
+    y: 60px, 
+    width: window.width * 0.5,
+    height: max(window.height * 0.5, c.height),
+    elevation: 4) {
+     \VCenter {
+        \let c = \PadIn(padding_x: 32px) {
+            \PadOut(padding_y: 32px) {
+                \Text {
+                    Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+                    Mauris pellentesque gravida sagittis.
+                    Aenean eget nulla iaculis, tristique tortor in, 
+                    laoreet nisi. Vestibulum consectetur, augue eget
+                    rutrum tristique, nisl diam lobortis ex, id gravida
+                    mauris diam et magna.
+                }
+            }
+        }
+    }
+}

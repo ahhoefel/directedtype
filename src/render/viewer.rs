@@ -458,7 +458,7 @@ impl ViewerApp {
     /// Sets the vertical scroll offset directly.
     pub fn set_scroll_y(&mut self, y: f64) {
         self.pending_scroll = None;
-        if !self.is_vscroll_enabled() {
+        if !self.is_vscroll_active() {
             self.scroll_y = 0.0;
             return;
         }
@@ -477,7 +477,7 @@ impl ViewerApp {
     /// Sets the horizontal scroll offset directly.
     pub fn set_scroll_x(&mut self, x: f64) {
         self.pending_scroll = None;
-        if !self.is_hscroll_enabled() {
+        if !self.is_hscroll_active() {
             self.scroll_x = 0.0;
             return;
         }
@@ -716,7 +716,7 @@ impl ViewerApp {
             // Window document scrolling occurs only if not handled by an inner container:
             if !handled {
                 let mut changed = false;
-                if self.is_vscroll_enabled() || self.zoom > 1.001 {
+                if self.is_vscroll_active() {
                     let max_scroll = self.max_scroll_y(viewport_h);
                     let old_scroll = self.scroll_y;
                     self.scroll_y = (self.scroll_y - doc_delta_y).clamp(0.0, max_scroll);
@@ -724,7 +724,7 @@ impl ViewerApp {
                         changed = true;
                     }
                 }
-                if self.is_hscroll_enabled() || self.zoom > 1.001 {
+                if self.is_hscroll_active() {
                     let max_scroll_x = self.max_scroll_x(canvas_w);
                     let old_scroll_x = self.scroll_x;
                     self.scroll_x = (self.scroll_x - doc_delta_x).clamp(0.0, max_scroll_x);
@@ -741,7 +741,7 @@ impl ViewerApp {
         } else {
             // No cursor position known; fall back to scrolling window document
             let mut changed = false;
-            if self.is_vscroll_enabled() || self.zoom > 1.001 {
+            if self.is_vscroll_active() {
                 let max_scroll = self.max_scroll_y(viewport_h);
                 let old_scroll = self.scroll_y;
                 self.scroll_y = (self.scroll_y - doc_delta_y).clamp(0.0, max_scroll);
@@ -749,7 +749,7 @@ impl ViewerApp {
                     changed = true;
                 }
             }
-            if self.is_hscroll_enabled() || self.zoom > 1.001 {
+            if self.is_hscroll_active() {
                 let max_scroll_x = self.max_scroll_x(canvas_w);
                 let old_scroll_x = self.scroll_x;
                 self.scroll_x = (self.scroll_x - doc_delta_x).clamp(0.0, max_scroll_x);
@@ -1000,10 +1000,11 @@ impl ViewerApp {
     pub fn max_scroll_y(&self, viewport_h: f64) -> f64 {
         let z = self.zoom.max(0.01);
         let visible_h = viewport_h / z;
+        let base_h = self.content_height().max(self.window_min_height());
         let content_h = if z > 1.001 {
-            self.content_height().max(viewport_h)
+            base_h.max(viewport_h)
         } else {
-            self.content_height()
+            base_h
         };
         (content_h - visible_h).max(0.0)
     }
@@ -1012,10 +1013,11 @@ impl ViewerApp {
     pub fn max_scroll_x(&self, viewport_w: f64) -> f64 {
         let z = self.zoom.max(0.01);
         let visible_w = viewport_w / z;
+        let base_w = self.content_width().max(self.window_min_width());
         let content_w = if z > 1.001 {
-            self.content_width().max(viewport_w)
+            base_w.max(viewport_w)
         } else {
-            self.content_width()
+            base_w
         };
         (content_w - visible_w).max(0.0)
     }
@@ -1081,6 +1083,77 @@ impl ViewerApp {
         }
     }
 
+    /// Returns the declared `\Window(min_width: ...)` floor in logical pixels (`0.0` if unset).
+    #[inline]
+    pub fn window_min_width(&self) -> f64 {
+        self.layout()
+            .values
+            .get(&VarId::new(NodeId::WINDOW, "min_width"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(crate::compiler::expand::builtins::DEFAULT_WINDOW_MIN_WIDTH)
+            .max(0.0)
+    }
+
+    /// Returns the declared `\Window(min_height: ...)` floor in logical pixels (`0.0` if unset).
+    #[inline]
+    pub fn window_min_height(&self) -> f64 {
+        self.layout()
+            .values
+            .get(&VarId::new(NodeId::WINDOW, "min_height"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(crate::compiler::expand::builtins::DEFAULT_WINDOW_MIN_HEIGHT)
+            .max(0.0)
+    }
+
+    /// Returns whether vertical scrolling is currently active (explicit `vscroll: true`,
+    /// zoomed in, or viewport height below `\Window(min_height: ...)`).
+    #[inline]
+    pub fn is_vscroll_active(&self) -> bool {
+        let (_, vp_h) = self.viewport_size();
+        self.is_vscroll_enabled() || self.zoom > 1.001 || vp_h + 0.5 < self.window_min_height()
+    }
+
+    /// Returns whether horizontal scrolling is currently active (explicit `hscroll: true`,
+    /// zoomed in, or viewport width below `\Window(min_width: ...)`).
+    #[inline]
+    pub fn is_hscroll_active(&self) -> bool {
+        let (vp_w, _) = self.viewport_size();
+        self.is_hscroll_enabled() || self.zoom > 1.001 || vp_w + 0.5 < self.window_min_width()
+    }
+
+    /// Computes the optional OS window minimum inner size hint `(min_w, min_h)` in logical pixels.
+    ///
+    /// Applies `min_width` when `hscroll` is disabled and `min_height` (+ nav bar height) when
+    /// `vscroll` is disabled, while still preserving forced-scroll fallback if the OS or inspector
+    /// panel shrinks the viewport below the declared floor.
+    pub fn os_min_inner_size(&self) -> Option<(f64, f64)> {
+        let min_w = if !self.is_hscroll_enabled() && self.window_min_width() > 0.0 {
+            self.window_min_width()
+        } else {
+            0.0
+        };
+        let min_h = if !self.is_vscroll_enabled() && self.window_min_height() > 0.0 {
+            self.window_min_height() + self.nav_bar_height()
+        } else {
+            0.0
+        };
+        if min_w > 0.0 || min_h > 0.0 {
+            Some((min_w.max(1.0), min_h.max(1.0)))
+        } else {
+            None
+        }
+    }
+
+    /// Updates the OS window minimum inner size hint from `\Window(min_width, min_height)` and scroll flags.
+    pub fn update_window_min_size(&self) {
+        if let Some(window) = &self.window {
+            let min_size = self
+                .os_min_inner_size()
+                .map(|(w, h)| LogicalSize::new(w, h));
+            window.set_min_inner_size(min_size);
+        }
+    }
+
     /// Updates the OS window title using ambient `window.title` if set,
     /// or falling back to the document filename or config title.
     pub fn update_window_title(&self) {
@@ -1104,19 +1177,19 @@ impl ViewerApp {
     /// does not scroll past the boundaries of the document content.
     pub fn clamp_scroll(&mut self) {
         let (vp_w, vp_h) = self.viewport_size();
-        if !self.is_vscroll_enabled() && self.zoom <= 1.001 {
+        if !self.is_vscroll_active() {
             self.scroll_y = 0.0;
         } else {
-            let content_h = self.content_height();
+            let content_h = self.content_height().max(self.window_min_height());
             if content_h > 0.0 || self.zoom > 1.001 {
                 let max_scroll_y = self.max_scroll_y(vp_h);
                 self.scroll_y = self.scroll_y.clamp(0.0, max_scroll_y);
             }
         }
-        if !self.is_hscroll_enabled() && self.zoom <= 1.001 {
+        if !self.is_hscroll_active() {
             self.scroll_x = 0.0;
         } else {
-            let content_w = self.content_width();
+            let content_w = self.content_width().max(self.window_min_width());
             if content_w > 0.0 || self.zoom > 1.001 {
                 let max_scroll_x = self.max_scroll_x(vp_w);
                 self.scroll_x = self.scroll_x.clamp(0.0, max_scroll_x);
@@ -1127,7 +1200,7 @@ impl ViewerApp {
     /// Scrolls vertically to a target Y position, clamping to valid scroll range.
     pub fn scroll_to_y(&mut self, target_y: f64) {
         self.pending_scroll = None;
-        if !self.is_vscroll_enabled() {
+        if !self.is_vscroll_active() {
             self.scroll_y = 0.0;
             return;
         }
@@ -1142,7 +1215,7 @@ impl ViewerApp {
     /// Scrolls horizontally to a target X position, clamping to valid scroll range.
     pub fn scroll_to_x(&mut self, target_x: f64) {
         self.pending_scroll = None;
-        if !self.is_hscroll_enabled() {
+        if !self.is_hscroll_active() {
             self.scroll_x = 0.0;
             return;
         }
@@ -1841,6 +1914,7 @@ impl ViewerApp {
 
         if let Some(window) = &self.window {
             self.update_window_title();
+            self.update_window_min_size();
             window.request_redraw();
         }
 
@@ -1963,6 +2037,7 @@ impl ViewerApp {
 
         if let Some(_) = &self.window {
             self.update_window_title();
+            self.update_window_min_size();
         }
 
         if let Some(anchor) = anchor_opt {
@@ -2109,6 +2184,7 @@ impl ViewerApp {
                     self.render_frame();
                     if let Some(window) = &self.window {
                         self.update_window_title();
+                        self.update_window_min_size();
                         window.request_redraw();
                     }
                 }
@@ -2130,6 +2206,7 @@ impl ViewerApp {
                     self.render_frame();
                     if let Some(window) = &self.window {
                         self.update_window_title();
+                        self.update_window_min_size();
                         window.request_redraw();
                     }
                 }
@@ -2354,14 +2431,31 @@ impl ViewerApp {
             .and_then(|v| v.as_bool())
             .unwrap_or(crate::compiler::expand::builtins::DEFAULT_WINDOW_HSCROLL);
 
+        let min_h = layout
+            .values
+            .get(&VarId::new(NodeId::WINDOW, "min_height"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(crate::compiler::expand::builtins::DEFAULT_WINDOW_MIN_HEIGHT)
+            .max(0.0);
+        let min_w = layout
+            .values
+            .get(&VarId::new(NodeId::WINDOW, "min_width"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(crate::compiler::expand::builtins::DEFAULT_WINDOW_MIN_WIDTH)
+            .max(0.0);
+
         let z = self.zoom.max(0.01);
         let eff_canvas_h = canvas_h / z;
         let eff_canvas_w = canvas_w / z;
-        let content_h = if z > 1.001 { raw_content_h.max(canvas_h) } else { raw_content_h };
-        let content_w = if z > 1.001 { raw_content_w.max(canvas_w) } else { raw_content_w };
+        let base_h = raw_content_h.max(min_h);
+        let base_w = raw_content_w.max(min_w);
+        let content_h = if z > 1.001 { base_h.max(canvas_h) } else { base_h };
+        let content_w = if z > 1.001 { base_w.max(canvas_w) } else { base_w };
 
-        let show_v_scrollbar = (vscroll_enabled || z > 1.001) && content_h > eff_canvas_h + 0.5;
-        let show_h_scrollbar = (hscroll_enabled || z > 1.001) && content_w > eff_canvas_w + 0.5;
+        let show_v_scrollbar =
+            (vscroll_enabled || z > 1.001 || canvas_h + 0.5 < min_h) && content_h > eff_canvas_h + 0.5;
+        let show_h_scrollbar =
+            (hscroll_enabled || z > 1.001 || canvas_w + 0.5 < min_w) && content_w > eff_canvas_w + 0.5;
 
         if show_v_scrollbar {
             let max_scroll = (content_h - eff_canvas_h).max(1.0);
@@ -2547,12 +2641,21 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
             self.config.title.clone()
         };
 
-        let window_attrs = Window::default_attributes()
+        let os_min = self.os_min_inner_size();
+        let init_w = match os_min {
+            Some((min_w, _)) => (self.config.width as f64).max(min_w),
+            None => self.config.width as f64,
+        };
+        let init_h = match os_min {
+            Some((_, min_h)) => (self.config.height as f64).max(min_h),
+            None => self.config.height as f64,
+        };
+        let mut window_attrs = Window::default_attributes()
             .with_title(&initial_title)
-            .with_inner_size(LogicalSize::new(
-                self.config.width as f64,
-                self.config.height as f64,
-            ));
+            .with_inner_size(LogicalSize::new(init_w, init_h));
+        if let Some((min_w, min_h)) = os_min {
+            window_attrs = window_attrs.with_min_inner_size(LogicalSize::new(min_w, min_h));
+        }
 
         let window = match event_loop.create_window(window_attrs) {
             Ok(w) => Arc::new(w),
@@ -2792,20 +2895,22 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                 let z = self.zoom.max(0.1);
                 let eff_canvas_h = canvas_h / z;
                 let eff_canvas_w = canvas_w / z;
+                let base_h = self.content_height().max(self.window_min_height());
+                let base_w = self.content_width().max(self.window_min_width());
                 let content_h = if z > 1.001 {
-                    self.content_height().max(canvas_h)
+                    base_h.max(canvas_h)
                 } else {
-                    self.content_height()
+                    base_h
                 };
                 let content_w = if z > 1.001 {
-                    self.content_width().max(canvas_w)
+                    base_w.max(canvas_w)
                 } else {
-                    self.content_width()
+                    base_w
                 };
-                let show_v = (self.is_vscroll_enabled() || z > 1.001) && content_h > eff_canvas_h + 0.5;
-                let show_h = (self.is_hscroll_enabled() || z > 1.001) && content_w > eff_canvas_w + 0.5;
+                let show_v = self.is_vscroll_active() && content_h > eff_canvas_h + 0.5;
+                let show_h = self.is_hscroll_active() && content_w > eff_canvas_w + 0.5;
 
-                if (self.is_vscroll_enabled() || z > 1.001) && self.is_dragging_scrollbar {
+                if self.is_vscroll_active() && self.is_dragging_scrollbar {
                     if content_h > eff_canvas_h {
                         let track_h = if show_h {
                             (canvas_h - 14.0).max(24.0)
@@ -2825,7 +2930,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     return;
                 }
 
-                if (self.is_hscroll_enabled() || z > 1.001) && self.is_dragging_h_scrollbar {
+                if self.is_hscroll_active() && self.is_dragging_h_scrollbar {
                     if content_w > eff_canvas_w {
                         let track_w = if show_v {
                             (canvas_w - 14.0).max(24.0)
@@ -3411,19 +3516,21 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     let z = self.zoom.max(0.1);
                     let eff_canvas_h = canvas_h / z;
                     let eff_canvas_w = canvas_w / z;
+                    let base_h = self.content_height().max(self.window_min_height());
+                    let base_w = self.content_width().max(self.window_min_width());
                     let content_h = if z > 1.001 {
-                        self.content_height().max(canvas_h)
+                        base_h.max(canvas_h)
                     } else {
-                        self.content_height()
+                        base_h
                     };
                     let content_w = if z > 1.001 {
-                        self.content_width().max(canvas_w)
+                        base_w.max(canvas_w)
                     } else {
-                        self.content_width()
+                        base_w
                     };
 
-                    let show_v = (self.is_vscroll_enabled() || z > 1.001) && content_h > eff_canvas_h + 0.5;
-                    let show_h = (self.is_hscroll_enabled() || z > 1.001) && content_w > eff_canvas_w + 0.5;
+                    let show_v = self.is_vscroll_active() && content_h > eff_canvas_h + 0.5;
+                    let show_h = self.is_hscroll_active() && content_w > eff_canvas_w + 0.5;
 
                     if state == ElementState::Pressed {
                         let v_bottom_limit = if show_h {

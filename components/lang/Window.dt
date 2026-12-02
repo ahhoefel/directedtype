@@ -5,7 +5,9 @@
     title: String = "",
     vscroll: Boolean = true,
     hscroll: Boolean = true,
-    dpi: Float = 96.0
+    dpi: Float = 96.0,
+    min_width: Distance = 0px,
+    min_height: Distance = 0px
 ) {
     \alias x: Distance;
     \alias y: Distance;

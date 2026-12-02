@@ -164,6 +164,20 @@ pub fn evaluate_graph_with_state(
                     }
                 }
             }
+            if node.id.node.is_window() && matches!(node.id.port.as_str(), "min_width" | "min_height") {
+                if let Some(d) = val.as_f64() {
+                    if d < 0.0 {
+                        return Err(CompileError::Custom {
+                            message: format!(
+                                "\\Window '{}' must be non-negative, got {}px",
+                                node.id.port.as_str(),
+                                d
+                            ),
+                            span: node.span,
+                        });
+                    }
+                }
+            }
             slots[idx] = Some(val);
         }
 
@@ -202,6 +216,20 @@ pub fn evaluate_graph_with_state(
                     if !s.is_empty() && !crate::compiler::text::font_family_exists(s) {
                         return Err(CompileError::FontFamilyNotFound {
                             family: s.clone(),
+                            span: node.span,
+                        });
+                    }
+                }
+            }
+            if var_id.node.is_window() && matches!(var_id.port.as_str(), "min_width" | "min_height") {
+                if let Some(d) = val.as_f64() {
+                    if d < 0.0 {
+                        return Err(CompileError::Custom {
+                            message: format!(
+                                "\\Window '{}' must be non-negative, got {}px",
+                                var_id.port.as_str(),
+                                d
+                            ),
                             span: node.span,
                         });
                     }

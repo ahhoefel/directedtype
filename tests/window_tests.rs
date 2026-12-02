@@ -469,3 +469,320 @@ fn test_window_both_vscroll_and_hscroll_supported() {
     assert_eq!(app.max_scroll_x(800.0), 1200.0);
     assert_eq!(app.max_scroll_y(600.0), 2400.0);
 }
+
+#[test]
+fn test_window_min_width_and_min_height_defaults_and_clamping() {
+    // 1. Default min_width and min_height are 0px
+    let default_input = r#"
+    \Rect(x: 0, y: 0, width: window.min_width + 10px, height: window.min_height + 20px, color: #000)
+    "#;
+    let default_doc = parse(default_input).expect("parse ok");
+    let default_layout = evaluate_document_with_window(&default_doc, 500.0, 400.0).expect("eval ok");
+    assert_eq!(
+        default_layout.values.get(&VarId::new(NodeId::WINDOW, "min_width")),
+        Some(&Value::Distance(0.0))
+    );
+    assert_eq!(
+        default_layout.values.get(&VarId::new(NodeId::WINDOW, "min_height")),
+        Some(&Value::Distance(0.0))
+    );
+    assert_eq!(default_layout.nodes[0].rect.width, 10.0);
+    assert_eq!(default_layout.nodes[0].rect.height, 20.0);
+
+    // 2. Clamps when viewport is smaller than declared floor
+    let input = r#"
+    \Window(min_width: 480px, min_height: 360px)
+
+    \Rect(x: 0, y: 0, width: window.width, height: window.height, color: #3b82f6)
+    "#;
+    let doc = parse(input).expect("parse ok");
+
+    let small_layout = evaluate_document_with_window(&doc, 300.0, 200.0).expect("eval small ok");
+    assert_eq!(
+        small_layout.values.get(&VarId::new(NodeId::WINDOW, "width")),
+        Some(&Value::Distance(480.0))
+    );
+    assert_eq!(
+        small_layout.values.get(&VarId::new(NodeId::WINDOW, "right")),
+        Some(&Value::Distance(480.0))
+    );
+    assert_eq!(
+        small_layout.values.get(&VarId::new(NodeId::WINDOW, "height")),
+        Some(&Value::Distance(360.0))
+    );
+    assert_eq!(
+        small_layout.values.get(&VarId::new(NodeId::WINDOW, "bottom")),
+        Some(&Value::Distance(360.0))
+    );
+    assert_eq!(small_layout.nodes[0].rect.width, 480.0);
+    assert_eq!(small_layout.nodes[0].rect.height, 360.0);
+
+    // 3. Passes through normally when viewport exceeds declared floor
+    let large_layout = evaluate_document_with_window(&doc, 800.0, 600.0).expect("eval large ok");
+    assert_eq!(large_layout.nodes[0].rect.width, 800.0);
+    assert_eq!(large_layout.nodes[0].rect.height, 600.0);
+}
+
+#[test]
+fn test_window_min_dimensions_clamp_across_resize_window() {
+    let input = r#"
+    \Window(min_width: 400px, min_height: 300px)
+
+    \Rect(x: 0, y: 0, width: window.width, height: window.height, color: #10b981)
+    "#;
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let mut compiled = compile_document_with_registry(
+        &doc,
+        800.0,
+        600.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+
+    assert_eq!(compiled.window_min_width(), 400.0);
+    assert_eq!(compiled.window_min_height(), 300.0);
+    assert_eq!(compiled.layout().nodes[0].rect.width, 800.0);
+    assert_eq!(compiled.layout().nodes[0].rect.height, 600.0);
+
+    // Shrink below floor -> clamps to 400x300
+    compiled.resize_window(250.0, 180.0).expect("resize small ok");
+    assert_eq!(compiled.layout().nodes[0].rect.width, 400.0);
+    assert_eq!(compiled.layout().nodes[0].rect.height, 300.0);
+    assert_eq!(
+        compiled.layout().values.get(&VarId::new(NodeId::WINDOW, "right")),
+        Some(&Value::Distance(400.0))
+    );
+    assert_eq!(
+        compiled.layout().values.get(&VarId::new(NodeId::WINDOW, "bottom")),
+        Some(&Value::Distance(300.0))
+    );
+
+    // Expand above floor -> grows to 920x710
+    compiled.resize_window(920.0, 710.0).expect("resize large ok");
+    assert_eq!(compiled.layout().nodes[0].rect.width, 920.0);
+    assert_eq!(compiled.layout().nodes[0].rect.height, 710.0);
+}
+
+#[test]
+fn test_window_min_dimensions_physical_units_and_validation() {
+    // Physical units respect window.dpi
+    let phys_input = r#"
+    \Window(min_width: 4in, dpi: 96.0)
+    \Rect(x: 0, y: 0, width: window.width, height: 100px, color: #000)
+    "#;
+    let phys_doc = parse(phys_input).expect("parse ok");
+    let phys_layout = evaluate_document_with_window(&phys_doc, 200.0, 200.0).expect("eval ok");
+    assert_eq!(phys_layout.nodes[0].rect.width, 384.0); // 4 * 96
+
+    // Negative min_width is rejected
+    let neg_input = r#"
+    \Window(min_width: -50px)
+    \Rect(x: 0, y: 0, width: 100px, height: 100px, color: #000)
+    "#;
+    let neg_doc = parse(neg_input).expect("parse ok");
+    let neg_err = evaluate_document_with_window(&neg_doc, 800.0, 600.0).unwrap_err();
+    match neg_err {
+        CompileError::Custom { message, .. } => {
+            assert!(
+                message.contains("non-negative"),
+                "expected non-negative error, got: {message}"
+            );
+        }
+        other => panic!("expected Custom error for negative min_width, got: {other:?}"),
+    }
+
+    // Self-referential min_width: window.width triggers cycle error
+    let cyc_input = r#"
+    \Window(min_width: window.width)
+    \Rect(x: 0, y: 0, width: 100px, height: 100px, color: #000)
+    "#;
+    let cyc_doc = parse(cyc_input).expect("parse ok");
+    let cyc_err = evaluate_document_with_window(&cyc_doc, 800.0, 600.0).unwrap_err();
+    assert!(
+        matches!(cyc_err, CompileError::CyclicDependency { .. }),
+        "expected CyclicDependency, got: {cyc_err:?}"
+    );
+}
+
+#[test]
+fn test_window_min_dimensions_force_scrolling_when_viewport_below_floor() {
+    let input = r#"
+    \Window(min_width: 600px, min_height: 500px, hscroll: false, vscroll: false)
+
+    \Rect(x: 0, y: 0, width: window.width, height: window.height, color: #112233)
+    "#;
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+
+    // Viewport 400x300 is smaller than 600x500 floor -> forced scrolling activates!
+    let compiled_small = compile_document_with_registry(
+        &doc,
+        400.0,
+        300.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile small ok");
+
+    let mut app_small = ViewerApp::new_with_compiled(
+        compiled_small,
+        ViewerConfig {
+            width: 400,
+            height: 300,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+
+    assert!(!app_small.is_hscroll_enabled());
+    assert!(!app_small.is_vscroll_enabled());
+    assert!(app_small.is_hscroll_active());
+    assert!(app_small.is_vscroll_active());
+    assert_eq!(app_small.max_scroll_x(400.0), 200.0);
+    assert_eq!(app_small.max_scroll_y(300.0), 200.0);
+
+    app_small.dispatch_scroll(-80.0, -50.0);
+    assert_eq!(app_small.scroll_x(), 80.0);
+    assert_eq!(app_small.scroll_y(), 50.0);
+
+    app_small.set_scroll_x(150.0);
+    app_small.set_scroll_y(120.0);
+    assert_eq!(app_small.scroll_x(), 150.0);
+    assert_eq!(app_small.scroll_y(), 120.0);
+
+    // Viewport 800x700 is above 600x500 floor -> scrolling remains disabled
+    let compiled_large = compile_document_with_registry(
+        &doc,
+        800.0,
+        700.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile large ok");
+
+    let mut app_large = ViewerApp::new_with_compiled(
+        compiled_large,
+        ViewerConfig {
+            width: 800,
+            height: 700,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+
+    assert!(!app_large.is_hscroll_active());
+    assert!(!app_large.is_vscroll_active());
+    app_large.dispatch_scroll(-80.0, -50.0);
+    assert_eq!(app_large.scroll_x(), 0.0);
+    assert_eq!(app_large.scroll_y(), 0.0);
+}
+
+#[test]
+fn test_window_os_min_inner_size_hinting() {
+    let registry = ComponentRegistry::standard();
+
+    // 1. Both scroll flags false -> hints both min_width and min_height
+    let input_both = r#"
+    \Window(min_width: 480px, min_height: 360px, hscroll: false, vscroll: false)
+    \Rect(x: 0, y: 0, width: window.width, height: window.height, color: #000)
+    "#;
+    let doc_both = parse(input_both).expect("parse ok");
+    let compiled_both = compile_document_with_registry(
+        &doc_both,
+        800.0,
+        600.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+    let app_no_nav = ViewerApp::new_with_compiled(
+        compiled_both,
+        ViewerConfig {
+            width: 800,
+            height: 600,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+    assert_eq!(app_no_nav.os_min_inner_size(), Some((480.0, 360.0)));
+
+    // With nav bar visible, min_height includes nav bar height
+    let compiled_nav = compile_document_with_registry(
+        &doc_both,
+        800.0,
+        600.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+    let app_with_nav = ViewerApp::new_with_compiled(
+        compiled_nav,
+        ViewerConfig {
+            width: 800,
+            height: 600,
+            show_nav_bar: true,
+            ..Default::default()
+        },
+    );
+    let expected_h = 360.0 + app_with_nav.nav_bar_height();
+    assert_eq!(app_with_nav.os_min_inner_size(), Some((480.0, expected_h)));
+
+    // 2. Only hscroll disabled -> hints min_width only
+    let input_h_only = r#"
+    \Window(min_width: 480px, min_height: 360px, hscroll: false, vscroll: true)
+    \Rect(x: 0, y: 0, width: window.width, height: window.height, color: #000)
+    "#;
+    let doc_h_only = parse(input_h_only).expect("parse ok");
+    let compiled_h_only = compile_document_with_registry(
+        &doc_h_only,
+        800.0,
+        600.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+    let app_h_only = ViewerApp::new_with_compiled(
+        compiled_h_only,
+        ViewerConfig {
+            width: 800,
+            height: 600,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+    assert_eq!(app_h_only.os_min_inner_size(), Some((480.0, 1.0)));
+
+    // 3. Both scroll flags true (default) -> no OS window lock, user can shrink and scroll
+    let input_scroll = r#"
+    \Window(min_width: 480px, min_height: 360px)
+    \Rect(x: 0, y: 0, width: window.width, height: window.height, color: #000)
+    "#;
+    let doc_scroll = parse(input_scroll).expect("parse ok");
+    let compiled_scroll = compile_document_with_registry(
+        &doc_scroll,
+        800.0,
+        600.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+    let app_scroll = ViewerApp::new_with_compiled(
+        compiled_scroll,
+        ViewerConfig {
+            width: 800,
+            height: 600,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+    assert_eq!(app_scroll.os_min_inner_size(), None);
+}
