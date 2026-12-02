@@ -29,6 +29,8 @@ pub const PARAGRAPH_STYLE_PORTS: &[&str] = &[
     "sentence_space",
     "looseness",
     "min_width",
+    "hyphens",
+    "overflow_wrap",
 ];
 
 const PARAGRAPH_STYLE_BASE_DEFAULTS: &[(&str, BuiltinDefault)] = &[
@@ -46,6 +48,8 @@ const PARAGRAPH_STYLE_BASE_DEFAULTS: &[(&str, BuiltinDefault)] = &[
     ("sentence_space", BuiltinDefault::Float(0.0)),
     ("looseness", BuiltinDefault::Integer(0)),
     ("min_width", BuiltinDefault::Px(0.0)),
+    ("hyphens", BuiltinDefault::Enum("Hyphens", "Auto")),
+    ("overflow_wrap", BuiltinDefault::Enum("OverflowWrap", "BreakWord")),
 ];
 
 const PARAGRAPH_STYLE_DERIVED_DEFAULTS: &[(&str, BuiltinDefault)] = &[
@@ -63,6 +67,8 @@ const PARAGRAPH_STYLE_DERIVED_DEFAULTS: &[(&str, BuiltinDefault)] = &[
     ("sentence_space", BuiltinDefault::Expr("paragraph_style.sentence_space")),
     ("looseness", BuiltinDefault::Expr("paragraph_style.looseness")),
     ("min_width", BuiltinDefault::Expr("paragraph_style.min_width")),
+    ("hyphens", BuiltinDefault::Expr("paragraph_style.hyphens")),
+    ("overflow_wrap", BuiltinDefault::Expr("paragraph_style.overflow_wrap")),
 ];
 
 pub fn default_paragraph_style_port_expr(port_name: &str, span: Span) -> Expr {
@@ -95,6 +101,27 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
                 variants: vec![Ident::new("Greedy", span), Ident::new("Optimal", span)],
                 span,
             });
+        enums
+            .entry("Hyphens".to_string())
+            .or_insert_with(|| EnumDef {
+                name: Ident::new("Hyphens", span),
+                variants: vec![
+                    Ident::new("None", span),
+                    Ident::new("Manual", span),
+                    Ident::new("Auto", span),
+                ],
+                span,
+            });
+        enums
+            .entry("OverflowWrap".to_string())
+            .or_insert_with(|| EnumDef {
+                name: Ident::new("OverflowWrap", span),
+                variants: vec![
+                    Ident::new("AllowOverflow", span),
+                    Ident::new("BreakWord", span),
+                ],
+                span,
+            });
     }
 
     fn accepted_ports(&self) -> &'static [&'static str] {
@@ -114,6 +141,8 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
             "sentence_space",
             "looseness",
             "min_width",
+            "hyphens",
+            "overflow_wrap",
         ]
     }
 
@@ -135,6 +164,8 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
             "align" => Some(StaticType::Enum("Align".to_string())),
             "indent" | "word_spacing" | "min_width" => Some(StaticType::Distance),
             "line_break" => Some(StaticType::Enum("LineBreak".to_string())),
+            "hyphens" => Some(StaticType::Enum("Hyphens".to_string())),
+            "overflow_wrap" => Some(StaticType::Enum("OverflowWrap".to_string())),
             "space_stretch"
             | "space_shrink"
             | "tolerance"

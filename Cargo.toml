@@ -53,6 +53,7 @@ required-features = ["pdf"]
 [dependencies]
 directedtype-guest = { path = "directedtype-guest" }
 directedtype-macros = { path = "directedtype-macros" }
+hypher = "0.1"
 image = "0.25.10"
 logos = "0.14"
 notify = "8.2.0"

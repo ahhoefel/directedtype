@@ -138,6 +138,7 @@ impl BuiltinPrimitive for TextPrimitive {
             "paragraph_style",
             "underline",
             "text_bounds",
+            "lang",
             "clip",
             "pagination",
             "cursor",
@@ -157,9 +158,11 @@ impl BuiltinPrimitive for TextPrimitive {
             "baseline" | "baseline_offset" | "indent" | "word_spacing" | "min_width" => {
                 Some(StaticType::Distance)
             }
-            "text" => Some(StaticType::String),
+            "text" | "lang" => Some(StaticType::String),
             "align" => Some(StaticType::Enum("Align".to_string())),
             "line_break" => Some(StaticType::Enum("LineBreak".to_string())),
+            "hyphens" => Some(StaticType::Enum("Hyphens".to_string())),
+            "overflow_wrap" => Some(StaticType::Enum("OverflowWrap".to_string())),
             "paragraph_style" => Some(StaticType::Node("ParagraphStyle".to_string())),
             "underline" => Some(StaticType::Boolean),
             "text_bounds" => Some(StaticType::Node("TextBounds".to_string())),
@@ -270,6 +273,9 @@ impl BuiltinPrimitive for TextPrimitive {
             "sentence_space".to_string(),
             "looseness".to_string(),
             "min_width".to_string(),
+            "hyphens".to_string(),
+            "overflow_wrap".to_string(),
+            "lang".to_string(),
             "paragraph_style".to_string(),
             "baseline".to_string(),
             "start_at".to_string(),
@@ -281,6 +287,7 @@ impl BuiltinPrimitive for TextPrimitive {
     fn finalize_ports(&self, state: &mut PrimitiveExpandState<'_, '_>) -> Result<(), CompileError> {
         validate_and_resolve_text_bounds(state)?;
         validate_and_resolve_paragraph_style(state)?;
+        validate_and_resolve_lang(state)?;
         resolve_text_font(state)?;
 
         let elem = state.elem;
@@ -491,6 +498,59 @@ fn validate_and_resolve_paragraph_style(
                 ),
             );
         }
+    }
+
+    Ok(())
+}
+
+/// Resolves `env lang: String` on `\Text`, inheriting from `\env lang` or defaulting to `"en-US"`.
+fn validate_and_resolve_lang(
+    state: &mut PrimitiveExpandState<'_, '_>,
+) -> Result<(), CompileError> {
+    let elem = state.elem;
+    let node_id = state.node_id;
+    let ctx = state.ctx;
+
+    if let Some(Expr::Literal(lit)) = state.ports.get("lang") {
+        if !matches!(lit, Literal::String(_, _)) {
+            return Err(CompileError::TypeMismatch {
+                expected: "String".to_string(),
+                actual: lit.type_name().to_string(),
+                span: lit.span(),
+            });
+        }
+    }
+
+    if !state.ports.contains_key("lang") {
+        if let Some(EnvEntry::Bound(env_expr)) = ctx.env_scope.get("lang") {
+            let empty_children: [NodeId; 0] = [];
+            let enclosing_children_borrow =
+                ctx.enclosing_instantiated_children.map(|c| c.borrow());
+            let enclosing_child_ids: &[NodeId] = match &enclosing_children_borrow {
+                Some(b) => b.as_slice(),
+                None => &empty_children,
+            };
+            let lexical_borrow = ctx.lexical_scope.borrow();
+            let scope_ctx = ScopeContext::from_element(
+                node_id,
+                ctx,
+                &state.doc.nodes,
+                &lexical_borrow,
+                state.node_fonts,
+                enclosing_child_ids,
+            );
+            if let Ok(rewritten) = rewrite_expr(env_expr, &scope_ctx) {
+                state.ports.insert("lang".to_string(), rewritten.clone());
+                state.authored_ports.insert("lang".to_string(), rewritten);
+            }
+        }
+    }
+
+    if !state.ports.contains_key("lang") {
+        state.ports.insert(
+            "lang".to_string(),
+            Expr::Literal(Literal::String("en-US".to_string(), elem.span)),
+        );
     }
 
     Ok(())
@@ -763,7 +823,7 @@ fn build_text_italic_arg(state: &PrimitiveExpandState<'_, '_>) -> Expr {
     Expr::Literal(Literal::Bool(false, span))
 }
 
-/// Builds the 11 paragraph layout option arguments (matching `ParagraphLayoutOptions` order)
+/// Builds the 14 paragraph layout option arguments (matching `ParagraphLayoutOptions` order)
 /// referencing synthesized ports on `self_ident`.
 fn build_paragraph_layout_option_args(
     state: &PrimitiveExpandState<'_, '_>,
@@ -782,6 +842,9 @@ fn build_paragraph_layout_option_args(
         "fitness_demerits",
         "sentence_space",
         "looseness",
+        "hyphens",
+        "overflow_wrap",
+        "lang",
     ];
     opt_ports
         .iter()
@@ -792,6 +855,8 @@ fn build_paragraph_layout_option_args(
                     member: Ident::new(pname, span),
                     span,
                 })
+            } else if pname == "lang" {
+                Expr::Literal(Literal::String("en-US".to_string(), span))
             } else {
                 crate::compiler::expand::builtins::paragraph_style::default_paragraph_style_port_expr(
                     pname, span,
@@ -1352,14 +1417,26 @@ fn resolve_text_dimensions(
     };
     let para_opt_args = build_paragraph_layout_option_args(state, &self_ident);
 
+    if matches!(
+        state.ports.get("width"),
+        Some(Expr::Ident(id)) if id.as_str() == "unset"
+    ) {
+        state.ports.remove("width");
+    }
+    let is_width_constrained = state.ports.contains_key("width");
+
     // Height defaults / resolution
     if !state.ports.contains_key("height") {
         if has_text {
-            let width_expr = Expr::MemberAccess(MemberAccessExpr {
-                target: std::sync::Arc::new(self_ident.clone()),
-                member: Ident::new("width", elem.span),
-                span: elem.span,
-            });
+            let width_expr = if is_width_constrained {
+                Expr::MemberAccess(MemberAccessExpr {
+                    target: std::sync::Arc::new(self_ident.clone()),
+                    member: Ident::new("width", elem.span),
+                    span: elem.span,
+                })
+            } else {
+                Expr::Literal(Literal::Distance(0.0, DistanceUnit::Px, elem.span))
+            };
             let end_at_expr = if state.ports.contains_key("end_at") {
                 Expr::MemberAccess(MemberAccessExpr {
                     target: std::sync::Arc::new(self_ident.clone()),
@@ -1404,14 +1481,6 @@ fn resolve_text_dimensions(
             );
         }
     }
-
-    if matches!(
-        state.ports.get("width"),
-        Some(Expr::Ident(id)) if id.as_str() == "unset"
-    ) {
-        state.ports.remove("width");
-    }
-    let is_width_constrained = state.ports.contains_key("width");
 
     // Width defaults / resolution
     if !state.ports.contains_key("width") {

@@ -419,7 +419,7 @@
         y: y + total_height - body_gap - 2.5pt,
         width: width,
         font: \Font(font: font, size: 8.25pt, letter_spacing: 0.45pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center),
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
         text: title + "."
     );
 
@@ -428,7 +428,7 @@
         y: sub_label.top - sub_gap - 9.5pt,
         width: width,
         font: \Font(font: font, size: 12.5pt, letter_spacing: 0.75pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center),
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
         text: "CHAPTER " + number + "."
     );
 
@@ -461,7 +461,7 @@
         y: y + ch_top,
         width: width,
         font: \Font(font: font, size: 12.5pt, letter_spacing: 0.75pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center),
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
         text: "CHAPTER " + number + "."
     );
 
@@ -470,7 +470,7 @@
         y: ch_label.bottom + sub_gap,
         width: width,
         font: \Font(font: font, size: 8.25pt, letter_spacing: 0.45pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center),
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
         text: title + title_punct
     )
 
@@ -506,7 +506,7 @@
         y: y + 31pt,
         width: col_w,
         font: \Font(font: font, size: 12.5pt, letter_spacing: 0.75pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center),
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
         text_bounds: \TextBounds(),
         text: "CHAPTER " + number + "."
     )
@@ -516,7 +516,7 @@
         y: y + 68pt,
         width: col_w,
         font: \Font(font: font, size: 8.25pt, letter_spacing: 0.45pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center),
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
         text_bounds: \TextBounds(),
         text: title + "."
     )
@@ -570,7 +570,8 @@
         space_stretch: 0.90,
         space_shrink: 0.53,
         sentence_space: 0.50,
-        hyphen_penalty: 20.0
+        hyphen_penalty: 20.0,
+        hyphens: Hyphens.Manual
     );
     \let body = \VStackStretch(
         x: x,
@@ -785,7 +786,7 @@
         y: y + header_y,
         width: body_width,
         font: hdr_font,
-        paragraph_style: \ParagraphStyle(align: Align.Center),
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
         text: header_title
     )
 
@@ -819,6 +820,7 @@
 ) {
     \let body_font = \Font(family: "Old Standard TT", size: font_size, line_height: line_height, color: #111111);
     \env font = body_font;
+    \env paragraph_style = \ParagraphStyle(hyphens: Hyphens.Manual);
     \env chapter_meta = \PageValue();
     \env chapter_end_meta = \PageValue();
 

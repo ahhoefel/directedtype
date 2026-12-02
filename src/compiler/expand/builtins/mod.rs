@@ -383,7 +383,7 @@ pub(in crate::compiler::expand) fn default_builtin_port_type(port_name: &str) ->
             Some(StaticType::Color)
         }
         "src" => Some(StaticType::Path),
-        "family" | "text" | "cursor" | "url" | "name" | "path" | "id" | "alt" => {
+        "family" | "text" | "cursor" | "url" | "name" | "path" | "id" | "alt" | "lang" => {
             Some(StaticType::String)
         }
         "underline" | "italic" | "small_caps" => Some(StaticType::Boolean),
@@ -397,6 +397,8 @@ pub(in crate::compiler::expand) fn default_builtin_port_type(port_name: &str) ->
         "end_at" => Some(StaticType::Enum("TextEnd".to_string())),
         "cap" => Some(StaticType::Enum("LineCap".to_string())),
         "line_break" => Some(StaticType::Enum("LineBreak".to_string())),
+        "hyphens" => Some(StaticType::Enum("Hyphens".to_string())),
+        "overflow_wrap" => Some(StaticType::Enum("OverflowWrap".to_string())),
         p if p.starts_with("on_") => Some(StaticType::Handler),
         _ => None,
     }

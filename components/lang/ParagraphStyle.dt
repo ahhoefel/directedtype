@@ -6,6 +6,17 @@
     Optimal,
 }
 
+\Enum Hyphens {
+    None,
+    Manual,
+    Auto,
+}
+
+\Enum OverflowWrap {
+    AllowOverflow,
+    BreakWord,
+}
+
 \BuiltIn ParagraphStyle(
     align: Align = Align.Left,
     indent: Distance = 0px,
@@ -20,7 +31,9 @@
     fitness_demerits: Float = 3000.0,
     sentence_space: Float = 0.0,
     looseness: Integer = 0,
-    min_width: Distance = 0px
+    min_width: Distance = 0px,
+    hyphens: Hyphens = Hyphens.Auto,
+    overflow_wrap: OverflowWrap = OverflowWrap.BreakWord
 ) {}
 
 \BuiltIn ParagraphStyle(
@@ -38,5 +51,7 @@
     fitness_demerits: Float = paragraph_style.fitness_demerits,
     sentence_space: Float = paragraph_style.sentence_space,
     looseness: Integer = paragraph_style.looseness,
-    min_width: Distance = paragraph_style.min_width
+    min_width: Distance = paragraph_style.min_width,
+    hyphens: Hyphens = paragraph_style.hyphens,
+    overflow_wrap: OverflowWrap = paragraph_style.overflow_wrap
 ) {}

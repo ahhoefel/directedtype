@@ -257,6 +257,21 @@ impl FormulaMap {
         }
     }
 
+    /// Checks whether `width` was explicitly constrained (authored or pushed top-down),
+    /// rather than synthesized bottom-up from intrinsic single-line `text_width(...)`.
+    #[inline]
+    pub fn has_constrained_width(&self) -> bool {
+        if let Some(expr) = self.authored_ports.get("width") {
+            !matches!(expr, Expr::Ident(id) if id.as_str() == "unset")
+                && !matches!(expr, Expr::Call(c) if c.callee.as_str() == "text_width")
+        } else if let Some(m) = self.formatted.get() {
+            m.get("width")
+                .is_some_and(|eq| eq != "unset" && !eq.starts_with("text_width("))
+        } else {
+            false
+        }
+    }
+
     /// Checks whether `color` was explicitly authored on this node.
     #[inline]
     pub fn has_custom_color(&self) -> bool {
@@ -1246,7 +1261,7 @@ pub fn project_inline_fragments(layout: &mut ResolvedLayout) {
                 .and_then(|f| f.properties.get("letter_spacing"))
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0);
-            let max_width = if n.rect.width > 0.0 {
+            let max_width = if n.rect.width > 0.0 && n.formulas.has_constrained_width() {
                 Some(n.rect.width)
             } else {
                 None

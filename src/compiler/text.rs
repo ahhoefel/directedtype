@@ -1,5 +1,9 @@
-pub use crate::compiler::knuth_plass::{LineBreakMode, ParagraphLayoutOptions};
-use parley::style::{FontFamily, FontFeature, FontFeatures, FontStyle, FontWeight, StyleProperty};
+pub use crate::compiler::knuth_plass::{
+    HyphensMode, LineBreakMode, OverflowWrapMode, ParagraphLayoutCacheKey, ParagraphLayoutOptions,
+};
+use parley::style::{
+    FontFamily, FontFeature, FontFeatures, FontStyle, FontWeight, OverflowWrap, StyleProperty,
+};
 use parley::{FontContext, LayoutContext};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -280,6 +284,111 @@ pub fn measure_rich_text_bounds(
 
 const SOFT_HYPHEN: char = '\u{00AD}';
 const SOFT_HYPHEN_LEN: usize = SOFT_HYPHEN.len_utf8(); // 2 UTF-8 bytes
+const EMERGENCY_CLUSTER_PENALTY: f64 = 500.0;
+
+/// Maps DirectedType's `OverflowWrapMode` to Parley's `OverflowWrap` style property.
+#[inline]
+pub fn parley_overflow_wrap(mode: OverflowWrapMode) -> OverflowWrap {
+    match mode {
+        OverflowWrapMode::AllowOverflow => OverflowWrap::Normal,
+        OverflowWrapMode::BreakWord => OverflowWrap::BreakWord,
+    }
+}
+
+/// Collects automatic hyphenation byte offsets inside `text` for `lang` using `hypher`.
+///
+/// - Skips whitespace-delimited tokens that look like URLs (`://`) or email addresses (`@`).
+/// - Skips any alphabetic word that contains a manual soft hyphen (`U+00AD`), or whose byte
+///   span overlaps `manual_shy_positions`, so designer-authored `\-` overrides auto-hyphenation
+///   for that word.
+fn collect_auto_hyphen_positions(
+    text: &str,
+    manual_shy_positions: Option<&HashSet<usize>>,
+    lang: hypher::Lang,
+) -> Vec<usize> {
+    let mut positions = Vec::new();
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut i = 0usize;
+
+    while i < len {
+        // Advance past whitespace
+        while i < len {
+            let ch = text[i..].chars().next().unwrap();
+            if ch.is_whitespace() {
+                i += ch.len_utf8();
+            } else {
+                break;
+            }
+        }
+        let tok_start = i;
+        while i < len {
+            let ch = text[i..].chars().next().unwrap();
+            if ch.is_whitespace() {
+                break;
+            }
+            i += ch.len_utf8();
+        }
+        let tok_end = i;
+        if tok_start >= tok_end {
+            continue;
+        }
+        let token = &text[tok_start..tok_end];
+        if token.contains("://") || token.contains('@') {
+            continue;
+        }
+
+        // Scan maximal alphabetic (+ soft hyphen) runs inside this token
+        let mut j = tok_start;
+        while j < tok_end {
+            let ch = text[j..].chars().next().unwrap();
+            if !(ch.is_alphabetic() || ch == SOFT_HYPHEN) {
+                j += ch.len_utf8();
+                continue;
+            }
+            let run_start = j;
+            let mut has_manual_shy = false;
+            while j < tok_end {
+                let c = text[j..].chars().next().unwrap();
+                if c == SOFT_HYPHEN {
+                    has_manual_shy = true;
+                    j += c.len_utf8();
+                } else if c.is_alphabetic() {
+                    if let Some(mset) = manual_shy_positions {
+                        if mset.contains(&j) {
+                            has_manual_shy = true;
+                        }
+                    }
+                    j += c.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            let run_end = j;
+            if let Some(mset) = manual_shy_positions {
+                if mset.contains(&run_end) {
+                    has_manual_shy = true;
+                }
+            }
+            if has_manual_shy {
+                continue;
+            }
+            let word = &text[run_start..run_end];
+            if word.chars().count() < 4 {
+                continue;
+            }
+            let mut off = 0usize;
+            for syl in hypher::hyphenate(word, lang) {
+                off += syl.len();
+                if off > 0 && off < word.len() {
+                    positions.push(run_start + off);
+                }
+            }
+        }
+    }
+
+    positions
+}
 
 /// Marker string emitted by parser escape `\|` for a forced justified line break.
 /// Parley breaks at `'\n'` and suppresses `'\u{2060}'` (Word Joiner) with zero glyph output;
@@ -745,6 +854,7 @@ fn build_probe_layout(
     font_italic: bool,
     letter_spacing: f64,
     word_spacing: f64,
+    overflow_wrap: OverflowWrapMode,
     line_height: Option<f64>,
     max_width: Option<f32>,
     indent: f64,
@@ -772,6 +882,7 @@ fn build_probe_layout(
     if word_spacing.abs() > 1e-4 {
         builder.push_default(StyleProperty::WordSpacing(word_spacing as f32));
     }
+    builder.push_default(StyleProperty::OverflowWrap(parley_overflow_wrap(overflow_wrap)));
     if let Some(lh) = line_height {
         if lh > 0.0 {
             builder.push_default(StyleProperty::LineHeight(
@@ -841,7 +952,7 @@ fn is_sentence_end_before(text: &str, byte_idx: usize) -> bool {
 #[derive(Debug, Clone, Copy)]
 enum KpBreakAction {
     ReplaceSpace { cur_start: usize, cur_end: usize },
-    TakeSoftHyphen { cur_pos: usize },
+    TakeSoftHyphen { cur_pos: usize, is_auto: bool },
     InsertBreakAfter { cur_pos: usize },
     ExistingBreak,
 }
@@ -928,7 +1039,8 @@ fn apply_knuth_plass_breaks(
     // immediately BEFORE any soft hyphen at `p` (for range ends) and AFTER any soft hyphen at `p` (for range starts).
     let mut probe_to_cur_start: Vec<usize> = Vec::with_capacity(cur_text.len() + 1);
     let mut probe_to_cur_end: Vec<usize> = Vec::with_capacity(cur_text.len() + 1);
-    let mut shys_at_probe: Vec<(usize, usize)> = Vec::new(); // (probe_pos, cur_pos)
+    let mut shys_at_probe: Vec<(usize, usize, bool)> = Vec::new(); // (probe_pos, cur_pos, is_auto)
+    let mut manual_shy_probe_positions: HashSet<usize> = HashSet::new();
 
     let mut cur_to_probe: Vec<usize> = vec![0; cur_text.len() + 1];
     let mut p_idx = 0usize;
@@ -938,7 +1050,8 @@ fn apply_knuth_plass_breaks(
         let ch = cur_text[i..].chars().next().unwrap();
         let ch_len = ch.len_utf8();
         if ch == SOFT_HYPHEN {
-            shys_at_probe.push((p_idx, i));
+            shys_at_probe.push((p_idx, i, false));
+            manual_shy_probe_positions.insert(p_idx);
             for k in 0..ch_len {
                 cur_to_probe[i + k] = p_idx;
             }
@@ -988,6 +1101,19 @@ fn apply_knuth_plass_breaks(
         }
     }
 
+    if options.hyphens == HyphensMode::Auto {
+        if let Some(lang) = options.lang {
+            let manual_set = (!manual_shy_probe_positions.is_empty())
+                .then_some(&manual_shy_probe_positions);
+            for p_pos in collect_auto_hyphen_positions(&probe_text, manual_set, lang) {
+                if p_pos < probe_to_cur_start.len() {
+                    shys_at_probe.push((p_pos, probe_to_cur_start[p_pos], true));
+                }
+            }
+            shys_at_probe.sort_by_key(|&(p, _, _)| p);
+        }
+    }
+
     // 2. Shape unconstrained with Parley to extract exact shaped glyph/space/inline-box advances.
     let mut probe_layout_cx = LayoutContext::<()>::new();
     let probe_layout = build_probe_layout(
@@ -1000,6 +1126,7 @@ fn apply_knuth_plass_breaks(
         font_italic,
         letter_spacing,
         options.word_spacing,
+        options.overflow_wrap,
         line_height,
         None,
         indent,
@@ -1015,6 +1142,11 @@ fn apply_knuth_plass_breaks(
         align,
         Some("center") | Some("Center") | Some("right") | Some("Right") | Some("end") | Some("End")
     );
+    let kp_measure = if is_center_or_right {
+        (max_width - 0.05).max(1.0)
+    } else {
+        max_width
+    };
     let ragged_stretch = (font_size as f64).max(8.0) * 3.0;
 
     // 3. Convert Parley's unconstrained hard-break lines into Knuth–Plass items + break actions.
@@ -1107,20 +1239,78 @@ fn apply_knuth_plass_breaks(
         });
 
         let mut box_w = 0.0f64;
+        let mut seg_clusters: Vec<(usize, f64)> = Vec::new();
         let flush_box = |box_w: &mut f64,
+                         seg_clusters: &mut Vec<(usize, f64)>,
                          items: &mut Vec<Item>,
                          actions: &mut Vec<Option<KpBreakAction>>| {
             if *box_w > 0.0 {
-                items.push(Item::Box { width: *box_w });
-                actions.push(None);
+                if options.overflow_wrap == OverflowWrapMode::BreakWord
+                    && *box_w > kp_measure
+                    && seg_clusters.len() > 1
+                {
+                    let n = seg_clusters.len();
+                    for idx in 0..n {
+                        let (_, adv) = seg_clusters[idx];
+                        items.push(Item::Box { width: adv });
+                        actions.push(None);
+                        if idx + 1 < n {
+                            let next_cur_pos = seg_clusters[idx + 1].0;
+                            if is_justify {
+                                items.push(Item::Penalty {
+                                    width: 0.0,
+                                    penalty: EMERGENCY_CLUSTER_PENALTY,
+                                    flagged: false,
+                                });
+                                actions.push(Some(KpBreakAction::InsertBreakAfter {
+                                    cur_pos: next_cur_pos,
+                                }));
+                            } else {
+                                items.push(Item::Penalty {
+                                    width: 0.0,
+                                    penalty: INF_PENALTY,
+                                    flagged: false,
+                                });
+                                actions.push(None);
+                                items.push(Item::Glue {
+                                    width: 0.0,
+                                    stretch: ragged_stretch,
+                                    shrink: 0.0,
+                                });
+                                actions.push(None);
+                                items.push(Item::Penalty {
+                                    width: 0.0,
+                                    penalty: EMERGENCY_CLUSTER_PENALTY,
+                                    flagged: false,
+                                });
+                                actions.push(Some(KpBreakAction::InsertBreakAfter {
+                                    cur_pos: next_cur_pos,
+                                }));
+                                items.push(Item::Glue {
+                                    width: 0.0,
+                                    stretch: -ragged_stretch,
+                                    shrink: 0.0,
+                                });
+                                actions.push(None);
+                            }
+                        }
+                    }
+                } else {
+                    items.push(Item::Box { width: *box_w });
+                    actions.push(None);
+                }
                 *box_w = 0.0;
             }
+            seg_clusters.clear();
         };
 
         for unit in units {
             match unit {
-                TokenUnit::InlineBox { width, .. } => {
-                    box_w += width.max(0.0);
+                TokenUnit::InlineBox { index, width, .. } => {
+                    let w = width.max(0.0);
+                    let cur_pos = probe_to_cur_start[index.min(probe_text.len())];
+                    box_w += w;
+                    seg_clusters.push((cur_pos, w));
                 }
                 TokenUnit::Cluster { range, advance } => {
                     let c_start = range.start.min(probe_text.len());
@@ -1137,10 +1327,10 @@ fn apply_knuth_plass_breaks(
 
                     // Emit discretionary hyphen penalty for any soft hyphen sitting right at `c_start`
                     if shy_cursor < shys_at_probe.len() && shys_at_probe[shy_cursor].0 == c_start {
-                        let (_, shy_cur_pos) = shys_at_probe[shy_cursor];
+                        let (_, shy_cur_pos, is_auto_shy) = shys_at_probe[shy_cursor];
                         shy_cursor += 1;
-                        if box_w > 0.0 {
-                            flush_box(&mut box_w, &mut items, &mut actions);
+                        if box_w > 0.0 && !slice.chars().all(|c| c.is_whitespace()) {
+                            flush_box(&mut box_w, &mut seg_clusters, &mut items, &mut actions);
                             // Resolve effective font style at `shy_cur_pos`
                             let mut h_size = font_size;
                             let mut h_weight = font_weight;
@@ -1193,6 +1383,7 @@ fn apply_knuth_plass_breaks(
                                 },
                                 Some(KpBreakAction::TakeSoftHyphen {
                                     cur_pos: shy_cur_pos,
+                                    is_auto: is_auto_shy,
                                 }),
                             );
                         }
@@ -1205,7 +1396,7 @@ fn apply_knuth_plass_breaks(
 
                     // Normal breakable space (`' '`)
                     if slice == " " {
-                        flush_box(&mut box_w, &mut items, &mut actions);
+                        flush_box(&mut box_w, &mut seg_clusters, &mut items, &mut actions);
                         let base_w = advance.max(0.0);
                         let is_sent = options.sentence_space != 0.0
                             && is_sentence_end_before(&probe_text, c_start);
@@ -1293,7 +1484,7 @@ fn apply_knuth_plass_breaks(
 
                     // Non-breaking space (`\u{00A0}`)
                     if slice == "\u{00A0}" {
-                        flush_box(&mut box_w, &mut items, &mut actions);
+                        flush_box(&mut box_w, &mut seg_clusters, &mut items, &mut actions);
                         let w = advance.max(0.0);
                         if is_justify {
                             push_item(
@@ -1318,12 +1509,15 @@ fn apply_knuth_plass_breaks(
                             );
                         } else {
                             box_w += w;
+                            seg_clusters.push((probe_to_cur_start[c_start], w));
                         }
                         continue;
                     }
 
                     // Regular text cluster
-                    box_w += advance.max(0.0);
+                    let adv = advance.max(0.0);
+                    box_w += adv;
+                    seg_clusters.push((probe_to_cur_start[c_start], adv));
 
                     // Check explicit breakable hyphen (`'-'`, NOT `\=` which is `"\u{2060}-\u{2060}"`)
                     if slice.ends_with('-') {
@@ -1338,7 +1532,7 @@ fn apply_knuth_plass_breaks(
                                 && !matches!(c, '”' | '’' | '"' | '\'' | ')' | ']' | ',' | '.' | ';' | ':' | '!' | '?')
                         });
                         if !glued && prev_ok && next_ok {
-                            flush_box(&mut box_w, &mut items, &mut actions);
+                            flush_box(&mut box_w, &mut seg_clusters, &mut items, &mut actions);
                             let cur_pos = probe_to_cur_end[c_end];
                             push_item(
                                 &mut items,
@@ -1371,7 +1565,7 @@ fn apply_knuth_plass_breaks(
                                 && !matches!(c, '”' | '’' | '"' | '\'' | ')' | ']' | ',' | '.' | ';' | ':' | '!' | '?')
                         });
                         if prev_ok && next_ok {
-                            flush_box(&mut box_w, &mut items, &mut actions);
+                            flush_box(&mut box_w, &mut seg_clusters, &mut items, &mut actions);
                             let cur_pos = probe_to_cur_end[c_end];
                             push_item(
                                 &mut items,
@@ -1389,7 +1583,7 @@ fn apply_knuth_plass_breaks(
             }
         }
 
-        flush_box(&mut box_w, &mut items, &mut actions);
+        flush_box(&mut box_w, &mut seg_clusters, &mut items, &mut actions);
 
         // Terminate this hard-break segment cleanly in the Knuth–Plass stream.
         let is_last_line = line_idx + 1 == num_probe_lines;
@@ -1429,11 +1623,6 @@ fn apply_knuth_plass_breaks(
     }
 
     // 4. Solve optimal breakpoints via Knuth–Plass!
-    let kp_measure = if is_center_or_right {
-        (max_width - 0.05).max(1.0)
-    } else {
-        max_width
-    };
     let result = kp::break_items(&items, |_| kp_measure, options);
 
     // 5. Collect splices: chosen break points + stripping untaken soft hyphens.
@@ -1461,10 +1650,13 @@ fn apply_knuth_plass_breaks(
                 let pdf_pos = map_pos_floor(cur_start, shaped_to_pdf_entries);
                 edits.push((cur_start, pdf_pos, cur_end - cur_start, break_str));
             }
-            KpBreakAction::TakeSoftHyphen { cur_pos } => {
-                taken_shys.insert(cur_pos);
+            KpBreakAction::TakeSoftHyphen { cur_pos, is_auto } => {
+                if !is_auto {
+                    taken_shys.insert(cur_pos);
+                }
                 let pdf_pos = map_pos_floor(cur_pos, shaped_to_pdf_entries);
-                edits.push((cur_pos, pdf_pos, SOFT_HYPHEN_LEN, hyphen_break_str));
+                let old_len = if is_auto { 0 } else { SOFT_HYPHEN_LEN };
+                edits.push((cur_pos, pdf_pos, old_len, hyphen_break_str));
             }
             KpBreakAction::InsertBreakAfter { cur_pos } => {
                 let pdf_pos = map_pos_floor(cur_pos, shaped_to_pdf_entries);
@@ -1474,8 +1666,8 @@ fn apply_knuth_plass_breaks(
         }
     }
 
-    for &(_, shy_cur_pos) in &shys_at_probe {
-        if !taken_shys.contains(&shy_cur_pos) {
+    for &(_, shy_cur_pos, is_auto) in &shys_at_probe {
+        if !is_auto && !taken_shys.contains(&shy_cur_pos) {
             let pdf_pos = map_pos_floor(shy_cur_pos, shaped_to_pdf_entries);
             edits.push((shy_cur_pos, pdf_pos, SOFT_HYPHEN_LEN, ""));
         }
@@ -1567,7 +1759,10 @@ pub fn prepare_rich_text_for_shaping_with_options(
         font_small_caps || spans.iter().any(|s| s.style.small_caps == Some(true));
     let has_shy_raw = text.contains(SOFT_HYPHEN);
     let run_kp = options.is_optimal() && max_width.is_some_and(|w| w > 0.0);
-    if !any_small_caps && !has_shy_raw && !run_kp {
+    let has_auto_hyphens = options.hyphens == HyphensMode::Auto
+        && options.lang.is_some()
+        && max_width.is_some_and(|w| w > 0.0);
+    if !any_small_caps && !has_shy_raw && !run_kp && !has_auto_hyphens {
         return None;
     }
 
@@ -1702,6 +1897,34 @@ pub fn prepare_rich_text_for_shaping_with_options(
     let mut byte_deltas: Vec<(usize, isize)> = Vec::new();
     let mut has_explicit_breaks = false;
 
+    // Under `Hyphens.None`, strip all manual soft hyphens before either Knuth–Plass or greedy breaking.
+    if options.hyphens == HyphensMode::None && cur_text.contains(SOFT_HYPHEN) {
+        let manual_pairs: Vec<(usize, usize)> = cur_text
+            .match_indices(SOFT_HYPHEN)
+            .map(|(idx, _)| idx)
+            .zip(pdf_text.match_indices(SOFT_HYPHEN).map(|(idx, _)| idx))
+            .collect();
+        let mut dummy_shys: Vec<(usize, usize)> = Vec::new();
+        for &(sc_pos, pdf_pos) in manual_pairs.iter().rev() {
+            splice_prepared_rich_text(
+                &mut cur_text,
+                &mut pdf_text,
+                &mut cur_spans,
+                &mut cur_boxes,
+                &mut smcp_ranges,
+                &mut synthetic_size_ranges,
+                &mut shaped_to_pdf_entries,
+                &mut dummy_shys,
+                sc_pos,
+                pdf_pos,
+                SOFT_HYPHEN_LEN,
+                "",
+            );
+            byte_deltas.push((sc_pos, -(SOFT_HYPHEN_LEN as isize)));
+        }
+        byte_deltas.sort_by_key(|&(pos, _)| pos);
+    }
+
     if run_kp {
         if let Some(w) = max_width.filter(|&w| w > 0.0) {
             apply_knuth_plass_breaks(
@@ -1727,106 +1950,98 @@ pub fn prepare_rich_text_for_shaping_with_options(
             );
             has_explicit_breaks = true;
         }
-    } else if cur_text.contains(SOFT_HYPHEN) {
-        let mut shy_sc_and_pdf: Vec<(usize, usize)> = cur_text
+    } else if cur_text.contains(SOFT_HYPHEN) || has_auto_hyphens {
+        // Track `(orig_sc_pos, is_auto)` for every soft hyphen present before/after auto injection.
+        let mut orig_shys: Vec<(usize, bool)> = cur_text
             .match_indices(SOFT_HYPHEN)
-            .map(|(idx, _)| idx)
-            .zip(pdf_text.match_indices(SOFT_HYPHEN).map(|(idx, _)| idx))
+            .map(|(idx, _)| (idx, false))
             .collect();
-        let mut orig_sc_shys: Vec<usize> = cur_text
-            .match_indices(SOFT_HYPHEN)
-            .map(|(idx, _)| idx)
-            .collect();
-        byte_deltas.reserve(orig_sc_shys.len());
 
-        if let Some(w) = max_width.filter(|&w| w > 0.0) {
-            let mut probe_layout_cx = LayoutContext::<()>::new();
-            let w_f32 = w as f32;
-
-            while cur_text.contains(SOFT_HYPHEN) {
-                let layout = build_probe_layout(
-                    font_cx,
-                    &mut probe_layout_cx,
-                    &cur_text,
-                    font_size,
-                    font_weight,
-                    font_family,
-                    font_italic,
-                    letter_spacing,
-                    options.word_spacing,
-                    line_height,
-                    Some(w_f32),
-                    indent,
-                    &cur_spans,
-                    &smcp_ranges,
-                    &synthetic_size_ranges,
-                    &cur_boxes,
-                );
-                let lines: Vec<_> = layout.lines().collect();
-                let num_lines = lines.len();
-                let mut found_break: Option<(usize, usize)> = None;
-                for (idx, line) in lines.iter().enumerate() {
-                    if idx + 1 >= num_lines {
-                        break;
+        if has_auto_hyphens {
+            if let Some(lang) = options.lang {
+                let auto_pdf_positions = collect_auto_hyphen_positions(&pdf_text, None, lang);
+                if !auto_pdf_positions.is_empty() {
+                    let mut dummy_shys: Vec<(usize, usize)> = Vec::new();
+                    let mut injected_orig: Vec<(usize, bool)> =
+                        Vec::with_capacity(auto_pdf_positions.len());
+                    for &pdf_pos in auto_pdf_positions.iter().rev() {
+                        let orig_sc_pos = map_pos_floor(pdf_pos, &orig_to_sc_entries);
+                        splice_prepared_rich_text(
+                            &mut cur_text,
+                            &mut pdf_text,
+                            &mut cur_spans,
+                            &mut cur_boxes,
+                            &mut smcp_ranges,
+                            &mut synthetic_size_ranges,
+                            &mut shaped_to_pdf_entries,
+                            &mut dummy_shys,
+                            orig_sc_pos,
+                            pdf_pos,
+                            0,
+                            "\u{00AD}",
+                        );
+                        injected_orig.push((orig_sc_pos, true));
                     }
-                    let r = line.text_range();
-                    if r.end >= SOFT_HYPHEN_LEN && cur_text[..r.end].ends_with(SOFT_HYPHEN) {
-                        found_break = Some((idx, r.end - SOFT_HYPHEN_LEN));
-                        break;
-                    }
+                    orig_shys.extend(injected_orig);
+                    orig_shys.sort_by_key(|&(pos, _)| pos);
                 }
+            }
+        }
 
-                let Some((line_idx, sc_shy_pos)) = found_break else {
-                    break;
-                };
+        if cur_text.contains(SOFT_HYPHEN) {
+            let mut shy_sc_and_pdf: Vec<(usize, usize)> = cur_text
+                .match_indices(SOFT_HYPHEN)
+                .map(|(idx, _)| idx)
+                .zip(pdf_text.match_indices(SOFT_HYPHEN).map(|(idx, _)| idx))
+                .collect();
+            byte_deltas.reserve(orig_shys.len());
 
-                let k = cur_text[..sc_shy_pos].matches(SOFT_HYPHEN).count();
-                let orig_sc_pos = orig_sc_shys.remove(k);
-                let (_, pdf_shy_pos) = shy_sc_and_pdf.remove(k);
+            if let Some(w) = max_width.filter(|&w| w > 0.0) {
+                let mut probe_layout_cx = LayoutContext::<()>::new();
+                let w_f32 = w as f32;
 
-                splice_prepared_rich_text(
-                    &mut cur_text,
-                    &mut pdf_text,
-                    &mut cur_spans,
-                    &mut cur_boxes,
-                    &mut smcp_ranges,
-                    &mut synthetic_size_ranges,
-                    &mut shaped_to_pdf_entries,
-                    &mut shy_sc_and_pdf,
-                    sc_shy_pos,
-                    pdf_shy_pos,
-                    SOFT_HYPHEN_LEN,
-                    "-",
-                );
-                // Find shifted pdf_shy_pos for potential rollback below (at pdf_shy_pos with len 1)
-                let inserted_pdf_pos = pdf_shy_pos;
+                while cur_text.contains(SOFT_HYPHEN) {
+                    let layout = build_probe_layout(
+                        font_cx,
+                        &mut probe_layout_cx,
+                        &cur_text,
+                        font_size,
+                        font_weight,
+                        font_family,
+                        font_italic,
+                        letter_spacing,
+                        options.word_spacing,
+                        options.overflow_wrap,
+                        line_height,
+                        Some(w_f32),
+                        indent,
+                        &cur_spans,
+                        &smcp_ranges,
+                        &synthetic_size_ranges,
+                        &cur_boxes,
+                    );
+                    let lines: Vec<_> = layout.lines().collect();
+                    let num_lines = lines.len();
+                    let mut found_break: Option<(usize, usize)> = None;
+                    for (idx, line) in lines.iter().enumerate() {
+                        if idx + 1 >= num_lines {
+                            break;
+                        }
+                        let r = line.text_range();
+                        if r.end >= SOFT_HYPHEN_LEN && cur_text[..r.end].ends_with(SOFT_HYPHEN) {
+                            found_break = Some((idx, r.end - SOFT_HYPHEN_LEN));
+                            break;
+                        }
+                    }
 
-                let verify_layout = build_probe_layout(
-                    font_cx,
-                    &mut probe_layout_cx,
-                    &cur_text,
-                    font_size,
-                    font_weight,
-                    font_family,
-                    font_italic,
-                    letter_spacing,
-                    options.word_spacing,
-                    line_height,
-                    Some(w_f32),
-                    indent,
-                    &cur_spans,
-                    &smcp_ranges,
-                    &synthetic_size_ranges,
-                    &cur_boxes,
-                );
-                let fits_with_hyphen = verify_layout.lines().nth(line_idx).is_some_and(|l| {
-                    let nr = l.text_range();
-                    nr.start <= sc_shy_pos && sc_shy_pos < nr.end
-                });
+                    let Some((line_idx, sc_shy_pos)) = found_break else {
+                        break;
+                    };
 
-                if fits_with_hyphen {
-                    byte_deltas.push((orig_sc_pos, -1));
-                } else {
+                    let k = cur_text[..sc_shy_pos].matches(SOFT_HYPHEN).count();
+                    let (orig_sc_pos, is_auto) = orig_shys.remove(k);
+                    let (_, pdf_shy_pos) = shy_sc_and_pdf.remove(k);
+
                     splice_prepared_rich_text(
                         &mut cur_text,
                         &mut pdf_text,
@@ -1837,36 +2052,86 @@ pub fn prepare_rich_text_for_shaping_with_options(
                         &mut shaped_to_pdf_entries,
                         &mut shy_sc_and_pdf,
                         sc_shy_pos,
-                        inserted_pdf_pos,
-                        1,
-                        "",
+                        pdf_shy_pos,
+                        SOFT_HYPHEN_LEN,
+                        "-",
                     );
+                    let inserted_pdf_pos = pdf_shy_pos;
+
+                    let verify_layout = build_probe_layout(
+                        font_cx,
+                        &mut probe_layout_cx,
+                        &cur_text,
+                        font_size,
+                        font_weight,
+                        font_family,
+                        font_italic,
+                        letter_spacing,
+                        options.word_spacing,
+                        options.overflow_wrap,
+                        line_height,
+                        Some(w_f32),
+                        indent,
+                        &cur_spans,
+                        &smcp_ranges,
+                        &synthetic_size_ranges,
+                        &cur_boxes,
+                    );
+                    let fits_with_hyphen = verify_layout.lines().nth(line_idx).is_some_and(|l| {
+                        let nr = l.text_range();
+                        nr.start <= sc_shy_pos && sc_shy_pos < nr.end
+                    });
+
+                    if fits_with_hyphen {
+                        byte_deltas.push((orig_sc_pos, if is_auto { 1 } else { -1 }));
+                    } else {
+                        splice_prepared_rich_text(
+                            &mut cur_text,
+                            &mut pdf_text,
+                            &mut cur_spans,
+                            &mut cur_boxes,
+                            &mut smcp_ranges,
+                            &mut synthetic_size_ranges,
+                            &mut shaped_to_pdf_entries,
+                            &mut shy_sc_and_pdf,
+                            sc_shy_pos,
+                            inserted_pdf_pos,
+                            1,
+                            "",
+                        );
+                        if !is_auto {
+                            byte_deltas.push((orig_sc_pos, -(SOFT_HYPHEN_LEN as isize)));
+                        }
+                    }
+                }
+            }
+
+            // Strip all remaining untaken soft hyphens from back to front so earlier indices stay valid.
+            let mut dummy_shys: Vec<(usize, usize)> = Vec::new();
+            for ((orig_sc_pos, is_auto), (sc_shy_pos, pdf_shy_pos)) in
+                orig_shys.into_iter().zip(shy_sc_and_pdf.into_iter()).rev()
+            {
+                splice_prepared_rich_text(
+                    &mut cur_text,
+                    &mut pdf_text,
+                    &mut cur_spans,
+                    &mut cur_boxes,
+                    &mut smcp_ranges,
+                    &mut synthetic_size_ranges,
+                    &mut shaped_to_pdf_entries,
+                    &mut dummy_shys,
+                    sc_shy_pos,
+                    pdf_shy_pos,
+                    SOFT_HYPHEN_LEN,
+                    "",
+                );
+                if !is_auto {
                     byte_deltas.push((orig_sc_pos, -(SOFT_HYPHEN_LEN as isize)));
                 }
             }
-        }
 
-        while let Some(sc_shy_pos) = cur_text.find(SOFT_HYPHEN) {
-            let orig_sc_pos = orig_sc_shys.remove(0);
-            let (_, pdf_shy_pos) = shy_sc_and_pdf.remove(0);
-            splice_prepared_rich_text(
-                &mut cur_text,
-                &mut pdf_text,
-                &mut cur_spans,
-                &mut cur_boxes,
-                &mut smcp_ranges,
-                &mut synthetic_size_ranges,
-                &mut shaped_to_pdf_entries,
-                &mut shy_sc_and_pdf,
-                sc_shy_pos,
-                pdf_shy_pos,
-                SOFT_HYPHEN_LEN,
-                "",
-            );
-            byte_deltas.push((orig_sc_pos, -(SOFT_HYPHEN_LEN as isize)));
+            byte_deltas.sort_by_key(|&(pos, _)| pos);
         }
-
-        byte_deltas.sort_by_key(|&(pos, _)| pos);
     }
 
     Some(PreparedRichText {
@@ -2076,6 +2341,9 @@ pub fn measure_rich_text_bounds_full(
             if options.word_spacing.abs() > 1e-4 {
                 builder.push_default(StyleProperty::WordSpacing(options.word_spacing as f32));
             }
+            builder.push_default(StyleProperty::OverflowWrap(parley_overflow_wrap(
+                options.overflow_wrap,
+            )));
             if let Some(lh) = line_height {
                 if lh > 0.0 {
                     builder.push_default(StyleProperty::LineHeight(parley::style::LineHeight::Absolute(lh as f32)));
@@ -2457,6 +2725,9 @@ pub fn shape_paragraph_lines_with_options(
             if options.word_spacing.abs() > 1e-4 {
                 builder.push_default(StyleProperty::WordSpacing(options.word_spacing as f32));
             }
+            builder.push_default(StyleProperty::OverflowWrap(parley_overflow_wrap(
+                options.overflow_wrap,
+            )));
             if let Some(lh) = line_height {
                 if lh > 0.0 {
                     builder.push_default(StyleProperty::LineHeight(
@@ -3111,6 +3382,9 @@ pub fn compute_span_fragments_with_options(
         if options.word_spacing.abs() > 1e-4 {
             builder.push_default(StyleProperty::WordSpacing(options.word_spacing as f32));
         }
+        builder.push_default(StyleProperty::OverflowWrap(parley_overflow_wrap(
+            options.overflow_wrap,
+        )));
         if let Some(lh) = line_height {
             if lh > 0.0 {
                 builder.push_default(StyleProperty::LineHeight(parley::style::LineHeight::Absolute(lh as f32)));
@@ -3160,9 +3434,7 @@ pub fn compute_span_fragments_with_options(
         }
 
         let mut layout = builder.build(eff_text);
-        if max_width.is_some_and(|w| w > 0.0) {
-            break_lines_for_layout(&mut layout, max_width, has_explicit_breaks, align);
-        }
+        break_lines_for_layout(&mut layout, max_width, has_explicit_breaks, align);
 
         let alignment = match align {
             Some("center") | Some("Center") => parley::Alignment::Center,
@@ -3543,6 +3815,9 @@ pub fn compute_span_range_metrics_with_options(
         if options.word_spacing.abs() > 1e-4 {
             builder.push_default(StyleProperty::WordSpacing(options.word_spacing as f32));
         }
+        builder.push_default(StyleProperty::OverflowWrap(parley_overflow_wrap(
+            options.overflow_wrap,
+        )));
         if let Some(lh) = line_height {
             if lh > 0.0 {
                 builder.push_default(StyleProperty::LineHeight(parley::style::LineHeight::Absolute(lh as f32)));
@@ -3592,9 +3867,7 @@ pub fn compute_span_range_metrics_with_options(
         }
 
         let mut layout = builder.build(eff_text);
-        if max_width.is_some_and(|w| w > 0.0) {
-            break_lines_for_layout(&mut layout, max_width, has_explicit_breaks, align);
-        }
+        break_lines_for_layout(&mut layout, max_width, has_explicit_breaks, align);
 
         let alignment = match align {
             Some("center") | Some("Center") => parley::Alignment::Center,
@@ -4479,6 +4752,7 @@ mod tests {
                         false,
                         0.0,
                         0.0,
+                        OverflowWrapMode::BreakWord,
                         None,
                         Some(f32::MAX),
                         0.0,
@@ -4497,6 +4771,7 @@ mod tests {
                         false,
                         0.0,
                         0.0,
+                        OverflowWrapMode::BreakWord,
                         None,
                         Some(f32::MAX),
                         0.0,

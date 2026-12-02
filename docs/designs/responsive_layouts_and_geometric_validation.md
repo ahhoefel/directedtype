@@ -227,15 +227,26 @@ We extend the **same `\assert <condition> as "<message>"` syntax** to support **
 \assert submit_btn.width >= 44px as "Button narrower than minimum tap target";
 ```
 
-#### `min_width` on `\Text` and `\ParagraphStyle`
-Add an optional geometric `min_width` port to [`components/lang/Text.dt`](../../components/lang/Text.dt) and [`components/lang/ParagraphStyle.dt`](../../components/lang/ParagraphStyle.dt):
+#### `min_width` on `\ParagraphStyle`
+Add geometric `min_width`, `hyphens`, and `overflow_wrap` ports to [`components/lang/ParagraphStyle.dt`](../../components/lang/ParagraphStyle.dt), and `env lang` to [`components/lang/Text.dt`](../../components/lang/Text.dt):
 
 ```dt
 // In ParagraphStyle.dt
+\Enum Hyphens {
+    None,
+    Manual,
+    Auto,
+}
+
+\Enum OverflowWrap {
+    AllowOverflow,
+    BreakWord,
+}
+
 \BuiltIn ParagraphStyle(
     ...
     min_width: Distance = 0px,
-    hyphens: Hyphens = Hyphens.Manual,
+    hyphens: Hyphens = Hyphens.Auto,
     overflow_wrap: OverflowWrap = OverflowWrap.BreakWord,
 )
 
@@ -243,12 +254,13 @@ Add an optional geometric `min_width` port to [`components/lang/Text.dt`](../../
 \BuiltIn Text(
     ...
     width: Distance = unset,
-    min_width: Distance = unset, // inherits paragraph_style.min_width (default 0px)
+    env paragraph_style: ParagraphStyle,
+    env lang: String = "en-US",
     ...
 )
 ```
 
-Instead of inventing a special-case verification rule for `\Text`, a width-constrained `\Text` node simply emits a standard layout assertion:
+Instead of inventing a special-case verification rule for `\Text` (or duplicating `ParagraphStyle` fields onto `\Text`), a width-constrained `\Text` node simply emits a standard layout assertion using `paragraph_style.min_width`:
 ```dt
 \assert width >= min_width as "Text width is below min_width";
 ```
@@ -370,14 +382,16 @@ Error[E0412]: Layout assertion failed: "Text width is below min_width"
 ## 5. Complementary Pieces
 
 ### 5.1 Automatic Hyphenation & Emergency Word-Breaking (Runtime Content Safety Net)
-Currently, [`src/compiler/text.rs`](../../src/compiler/text.rs) supports **manual** discretionary soft hyphens (`\-` / `U+00AD`) and Knuth–Plass line breaking, but does not automatically hyphenate arbitrary runtime text or break overlong tokens (like URLs) that exceed `Text.width`.
+[`src/compiler/text.rs`](../../src/compiler/text.rs) supports **manual** discretionary soft hyphens (`\-` / `U+00AD`), **automatic** Liang/Knuth hyphenation via the `hypher` crate, and last-resort grapheme-cluster breaking across both `LineBreak.Greedy` and `LineBreak.Optimal` (Knuth–Plass):
 
-Add to [`components/lang/ParagraphStyle.dt`](../../components/lang/ParagraphStyle.dt):
-- `hyphens: Hyphens = Hyphens.Manual` (`None | Manual | Auto`) + `lang: String = "en-US"` (injecting Liang/Knuth hyphenation patterns before line breaking).
-- `overflow_wrap: OverflowWrap = OverflowWrap.BreakWord` (`Normal | BreakWord`): if a single token still exceeds `Text.width` after hyphenation, break at grapheme-cluster boundaries so dynamic product descriptions or URLs never bleed outside a geometrically valid column.
+- In [`components/lang/ParagraphStyle.dt`](../../components/lang/ParagraphStyle.dt):
+  - `hyphens: Hyphens = Hyphens.Auto` (`None | Manual | Auto`): `None` suppresses manual soft hyphens too; `Manual` uses only explicit `\-`; `Auto` (default) injects `hypher` syllable break points for every alphabetic word that does not contain a manual `\-` (manual `\-` overrides and removes all auto-hyphenation candidates for that word, giving designers full per-word control).
+  - `overflow_wrap: OverflowWrap = OverflowWrap.BreakWord` (`AllowOverflow | BreakWord`): if a single token (like a URL or hash) still exceeds `Text.width` after hyphenation, `BreakWord` splits at grapheme-cluster boundaries so dynamic content never bleeds outside a geometrically valid column. Under `LineBreak.Greedy`, Parley pushes the overlong token to a fresh line before splitting; under `LineBreak.Optimal`, Knuth–Plass weighs emergency cluster breaks against line badness and can start an unavoidably multi-line token on the current line when that avoids an extra split or stub line.
+- In [`components/lang/Text.dt`](../../components/lang/Text.dt):
+  - `env lang: String = "en-US"`: document/subtree locale inherited through `\env lang` (never queried from OS/browser context).
 
-### 5.2 Optional Static Content-Width Lint (for Books & Fixed Copy)
-For static documents where text is known at compile time, offer an optional `--check-text-overflow` lint (analogous to TeX's overfull `\hbox` warning): compute Parley's `layout.calculate_content_widths().min` (widest unbreakable word) and warn if `widest_word > Text.width.lo` when `hyphens == Manual` and `overflow_wrap == Normal`.
+### 5.2 Optional Static Content-Width Lint (for Books & Fixed Copy — *Deferred*)
+For static documents where text is known at compile time, offer an optional `--check-text-overflow` lint (analogous to TeX's overfull `\hbox` warning): compute Parley's `layout.calculate_content_widths().min` (widest unbreakable word) and warn if `widest_word > Text.width.lo` when `hyphens == Manual` and `overflow_wrap == AllowOverflow`.
 
 ### 5.3 Font `em` Units, DPI, & Viewer Zoom
 - `em`-based `min_width` (e.g., `12em`) resolves against the `\Text` node's `font.size` and `window.dpi` during verification.
@@ -397,14 +411,14 @@ For static documents where text is known at compile time, offer an optional `--c
 
 1. **Phase 1 — Window Floors, Forced Scrolling, & OS Min-Size Hinting *(Completed)*:**
    - Added `min_width` / `min_height` to [`Window.dt`](../../components/lang/Window.dt), [`WINDOW_SPEC`](../../src/compiler/expand/builtins/window.rs), [`graph.rs`](../../src/compiler/graph.rs), [`eval.rs`](../../src/compiler/eval.rs), [`compiled.rs`](../../src/compiler/compiled.rs), and [`viewer.rs`](../../src/render/viewer.rs) with full unit tests in [`tests/window_tests.rs`](../../tests/window_tests.rs).
-2. **Phase 2 — `Text.min_width` & Automatic Hyphenation / `OverflowWrap` (`Text.dt`, `ParagraphStyle.dt`, `text.rs`):**
-   - Add `min_width`, `hyphens`, `lang`, and `overflow_wrap` ports.
-   - Implement emergency grapheme-cluster breaking (`OverflowWrap.BreakWord`) and dictionary hyphenation (`Hyphens.Auto`).
+2. **Phase 2 — Automatic Hyphenation (`hypher`), `env lang`, & `OverflowWrap` *(Completed)* (`Text.dt`, `ParagraphStyle.dt`, `knuth_plass.rs`, `text.rs`):**
+   - Added `Hyphens` (`None | Manual | Auto`) and `OverflowWrap` (`AllowOverflow | BreakWord`) on `ParagraphStyle`, plus `env lang: String = "en-US"` on `Text` (with `min_width` living solely on `ParagraphStyle`).
+   - Implemented `hypher`-backed dictionary hyphenation (`Hyphens.Auto`, with per-word manual `\-` override) and emergency grapheme-cluster breaking (`OverflowWrap.BreakWord`) across both `LineBreak.Greedy` and `LineBreak.Optimal` (Knuth–Plass).
 3. **Phase 3 — Structural `\match` & Multi-Variant Compilation (`ast.rs`, `parser/`, `expand/`, `dom/`, `compiled.rs`, `viewer.rs`):**
    - Add `window.is_print: Boolean` to `WINDOW_SPEC` and `components/Media.dt` preset enums.
    - Parse and expand structural `\match` (both `\Enum`/`Boolean` scrutinee and guard `\match { ... }`) with automatic domain extraction from defining `match { ... }` expressions.
    - Compile into `ResponsiveCompiledDocument` with $O(1)$ breakpoint switching and `ComponentKey`-based `\state`/companion/focus preservation.
-4. **Phase 4 — Cone-Scoped Universal Layout `\assert` Verification (`src/compiler/verify.rs`):**
+4. **Phase 4 — Cone-Scoped Universal Layout `\assert` Verification *(Completed)* (`src/compiler/verify.rs`):**
    - Distinguish expansion-time structural `\assert`s from DAG layout `\assert`s (including `\Text`'s `width >= min_width` and universal `width >= 0px` / `height >= 0px`).
    - Implement `--assert-level` (`off`, default fast `geometric`, opt-in `critical`, opt-in `sample`): upstream symmetric DAG cone discovery, finite `Boolean`/`\Enum` `\state` enumeration, and 1D piecewise-affine range propagation over `window.width` (then 2D `(W, H)` polygons) with zero extra text shaping in Level 1 (`geometric`).
    - Add opt-in Level 2 (`critical`) and Level 3 (`sample`) concrete DAG evaluation at extracted critical points / viewports for non-geometric assertions like `Text.width > Text.height`.

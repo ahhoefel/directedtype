@@ -44,7 +44,7 @@
 ) {
     \let col_font = \Font(font: font, size: 5.5pt, letter_spacing: 0.35pt);
     \Text(x: x, y: y, font: col_font, text: "CHAPTER")
-    \Text(x: x, y: y, width: width, font: col_font, paragraph_style: \ParagraphStyle(align: Align.Right), text: "PAGE")
+    \Text(x: x, y: y, width: width, font: col_font, paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual), text: "PAGE")
 
     \alias height: Distance = 8pt;
 }
@@ -68,7 +68,7 @@
         y: y,
         width: 19pt,
         font: row_font,
-        paragraph_style: \ParagraphStyle(align: Align.Right),
+        paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual),
         text: roman + "."
     )
 
@@ -100,7 +100,7 @@
         y: y,
         width: width,
         font: dot_font,
-        paragraph_style: \ParagraphStyle(align: Align.Right),
+        paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual),
         text: page_num
     )
 
@@ -225,7 +225,7 @@
             \Text(
                 width: parent.width * 0.75,
                 font: \Font(font: font, size: 9pt, line_height: 13.5pt),
-                paragraph_style: \ParagraphStyle(align: Align.Justify, line_break: LineBreak.Optimal)
+                paragraph_style: \ParagraphStyle(align: Align.Justify, line_break: LineBreak.Optimal, hyphens: Hyphens.Manual)
             ) {
                 This book was digitally typeset with DirectedType and made to resemble the
                 original Macmillan edition produced in London in 1866.

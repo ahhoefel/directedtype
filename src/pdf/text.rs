@@ -190,6 +190,8 @@ pub(super) fn draw_text_node(
         .and_then(|v| v.as_f64())
         .filter(|&h| h > 0.0);
 
+    let wrap_width =
+        (node.rect.width > 0.0 && node.formulas.has_constrained_width()).then_some(node.rect.width);
     let prep = crate::compiler::text::prepare_rich_text_for_shaping_with_options(
         &mut font_cache.font_cx,
         active_text,
@@ -200,7 +202,7 @@ pub(super) fn draw_text_node(
         font_small_caps,
         font_letter_spacing as f64,
         line_height_prop,
-        (node.rect.width > 0.0).then_some(node.rect.width),
+        wrap_width,
         align_str,
         indent,
         &resolved_spans,
@@ -251,6 +253,9 @@ pub(super) fn draw_text_node(
     if para_opts.word_spacing.abs() > 1e-4 {
         builder.push_default(StyleProperty::WordSpacing(para_opts.word_spacing as f32));
     }
+    builder.push_default(StyleProperty::OverflowWrap(
+        crate::compiler::text::parley_overflow_wrap(para_opts.overflow_wrap),
+    ));
     if let Some(lh) = line_height_prop {
         builder.push_default(StyleProperty::LineHeight(
             parley::style::LineHeight::Absolute(lh as f32),
@@ -345,14 +350,12 @@ pub(super) fn draw_text_node(
     }
 
     let mut layout_text = builder.build(active_text);
-    if node.rect.width > 0.0 {
-        crate::compiler::text::break_lines_for_layout(
-            &mut layout_text,
-            Some(node.rect.width),
-            has_explicit_breaks,
-            align_str,
-        );
-    }
+    crate::compiler::text::break_lines_for_layout(
+        &mut layout_text,
+        wrap_width,
+        has_explicit_breaks,
+        align_str,
+    );
 
     let alignment = match align_str {
         Some("center") | Some("Center") => Alignment::Center,

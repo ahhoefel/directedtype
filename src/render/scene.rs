@@ -47,7 +47,7 @@ pub struct TextRenderKey {
     pub start_at: Option<String>,
     pub line_height: Option<u64>,
     pub letter_spacing: u64,
-    pub para_opts: (u8, u64, u64, u64, u64, u64, u64, u64, u64, u64, i32),
+    pub para_opts: crate::compiler::text::ParagraphLayoutCacheKey,
 }
 
 /// A cached local `vello::Scene` rendered at origin `(0.0, 0.0)` for a single text node.
@@ -902,6 +902,8 @@ pub fn build_scene(
                 // CACHE MISS: Build local scene at origin (0.0, 0.0)
                 let mut local_scene = Scene::new();
 
+                let wrap_width = (node.rect.width > 0.0 && node.formulas.has_constrained_width())
+                    .then_some(node.rect.width);
                 let prep = crate::compiler::text::prepare_rich_text_for_shaping_with_options(
                     font_cx,
                     text,
@@ -912,7 +914,7 @@ pub fn build_scene(
                     font_small_caps,
                     font_letter_spacing as f64,
                     line_height_prop,
-                    (node.rect.width > 0.0).then_some(node.rect.width),
+                    wrap_width,
                     align_str,
                     indent,
                     &node.text_spans,
@@ -957,6 +959,9 @@ pub fn build_scene(
                 if para_opts.word_spacing.abs() > 1e-4 {
                     builder.push_default(StyleProperty::WordSpacing(para_opts.word_spacing as f32));
                 }
+                builder.push_default(StyleProperty::OverflowWrap(
+                    crate::compiler::text::parley_overflow_wrap(para_opts.overflow_wrap),
+                ));
                 if let Some(lh) = line_height_prop {
                     builder.push_default(StyleProperty::LineHeight(parley::style::LineHeight::Absolute(lh as f32)));
                 }
@@ -1038,14 +1043,12 @@ pub fn build_scene(
                 }
 
                 let mut layout_text = builder.build(text);
-                if node.rect.width > 0.0 {
-                    crate::compiler::text::break_lines_for_layout(
-                        &mut layout_text,
-                        Some(node.rect.width),
-                        has_explicit_breaks,
-                        align_str,
-                    );
-                }
+                crate::compiler::text::break_lines_for_layout(
+                    &mut layout_text,
+                    wrap_width,
+                    has_explicit_breaks,
+                    align_str,
+                );
 
                 let alignment = match align_str {
                     Some("center") | Some("Center") => Alignment::Center,

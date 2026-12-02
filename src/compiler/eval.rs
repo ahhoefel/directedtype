@@ -397,7 +397,7 @@ fn validate_font_family(family: Option<&str>, span: crate::span::Span) -> Result
     Ok(())
 }
 
-/// Decodes the 11-element paragraph layout options slice matching `build_paragraph_layout_option_args`.
+/// Decodes the 14-element paragraph layout options slice matching `build_paragraph_layout_option_args`.
 fn decode_paragraph_layout_options(
     slice: &[Value],
 ) -> crate::compiler::text::ParagraphLayoutOptions {
@@ -434,6 +434,15 @@ fn decode_paragraph_layout_options(
     }
     if let Some(l) = slice.get(10).and_then(|v| v.as_f64()) {
         opts.looseness = l.round() as i32;
+    }
+    if let Some(h) = slice.get(11).and_then(|v| v.as_str()) {
+        opts.hyphens = crate::compiler::text::HyphensMode::from_str_opt(Some(h));
+    }
+    if let Some(ow) = slice.get(12).and_then(|v| v.as_str()) {
+        opts.overflow_wrap = crate::compiler::text::OverflowWrapMode::from_str_opt(Some(ow));
+    }
+    if let Some(lang_str) = slice.get(13).and_then(|v| v.as_str()) {
+        opts.lang = crate::compiler::knuth_plass::parse_bcp47_hyphen_lang(lang_str);
     }
     opts
 }
@@ -1349,8 +1358,8 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                     let line_height = evaluated_args.get(7).and_then(|v| v.as_f64());
                     validate_font_family(family, c.span)?;
 
-                    let has_full_opts = evaluated_args.len() >= 24
-                        && (evaluated_args.len() - 24) % 8 == 0
+                    let has_full_opts = evaluated_args.len() >= 27
+                        && (evaluated_args.len() - 27) % 8 == 0
                         && evaluated_args.get(10).and_then(|v| v.as_str()).is_some();
                     let has_small_caps = !has_full_opts
                         && evaluated_args.len() >= 10
@@ -1363,9 +1372,9 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                             let align = evaluated_args[10].as_str();
                             let letter_spacing = evaluated_args[11].as_f64().unwrap_or(0.0);
                             let font_italic = evaluated_args[12].as_bool().unwrap_or(false);
-                            let para_opts = decode_paragraph_layout_options(&evaluated_args[13..24]);
+                            let para_opts = decode_paragraph_layout_options(&evaluated_args[13..27]);
                             let (spans, inline_boxes) =
-                                decode_rich_text_style_chunks(&evaluated_args[24..], env, c.span)?;
+                                decode_rich_text_style_chunks(&evaluated_args[27..], env, c.span)?;
                             (indent, font_small_caps, align, letter_spacing, font_italic, para_opts, spans, inline_boxes)
                         } else if has_small_caps {
                             let indent = evaluated_args[8].as_f64().unwrap_or(0.0);
@@ -1385,7 +1394,7 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                         family,
                         font_italic,
                         letter_spacing,
-                        Some(max_width),
+                        (max_width > 0.0).then_some(max_width),
                         end_at,
                         start_at,
                         line_height,
@@ -1567,8 +1576,8 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                     let align = evaluated_args.get(13).and_then(|v| v.as_str());
                     validate_font_family(family, c.span)?;
 
-                    let has_full_opts = evaluated_args.len() >= 29
-                        && (evaluated_args.len() - 29) % 8 == 0
+                    let has_full_opts = evaluated_args.len() >= 32
+                        && (evaluated_args.len() - 32) % 8 == 0
                         && evaluated_args.get(18).and_then(|v| v.as_str()).is_some();
                     let has_small_caps = !has_full_opts
                         && evaluated_args.len() >= 16
@@ -1579,9 +1588,9 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                             let sc = evaluated_args[15].as_bool().unwrap_or(false);
                             let ls = evaluated_args[16].as_f64().unwrap_or(0.0);
                             let it = evaluated_args[17].as_bool().unwrap_or(false);
-                            let opts = decode_paragraph_layout_options(&evaluated_args[18..29]);
+                            let opts = decode_paragraph_layout_options(&evaluated_args[18..32]);
                             let (spans, inline_boxes) =
-                                decode_rich_text_style_chunks(&evaluated_args[29..], env, c.span)?;
+                                decode_rich_text_style_chunks(&evaluated_args[32..], env, c.span)?;
                             (ind, sc, ls, it, opts, spans, inline_boxes)
                         } else if has_small_caps {
                             let ind = evaluated_args[14].as_f64().unwrap_or(0.0);

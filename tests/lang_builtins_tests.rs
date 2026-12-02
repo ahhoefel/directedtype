@@ -1156,6 +1156,17 @@ fn test_components_lang_defaults_match_evaluated_runtime_values() {
     assert_eq!(base_ps.properties.get("sentence_space"), Some(&Value::Float(0.0)));
     assert_eq!(base_ps.properties.get("looseness"), Some(&Value::Integer(0)));
     assert_eq!(base_ps.properties.get("min_width"), Some(&Value::Distance(0.0)));
+    assert_eq!(
+        base_ps.properties.get("hyphens"),
+        Some(&Value::Enum { enum_name: "Hyphens".to_string(), variant: "Auto".to_string() })
+    );
+    assert_eq!(
+        base_ps.properties.get("overflow_wrap"),
+        Some(&Value::Enum {
+            enum_name: "OverflowWrap".to_string(),
+            variant: "BreakWord".to_string()
+        })
+    );
 
     // ParagraphStyle derived defaults inherit from base
     let derived_ps = find_node("ParagraphStyle", 2);

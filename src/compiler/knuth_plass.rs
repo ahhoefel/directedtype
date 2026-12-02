@@ -43,6 +43,122 @@ impl LineBreakMode {
     }
 }
 
+/// Hyphenation strategy selectable via `\ParagraphStyle(hyphens: ...)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum HyphensMode {
+    /// Suppress all discretionary hyphenation, including manual soft hyphens (`\-` / `U+00AD`).
+    None,
+    /// Break only at explicit hyphens (`-`) and manual soft hyphens (`\-` / `U+00AD`).
+    Manual,
+    /// Automatically hyphenate words using Liang patterns (`hypher`) for `env lang`.
+    /// Any word containing a manual soft hyphen (`\-`) overrides auto-hyphenation for that word.
+    #[default]
+    Auto,
+}
+
+impl HyphensMode {
+    pub fn from_str_opt(s: Option<&str>) -> Self {
+        match s {
+            Some(v) if v.eq_ignore_ascii_case("none") => Self::None,
+            Some(v) if v.eq_ignore_ascii_case("manual") => Self::Manual,
+            _ => Self::Auto,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Manual => "Manual",
+            Self::Auto => "Auto",
+        }
+    }
+}
+
+/// Emergency mid-word breaking strategy selectable via `\ParagraphStyle(overflow_wrap: ...)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum OverflowWrapMode {
+    /// Never split inside an unbreakable token; allow lines with overlong tokens to overflow.
+    AllowOverflow,
+    /// Last-resort grapheme-cluster breaking when a single token exceeds `Text.width`.
+    #[default]
+    BreakWord,
+}
+
+impl OverflowWrapMode {
+    pub fn from_str_opt(s: Option<&str>) -> Self {
+        match s {
+            Some(v)
+                if v.eq_ignore_ascii_case("allowoverflow")
+                    || v.eq_ignore_ascii_case("allow_overflow")
+                    || v.eq_ignore_ascii_case("normal") =>
+            {
+                Self::AllowOverflow
+            }
+            _ => Self::BreakWord,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::AllowOverflow => "AllowOverflow",
+            Self::BreakWord => "BreakWord",
+        }
+    }
+}
+
+/// Parses a BCP-47 language tag (e.g. `"en-US"`, `"de-DE"`, `"fr"`, `"grc"`) into a `hypher::Lang`.
+/// Returns `None` for unknown or non-hyphenated languages.
+pub fn parse_bcp47_hyphen_lang(tag: &str) -> Option<hypher::Lang> {
+    let primary = tag
+        .trim()
+        .split(|c| c == '-' || c == '_')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let bytes = primary.as_bytes();
+    if bytes.len() == 2 {
+        return hypher::Lang::from_iso([bytes[0], bytes[1]]);
+    }
+    match primary.as_str() {
+        "eng" => Some(hypher::Lang::English),
+        "deu" | "ger" => Some(hypher::Lang::German),
+        "fra" | "fre" => Some(hypher::Lang::French),
+        "spa" => Some(hypher::Lang::Spanish),
+        "ita" => Some(hypher::Lang::Italian),
+        "por" => Some(hypher::Lang::Portuguese),
+        "nld" | "dut" => Some(hypher::Lang::Dutch),
+        "rus" => Some(hypher::Lang::Russian),
+        "pol" => Some(hypher::Lang::Polish),
+        "swe" => Some(hypher::Lang::Swedish),
+        "nor" | "nob" => Some(hypher::Lang::Norwegian),
+        "dan" => Some(hypher::Lang::Danish),
+        "fin" => Some(hypher::Lang::Finnish),
+        "ces" | "cze" => Some(hypher::Lang::Czech),
+        "ell" | "gre" | "grc" => Some(hypher::Lang::Greek),
+        "lat" => Some(hypher::Lang::Latin),
+        _ => None,
+    }
+}
+
+/// Compact cache key covering all `ParagraphLayoutOptions` fields that affect shaping/rendering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ParagraphLayoutCacheKey {
+    line_break: u8,
+    word_spacing: u64,
+    space_stretch: u64,
+    space_shrink: u64,
+    tolerance: u64,
+    hyphen_penalty: u64,
+    line_penalty: u64,
+    flagged_demerits: u64,
+    fitness_demerits: u64,
+    sentence_space: u64,
+    looseness: i32,
+    hyphens: u8,
+    overflow_wrap: u8,
+    lang: u8,
+}
+
 /// Paragraph-level layout and Knuth–Plass tuning options.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ParagraphLayoutOptions {
@@ -68,6 +184,12 @@ pub struct ParagraphLayoutOptions {
     pub sentence_space: f64,
     /// Target line-count delta (`\looseness` in Knuth–Plass 1981; `0` = globally optimal line count).
     pub looseness: i32,
+    /// Discretionary hyphenation mode (`None`, `Manual`, `Auto`).
+    pub hyphens: HyphensMode,
+    /// Emergency mid-word breaking mode (`AllowOverflow`, `BreakWord`).
+    pub overflow_wrap: OverflowWrapMode,
+    /// Resolved hyphenation language from `\Text`'s `env lang` (defaults to `en-US` -> `English`).
+    pub lang: Option<hypher::Lang>,
 }
 
 impl Default for ParagraphLayoutOptions {
@@ -84,6 +206,9 @@ impl Default for ParagraphLayoutOptions {
             fitness_demerits: 3000.0,
             sentence_space: 0.0,
             looseness: 0,
+            hyphens: HyphensMode::Auto,
+            overflow_wrap: OverflowWrapMode::BreakWord,
+            lang: Some(hypher::Lang::English),
         }
     }
 }
@@ -125,27 +250,46 @@ impl ParagraphLayoutOptions {
         if let Some(l) = props.get("looseness").and_then(|v| v.as_f64()) {
             opts.looseness = l.round() as i32;
         }
+        if let Some(h) = props.get("hyphens").and_then(|v| v.as_str()) {
+            opts.hyphens = HyphensMode::from_str_opt(Some(h));
+        }
+        if let Some(ow) = props.get("overflow_wrap").and_then(|v| v.as_str()) {
+            opts.overflow_wrap = OverflowWrapMode::from_str_opt(Some(ow));
+        }
+        if let Some(lang_str) = props.get("lang").and_then(|v| v.as_str()) {
+            opts.lang = parse_bcp47_hyphen_lang(lang_str);
+        }
         opts
     }
 
     /// Returns a compact cache key covering all fields that affect shaping/rendering.
-    pub fn cache_key(&self) -> (u8, u64, u64, u64, u64, u64, u64, u64, u64, u64, i32) {
-        (
-            match self.line_break {
+    pub fn cache_key(&self) -> ParagraphLayoutCacheKey {
+        ParagraphLayoutCacheKey {
+            line_break: match self.line_break {
                 LineBreakMode::Greedy => 0,
                 LineBreakMode::Optimal => 1,
             },
-            self.word_spacing.to_bits(),
-            self.space_stretch.to_bits(),
-            self.space_shrink.to_bits(),
-            self.tolerance.to_bits(),
-            self.hyphen_penalty.to_bits(),
-            self.line_penalty.to_bits(),
-            self.flagged_demerits.to_bits(),
-            self.fitness_demerits.to_bits(),
-            self.sentence_space.to_bits(),
-            self.looseness,
-        )
+            word_spacing: self.word_spacing.to_bits(),
+            space_stretch: self.space_stretch.to_bits(),
+            space_shrink: self.space_shrink.to_bits(),
+            tolerance: self.tolerance.to_bits(),
+            hyphen_penalty: self.hyphen_penalty.to_bits(),
+            line_penalty: self.line_penalty.to_bits(),
+            flagged_demerits: self.flagged_demerits.to_bits(),
+            fitness_demerits: self.fitness_demerits.to_bits(),
+            sentence_space: self.sentence_space.to_bits(),
+            looseness: self.looseness,
+            hyphens: match self.hyphens {
+                HyphensMode::None => 0,
+                HyphensMode::Manual => 1,
+                HyphensMode::Auto => 2,
+            },
+            overflow_wrap: match self.overflow_wrap {
+                OverflowWrapMode::AllowOverflow => 0,
+                OverflowWrapMode::BreakWord => 1,
+            },
+            lang: self.lang.map_or(255, |l| l as u8),
+        }
     }
 
     /// True if any non-default option affects shaping or breaking (used for fast-path checks).
