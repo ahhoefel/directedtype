@@ -523,7 +523,7 @@ Wrapping one inside the other leads to a cycle:
 \MarginAroundChildren() { \MarginWithinParent() }
 ```
 
-This leads to the following compiler error:
+This leads to the following compiler error because the height (and width) depends on itself (for both components).
 ```
 Error: "
 Layout evaluation error in 'examples/cycle_example.dt': 
@@ -533,18 +533,7 @@ Cyclic dependency detected in layout graph:
     -> MarginAroundChildren#0.height(cycle_example.dt:12:1)"
 ```
 
+As a designer/developer using DirectedType, you have to actively avoid cyclic dependencies. You can do this by being intentional about which property determines with other properties. You'll also need to carefully select the built-in component that matches your intentions.
 
 
 
-Explains the "A" in DAG—the single most important mental shift for someone coming from CSS.
-
-Referring to yourself (self and labeled nodes): Why t.x can depend on t.width without being a cycle (intrinsic text size doesn't depend on x).
-What a cycle looks like: Show a real dt compile-error cycle trace so readers learn how to read DirectedType's cycle diagnostics.
-Top-down vs. bottom-up sizing: The core design rule—either the parent dictates width and children flow inside it, or children dictate width and the parent wraps them, never both at once.
-Overloading as the solution: Revisit overloading (briefly shown with Rectangle) to show how one component name can support both fixed-width and shrink-to-fit sizing without cycles.
-
-Example ideas:
-
-Centered label in a box (dt render): A pill/badge where \Text's x and y depend on its own width/height and the box's width/height depend on the text. Add a tiny hide-code DAG diagram showing text.width -> box.width -> text.x has no cycle.
-The Paradox Box (dt compile-error): A parent whose width: max(children.width) + 20px contains a child with width: parent.width - 20px. Shows the exact compiler cycle error!
-Two overloads of \BoxCard (dt render): \BoxCard(width: Distance) (fixed width, wraps text inside) vs. \BoxCard() (shrink-wraps to max(children.width)), rendered side-by-side.
