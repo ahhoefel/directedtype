@@ -1,7 +1,8 @@
 use crate::ast::{ComponentKey, Document};
 use crate::compiler::error::CompileError;
 use crate::compiler::eval::{evaluate_graph_with_state, invalidate_and_reevaluate};
-use crate::compiler::expand::expand_document_with_resolver_and_dpi;
+use crate::compiler::expand::expand_document_with_options;
+use crate::compiler::verify::{verify_layout_assertions, AssertLevel, VerifyOptions, VerifyWarning};
 use crate::compiler::expanded::{ExpandedDocument, NodeId};
 use crate::compiler::graph::{
     build_variable_graph_with_window_and_dpi, VarId, VariableGraph,
@@ -34,6 +35,7 @@ pub struct CompiledDocument {
     pub instances: crate::component::InstanceManager,
     pub focused_node: Option<NodeId>,
     pub actions: Vec<crate::component::ContextAction>,
+    pub warnings: Vec<VerifyWarning>,
 }
 
 impl CompiledDocument {
@@ -55,7 +57,12 @@ impl CompiledDocument {
             instances: crate::component::InstanceManager::new(),
             focused_node: None,
             actions: Vec::new(),
+            warnings: Vec::new(),
         }
+    }
+
+    pub fn warnings(&self) -> &[VerifyWarning] {
+        &self.warnings
     }
 
     fn collect_active_timers(values: &HashMap<VarId, Value>) -> HashSet<VarId> {
@@ -111,8 +118,30 @@ impl CompiledDocument {
         base_dir: &Path,
         resolver: &R,
     ) -> Result<Self, CompileError> {
+        Self::compile_with_options(
+            doc,
+            window_width,
+            window_height,
+            default_dpi,
+            base_dir,
+            resolver,
+            &VerifyOptions::default(),
+        )
+    }
+
+    /// Compiles an AST document with explicit window dimensions, default DPI, resolver, and verification options.
+    pub fn compile_with_options<R: FileResolver>(
+        doc: &Document,
+        window_width: f64,
+        window_height: f64,
+        default_dpi: f64,
+        base_dir: &Path,
+        resolver: &R,
+        verify_options: &VerifyOptions,
+    ) -> Result<Self, CompileError> {
+        let defer = verify_options.level == AssertLevel::Off || verify_options.non_fatal;
         let expanded =
-            expand_document_with_resolver_and_dpi(doc, base_dir, resolver, default_dpi)?;
+            expand_document_with_options(doc, base_dir, resolver, default_dpi, defer)?;
         let graph = std::sync::Arc::new(build_variable_graph_with_window_and_dpi(
             &expanded,
             window_width,
@@ -122,6 +151,15 @@ impl CompiledDocument {
         let schedule = sort_graph(&graph)?;
         let state_overrides = HashMap::new();
         let values = evaluate_graph_with_state(&graph, &schedule, &state_overrides)?;
+        let warnings = verify_layout_assertions(
+            &expanded,
+            &graph,
+            &schedule,
+            &values,
+            window_width,
+            window_height,
+            verify_options,
+        )?;
         let layout =
             resolve_layout_with_graph(&expanded, values, Some(std::sync::Arc::clone(&graph)));
         let active_timers = Self::collect_active_timers(&layout.values);
@@ -136,6 +174,7 @@ impl CompiledDocument {
             instances: crate::component::InstanceManager::new(),
             focused_node: None,
             actions: Vec::new(),
+            warnings,
         })
     }
 
@@ -171,13 +210,38 @@ impl CompiledDocument {
         resolver: &R,
         registry: &crate::component::ComponentRegistry,
     ) -> Result<Self, CompileError> {
-        let mut compiled = Self::compile_with_resolver_and_dpi(
+        Self::compile_with_registry_and_options(
             doc,
             window_width,
             window_height,
             default_dpi,
             base_dir,
             resolver,
+            registry,
+            &VerifyOptions::default(),
+        )
+    }
+
+    /// Compiles an AST document with explicit DPI, `ComponentRegistry`, and layout verification options.
+    #[allow(clippy::too_many_arguments)]
+    pub fn compile_with_registry_and_options<R: FileResolver>(
+        doc: &Document,
+        window_width: f64,
+        window_height: f64,
+        default_dpi: f64,
+        base_dir: &Path,
+        resolver: &R,
+        registry: &crate::component::ComponentRegistry,
+        verify_options: &VerifyOptions,
+    ) -> Result<Self, CompileError> {
+        let mut compiled = Self::compile_with_options(
+            doc,
+            window_width,
+            window_height,
+            default_dpi,
+            base_dir,
+            resolver,
+            verify_options,
         )?;
         compiled.attach_registry(registry)?;
         Ok(compiled)

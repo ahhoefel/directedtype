@@ -18,6 +18,10 @@ fn print_usage() {
     println!("      --height <PT>           Fallback viewport/page height in PDF points");
     println!("      --deterministic         Pin PDF metadata/IDs for reproducible bytes");
     println!("      --strict-links          Fail on unresolved internal #anchor links");
+    println!("      --assert-level <LEVEL>  Layout assert level: off, geometric, critical, sample (default: geometric)");
+    println!("      --strict-asserts        Treat unverifiable layout assert warnings as errors");
+    println!("      --assert-samples <N>    Viewport sample count for --assert-level sample (default: 9)");
+    println!("      --assert-viewports <LIST> Extra WxH viewports to check, comma-separated (e.g. 320x480,1440x900)");
     println!("  -h, --help                  Display this help message");
 }
 
@@ -97,6 +101,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             "--strict-links" => {
                 options.strict_links = true;
             }
+            flag if directedtype::compiler::verify::apply_verify_cli_flag(
+                flag,
+                &args,
+                &mut i,
+                &mut options.verify_options,
+            )
+            .map_err(|e| -> Box<dyn std::error::Error> { e.into() })? => {}
             flag if flag.starts_with('-') => {
                 return Err(format!("Unknown option '{}'. Pass --help for usage.", flag).into());
             }

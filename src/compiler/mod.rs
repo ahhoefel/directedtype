@@ -13,8 +13,12 @@ pub mod scope;
 pub mod text;
 pub mod topo;
 pub mod value;
+pub mod verify;
 
 pub use compiled::CompiledDocument;
+pub use verify::{
+    verify_layout_assertions, AssertLevel, VerifyOptions, VerifyWarning, VerifyWarningKind,
+};
 pub use error::CompileError;
 pub use eval::{
     evaluate_graph, evaluate_graph_with_state, find_downstream_dependents,
@@ -134,6 +138,15 @@ pub fn evaluate_document_with_window(
 ) -> Result<ResolvedLayout, CompileError> {
     let (expanded, graph, schedule) = compile_and_sort_with_window(doc, window_width, window_height)?;
     let values = evaluate_graph(&graph, &schedule)?;
+    let _warnings = verify_layout_assertions(
+        &expanded,
+        &graph,
+        &schedule,
+        &values,
+        window_width,
+        window_height,
+        &VerifyOptions::default(),
+    )?;
     Ok(layout::resolve_layout_with_graph(
         &expanded,
         values,
@@ -153,6 +166,15 @@ pub fn evaluate_document_with_resolver<R: FileResolver>(
     let graph = build_variable_graph_with_window(&expanded, window_width, window_height)?;
     let schedule = sort_graph(&graph)?;
     let values = evaluate_graph(&graph, &schedule)?;
+    let _warnings = verify_layout_assertions(
+        &expanded,
+        &graph,
+        &schedule,
+        &values,
+        window_width,
+        window_height,
+        &VerifyOptions::default(),
+    )?;
     Ok(layout::resolve_layout_with_graph(
         &expanded,
         values,

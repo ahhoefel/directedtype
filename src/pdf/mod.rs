@@ -54,6 +54,7 @@ pub struct PdfOptions {
     pub fallback_width: Option<f64>,
     pub fallback_height: Option<f64>,
     pub strict_links: bool,
+    pub verify_options: crate::compiler::verify::VerifyOptions,
 }
 
 impl Default for PdfOptions {
@@ -65,6 +66,7 @@ impl Default for PdfOptions {
             fallback_width: None,
             fallback_height: None,
             strict_links: false,
+            verify_options: crate::compiler::verify::VerifyOptions::default(),
         }
     }
 }
@@ -230,7 +232,7 @@ pub fn compile_document_to_pdf<R: FileResolver>(
     let mut dom = crate::dom::Dom::from_document_with_window(doc, win_w, win_h)?;
     dom.prepare_with_resolver(base_dir, resolver, Some(registry))?;
     let prepared_doc = dom.to_document()?;
-    let compiled = CompiledDocument::compile_with_registry_and_dpi(
+    let compiled = CompiledDocument::compile_with_registry_and_options(
         &prepared_doc,
         win_w,
         win_h,
@@ -238,7 +240,11 @@ pub fn compile_document_to_pdf<R: FileResolver>(
         base_dir,
         resolver,
         registry,
+        &options.verify_options,
     )?;
+    for w in compiled.warnings() {
+        eprintln!("Warning: {w}");
+    }
 
     let title = compiled
         .layout

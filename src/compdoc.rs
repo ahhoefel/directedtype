@@ -465,7 +465,7 @@ fn extract_module(
             Item::Let(l) => bindings.push(extract_let_binding(l, &mod_slug, used_anchors)),
             Item::Env(e) => bindings.push(extract_env_top_binding(e, &mod_slug, used_anchors)),
             Item::State(s) => bindings.push(extract_state_top_binding(s, &mod_slug, used_anchors)),
-            Item::Node(_) => {}
+            Item::Node(_) | Item::Assert(_) => {}
         }
     }
 

@@ -218,6 +218,7 @@ impl BuiltinPrimitive for RectPrimitive {
             }
         }
 
+        crate::compiler::expand::builtins::push_implicit_nonneg_asserts(state, true, true);
         Ok(())
     }
 

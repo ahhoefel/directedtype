@@ -27,6 +27,7 @@ pub const PARAGRAPH_STYLE_PORTS: &[&str] = &[
     "fitness_demerits",
     "sentence_space",
     "looseness",
+    "min_width",
 ];
 
 const PARAGRAPH_STYLE_BASE_DEFAULTS: &[(&str, BuiltinDefault)] = &[
@@ -43,6 +44,7 @@ const PARAGRAPH_STYLE_BASE_DEFAULTS: &[(&str, BuiltinDefault)] = &[
     ("fitness_demerits", BuiltinDefault::Float(3000.0)),
     ("sentence_space", BuiltinDefault::Float(0.0)),
     ("looseness", BuiltinDefault::Integer(0)),
+    ("min_width", BuiltinDefault::Px(0.0)),
 ];
 
 const PARAGRAPH_STYLE_DERIVED_DEFAULTS: &[(&str, BuiltinDefault)] = &[
@@ -59,6 +61,7 @@ const PARAGRAPH_STYLE_DERIVED_DEFAULTS: &[(&str, BuiltinDefault)] = &[
     ("fitness_demerits", BuiltinDefault::Expr("paragraph_style.fitness_demerits")),
     ("sentence_space", BuiltinDefault::Expr("paragraph_style.sentence_space")),
     ("looseness", BuiltinDefault::Expr("paragraph_style.looseness")),
+    ("min_width", BuiltinDefault::Expr("paragraph_style.min_width")),
 ];
 
 pub fn default_paragraph_style_port_expr(port_name: &str, span: Span) -> Expr {
@@ -109,6 +112,7 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
             "fitness_demerits",
             "sentence_space",
             "looseness",
+            "min_width",
         ]
     }
 
@@ -128,7 +132,7 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
         match port_name {
             "paragraph_style" => Some(StaticType::Node("ParagraphStyle".to_string())),
             "align" => Some(StaticType::Enum("Align".to_string())),
-            "indent" | "word_spacing" => Some(StaticType::Distance),
+            "indent" | "word_spacing" | "min_width" => Some(StaticType::Distance),
             "line_break" => Some(StaticType::Enum("LineBreak".to_string())),
             "space_stretch"
             | "space_shrink"

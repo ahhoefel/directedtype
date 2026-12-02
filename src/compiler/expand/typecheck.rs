@@ -661,6 +661,8 @@ pub(super) fn validate_and_coerce_primitive_port_literal(
             | "y2"
             | "width"
             | "height"
+            | "min_width"
+            | "min_height"
             | "size"
             | "line_height"
             | "letter_spacing"
@@ -916,6 +918,8 @@ pub(super) fn infer_expr_literal_for_typecheck<'a>(
                     | "padding"
                     | "padding_x"
                     | "padding_y"
+                    | "min_width"
+                    | "min_height"
             ) {
                 return Some(Literal::Distance(0.0, DistanceUnit::Px, m.span));
             }
@@ -1772,6 +1776,24 @@ fn typecheck_expanded_document_inner(
                     span: doc.local_bindings[idx].0.span(),
                 });
             }
+        }
+    }
+
+    // 4. Validate all deferred layout assertions typecheck to Boolean
+    for idx in 0..doc.layout_asserts.len() {
+        let actual = infer_expr_type(
+            &doc.layout_asserts[idx].condition,
+            doc,
+            enums,
+            registry,
+            &mut cache,
+        )?;
+        if !actual.matches(&StaticType::Boolean) {
+            return Err(CompileError::TypeMismatch {
+                expected: "Boolean".to_string(),
+                actual: actual.type_name(),
+                span: doc.layout_asserts[idx].condition.span(),
+            });
         }
     }
 

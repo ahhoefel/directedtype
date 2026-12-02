@@ -68,6 +68,17 @@ pub fn expand_document_with_resolver_and_dpi<R: crate::compiler::module::FileRes
     resolver: &R,
     default_dpi: f64,
 ) -> Result<ExpandedDocument, CompileError> {
+    expand_document_with_options(doc, base_dir, resolver, default_dpi, false)
+}
+
+/// Expands a parsed AST `Document` into an `ExpandedDocument` with explicit default DPI and assertion deferral flag.
+pub fn expand_document_with_options<R: crate::compiler::module::FileResolver>(
+    doc: &Document,
+    base_dir: &std::path::Path,
+    resolver: &R,
+    default_dpi: f64,
+    defer_non_structural_asserts: bool,
+) -> Result<ExpandedDocument, CompileError> {
     rewrite::reset_rewrite_tracking();
     crate::compiler::text::prewarm_font_context();
     crate::compiler::text::register_local_fonts_for_base_dir(base_dir);
@@ -109,6 +120,8 @@ pub fn expand_document_with_resolver_and_dpi<R: crate::compiler::module::FileRes
     let mut node_fonts: HashMap<NodeId, NodeId> = HashMap::new();
     let mut expanded_doc = ExpandedDocument::new();
     expanded_doc.default_dpi = default_dpi;
+    expanded_doc.defer_non_structural_asserts = defer_non_structural_asserts;
+    expanded_doc.enums = std::sync::Arc::new(known_enums.clone());
 
     let window_scope_ports = builtins::window::init_window_and_top_level_declarations(
         doc,
@@ -146,6 +159,7 @@ pub fn expand_document_with_resolver_and_dpi<R: crate::compiler::module::FileRes
     )?;
 
     finalize_window_and_forward_refs(
+        doc,
         &mut expanded_doc,
         &global_scope.borrow(),
         &global_env_scope,
@@ -219,6 +233,9 @@ fn validate_top_level_type_annotations(
                 if let Some(slot) = &n.content {
                     validate_content_items_type_annotations(&slot.items, enums, registry)?;
                 }
+            }
+            Item::Assert(a) => {
+                typecheck::validate_expr_type_annotations(&a.condition, enums, registry)?;
             }
             _ => {}
         }
@@ -584,13 +601,18 @@ fn expand_top_level_items(
                     }
                 }
             },
-            Item::Component(_) | Item::State(_) | Item::Use(_) | Item::Enum(_) => {}
+            Item::Component(_)
+            | Item::State(_)
+            | Item::Use(_)
+            | Item::Enum(_)
+            | Item::Assert(_) => {}
         }
     }
     Ok(())
 }
 
 fn finalize_window_and_forward_refs(
+    doc: &Document,
     expanded_doc: &mut ExpandedDocument,
     final_global_scope: &HashMap<Symbol, LexicalBinding>,
     global_env_scope: &HashMap<String, EnvEntry>,
@@ -613,6 +635,37 @@ fn finalize_window_and_forward_refs(
     }
     resolve_forward_refs_in_range(expanded_doc, 0, 0, final_global_scope);
     rewrite::flush_all_materialized_expr_ports(expanded_doc);
+
+    let has_top_asserts = doc.items.iter().any(|it| matches!(it, Item::Assert(_)));
+    if has_top_asserts {
+        let mut deferred = Vec::new();
+        {
+            let top_scope_ctx = ScopeContext::for_window(
+                &expanded_doc.nodes,
+                final_global_scope,
+                global_env_scope,
+                node_fonts,
+                enums,
+            );
+            for item in &doc.items {
+                if let Item::Assert(assert_dir) = item {
+                    builtins::eval_or_defer_assert_directive(
+                        NodeId::WINDOW,
+                        assert_dir,
+                        &top_scope_ctx,
+                        &HashMap::new(),
+                        Some(final_global_scope),
+                        expanded_doc.defer_non_structural_asserts,
+                        &mut deferred,
+                    )?;
+                }
+            }
+        }
+        for la in deferred {
+            expanded_doc.push_layout_assert(la);
+        }
+    }
+
     lower_dom_node_refs_in_doc(expanded_doc, None)?;
     for flow_rec in &mut expanded_doc.paged_flows {
         let n = flow_rec
@@ -661,6 +714,9 @@ fn lower_dom_node_refs_in_doc(
     for (expr, _, _) in &mut doc.local_bindings {
         lower_dom_node_refs_in_expr(expr, &handles)?;
     }
+    for la in &mut doc.layout_asserts {
+        lower_dom_node_refs_in_expr(&mut la.condition, &handles)?;
+    }
     for dep in &mut doc.deposits {
         lower_dom_node_refs_in_owned_child(&mut dep.payload, &handles)?;
     }
@@ -679,6 +735,7 @@ fn doc_has_any_dom_node_ref(doc: &ExpandedDocument) -> bool {
             || n.key.as_ref().is_some_and(|k| k.parts.iter().any(has_in_expr))
     }) || doc.window_ports.values().any(has_in_expr)
         || doc.local_bindings.iter().any(|(e, _, _)| has_in_expr(e))
+        || doc.layout_asserts.iter().any(|la| has_in_expr(&la.condition))
         || doc.deposits.iter().any(|d| owned_child_has_dom_node_ref(&d.payload))
         || doc.paged_flows.iter().any(|f| {
             owned_child_has_dom_node_ref(&f.page_template_elem)
@@ -1380,6 +1437,9 @@ fn resolve_and_preload_doc_into_store<R: crate::compiler::module::FileResolver>(
     }
     for (expr, _, _) in &mut doc.local_bindings {
         resolve_and_preload_expr_paths(expr, store, base_dir, resolver)?;
+    }
+    for la in &mut doc.layout_asserts {
+        resolve_and_preload_expr_paths(&mut la.condition, store, base_dir, resolver)?;
     }
     let reg_clone = doc.paged_registry.clone();
     let reg_ref = reg_clone.as_deref();

@@ -57,7 +57,8 @@ impl BuiltinPrimitive for BoxPrimitive {
         BuiltinChildren::Multiple
     }
 
-    fn finalize_ports(&self, _state: &mut PrimitiveExpandState<'_, '_>) -> Result<(), CompileError> {
+    fn finalize_ports(&self, state: &mut PrimitiveExpandState<'_, '_>) -> Result<(), CompileError> {
+        crate::compiler::expand::builtins::push_implicit_nonneg_asserts(state, true, true);
         Ok(())
     }
 }

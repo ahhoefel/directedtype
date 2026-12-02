@@ -11,7 +11,9 @@ use crate::compiler::expand::builtins::clip::default_inherited_clip_expr;
 use crate::compiler::expand::builtins::pagination::{
     merge_pagination_specs, resolve_pagination_node_id, resolve_pagination_spec_from_node,
 };
-use crate::compiler::expand::builtins::{eval_assert_directive, insert_default_spatial_aliases};
+use crate::compiler::expand::builtins::{
+    eval_or_defer_assert_directive, insert_default_spatial_aliases,
+};
 use crate::compiler::expand::children::{
     collect_consumer_children, count_consumer_children, expand_block_consumer_children,
     expand_caller_slot_envs, expand_span_consumer_children,
@@ -2063,6 +2065,7 @@ impl<'a> ComponentExpander<'a> {
                 HashMap<crate::compiler::graph::VarId, crate::compiler::value::Value>,
             > = None;
 
+            let mut deferred_asserts = Vec::new();
             for item in &comp_def.body {
                 if let ComponentBodyItem::Assert(assert_dir) = item {
                     let mut rewritten_cond = rewrite_expr(&assert_dir.condition, &scope_ctx)?;
@@ -2076,24 +2079,29 @@ impl<'a> ComponentExpander<'a> {
                         &mut targeted_env,
                     );
                     if let Ok(val) = eval_expr(&rewritten_cond, &targeted_env) {
-                        match val.as_truthy() {
-                            Some(true) => continue,
-                            Some(false) => {
-                                let msg = assert_dir
-                                    .message
-                                    .clone()
-                                    .unwrap_or_else(|| format!("Assertion failed: {}", assert_dir.condition));
-                                return Err(CompileError::AssertionFailed {
-                                    message: msg,
-                                    span: assert_dir.span,
-                                });
-                            }
-                            None => {
-                                return Err(CompileError::TypeMismatch {
-                                    expected: "Boolean".to_string(),
-                                    actual: val.type_name().to_string(),
-                                    span: assert_dir.condition.span(),
-                                });
+                        if !(self.doc.defer_non_structural_asserts
+                            && !crate::compiler::expand::builtins::is_structural_children_len_assert(
+                                &assert_dir.condition,
+                            ))
+                        {
+                            match val.as_truthy() {
+                                Some(true) => continue,
+                                Some(false) => {
+                                    let msg = assert_dir.message.clone().unwrap_or_else(|| {
+                                        format!("Assertion failed: {}", assert_dir.condition)
+                                    });
+                                    return Err(CompileError::AssertionFailed {
+                                        message: msg,
+                                        span: assert_dir.span,
+                                    });
+                                }
+                                None => {
+                                    return Err(CompileError::TypeMismatch {
+                                        expected: "Boolean".to_string(),
+                                        actual: val.type_name().to_string(),
+                                        span: assert_dir.condition.span(),
+                                    });
+                                }
                             }
                         }
                     }
@@ -2186,12 +2194,72 @@ impl<'a> ComponentExpander<'a> {
                         env
                     });
 
-                    eval_assert_directive(
+                    eval_or_defer_assert_directive(
+                        ctx.comp_node_id,
                         assert_dir,
                         &scope_ctx,
                         const_env,
                         Some(&final_local_scope),
+                        self.doc.defer_non_structural_asserts,
+                        &mut deferred_asserts,
                     )?;
+                }
+            }
+            drop(scope_ctx);
+            drop(final_local_scope);
+            for la in deferred_asserts {
+                self.doc.push_layout_assert(la);
+            }
+        }
+
+        // Evaluate or defer any \assert directives written inside the caller's content slot `{ ... }`
+        if let Some(content_slot) = &self.instance.content {
+            if content_slot
+                .items
+                .iter()
+                .any(|it| matches!(it, crate::ast::ContentItem::Assert(_)))
+            {
+                let mut deferred = Vec::new();
+                {
+                    let caller_lex_borrow = self.lexical_scope.borrow();
+                    let inst_ids_borrow = self.instantiated_children_ids.borrow();
+                    let empty_children: [NodeId; 0] = [];
+                    let enc_inst_borrow = ctx.enclosing_instantiated_children.map(|c| c.borrow());
+                    let enc_child_ids: &[NodeId] = match &enc_inst_borrow {
+                        Some(b) => b.as_slice(),
+                        None => &empty_children,
+                    };
+                    let caller_prev = inst_ids_borrow.last().copied();
+                    let caller_scope_ctx = ScopeContext::from_instance(
+                        ctx,
+                        &self.doc.nodes,
+                        &caller_lex_borrow,
+                        &self.children_env_scope,
+                        self.node_fonts,
+                        enc_child_ids,
+                    )
+                    .with_parent(
+                        Some(ctx.comp_node_id),
+                        Some(comp_def.name.as_str()),
+                        &self.comp_scope_ports,
+                    )
+                    .with_siblings(caller_prev, false);
+                    for item in &content_slot.items {
+                        if let crate::ast::ContentItem::Assert(assert_dir) = item {
+                            eval_or_defer_assert_directive(
+                                ctx.comp_node_id,
+                                assert_dir,
+                                &caller_scope_ctx,
+                                &HashMap::new(),
+                                None,
+                                self.doc.defer_non_structural_asserts,
+                                &mut deferred,
+                            )?;
+                        }
+                    }
+                }
+                for la in deferred {
+                    self.doc.push_layout_assert(la);
                 }
             }
         }

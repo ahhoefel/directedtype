@@ -19,7 +19,8 @@
     flagged_demerits: Float = 3000.0,
     fitness_demerits: Float = 3000.0,
     sentence_space: Float = 0.0,
-    looseness: Integer = 0
+    looseness: Integer = 0,
+    min_width: Distance = 0px
 ) {}
 
 \BuiltIn ParagraphStyle(
@@ -36,5 +37,6 @@
     flagged_demerits: Float = paragraph_style.flagged_demerits,
     fitness_demerits: Float = paragraph_style.fitness_demerits,
     sentence_space: Float = paragraph_style.sentence_space,
-    looseness: Integer = paragraph_style.looseness
+    looseness: Integer = paragraph_style.looseness,
+    min_width: Distance = paragraph_style.min_width
 ) {}

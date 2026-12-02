@@ -22,7 +22,7 @@ use crate::compiler::graph::VarId;
 use crate::compiler::layout::{Rect, ResolvedLayout};
 use crate::compiler::module::{normalize_path, FileResolver};
 use crate::compiler::value::Value;
-use crate::compiler::{compile_document_with_window, CompiledDocument};
+use crate::compiler::{AssertLevel, CompiledDocument, VerifyOptions, VerifyWarning};
 use crate::component::{run_wasm_prepare, wasm_has_prepare, ComponentRegistry, PrepareHostState};
 use crate::interaction::Point;
 use crate::parser::cursor::ParserCursor;
@@ -71,6 +71,7 @@ pub struct Dom {
     let_bindings: Vec<LetBinding>,
     env_bindings: Vec<EnvBinding>,
     state_bindings: Vec<StateBinding>,
+    assert_directives: Vec<crate::ast::AssertDirective>,
     pub uses: Vec<UseDeclaration>,
     pub enums: Vec<EnumDef>,
     window_width: f64,
@@ -81,6 +82,7 @@ pub struct Dom {
     component_registry: crate::component::ComponentRegistry,
     handle_to_node_id: HashMap<NodeHandle, NodeId>,
     node_id_to_handle: HashMap<NodeId, NodeHandle>,
+    assert_level: AssertLevel,
 }
 
 impl Dom {
@@ -98,6 +100,7 @@ impl Dom {
             let_bindings: Vec::new(),
             env_bindings: Vec::new(),
             state_bindings: Vec::new(),
+            assert_directives: Vec::new(),
             uses: Vec::new(),
             enums: Vec::new(),
             window_width: width,
@@ -108,6 +111,11 @@ impl Dom {
             component_registry: crate::component::ComponentRegistry::new(),
             handle_to_node_id: HashMap::new(),
             node_id_to_handle: HashMap::new(),
+            assert_level: if cfg!(debug_assertions) {
+                AssertLevel::Geometric
+            } else {
+                AssertLevel::Off
+            },
         }
     }
 
@@ -158,6 +166,9 @@ impl Dom {
                 }
                 Item::Use(u) => {
                     dom.uses.push(u.clone());
+                }
+                Item::Assert(a) => {
+                    dom.assert_directives.push(a.clone());
                 }
             }
         }
@@ -1188,7 +1199,20 @@ impl Dom {
         }
 
         let doc = self.to_document()?;
-        let mut compiled = compile_document_with_window(&doc, width, height)?;
+        let verify_options = VerifyOptions {
+            level: self.assert_level,
+            non_fatal: true,
+            ..Default::default()
+        };
+        let mut compiled = CompiledDocument::compile_with_options(
+            &doc,
+            width,
+            height,
+            96.0,
+            std::path::Path::new("."),
+            &crate::compiler::FsResolver,
+            &verify_options,
+        )?;
         compiled.attach_registry(&self.component_registry)?;
 
         // Re-apply any active runtime state overrides into the newly compiled document
@@ -1211,6 +1235,21 @@ impl Dom {
         self.compiled = Some(compiled);
         self.dirty = false;
         Ok(self.compiled.as_ref().unwrap().layout())
+    }
+
+    /// Sets the layout assertion verification tier used during subsequent `commit*` calls.
+    pub fn set_assert_level(&mut self, level: AssertLevel) {
+        if self.assert_level != level {
+            self.assert_level = level;
+            self.dirty = true;
+        }
+    }
+
+    /// Returns non-fatal layout assertion warnings collected on the last committed layout.
+    pub fn layout_warnings(&self) -> &[VerifyWarning] {
+        self.compiled
+            .as_ref()
+            .map_or(&[], |c| c.warnings())
     }
 
     /// Returns the most recently committed `ResolvedLayout`, if one exists.
@@ -1759,6 +1798,10 @@ impl Dom {
             } else {
                 items.push(Item::Node(elem));
             }
+        }
+
+        for a in &self.assert_directives {
+            items.push(Item::Assert(a.clone()));
         }
 
         Ok(Document {

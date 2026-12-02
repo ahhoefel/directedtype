@@ -241,6 +241,7 @@ pub(in crate::compiler::expand) fn expr_has_unresolved_ident(expr: &Expr) -> boo
 thread_local! {
     static PENDING_FWD_NODES: std::cell::RefCell<Vec<NodeId>> = const { std::cell::RefCell::new(Vec::new()) };
     static PENDING_FWD_BINDINGS: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+    static PENDING_FWD_ASSERTS: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
     static FWD_REF_COUNT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static MATERIALIZED_EXPR_PORTS: std::cell::RefCell<HashMap<NodeId, Vec<(String, Expr)>>> = std::cell::RefCell::new(HashMap::new());
     static PENDING_EXPR_TYPECHECKS: std::cell::RefCell<Vec<(Expr, Option<String>, Span)>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -252,18 +253,20 @@ thread_local! {
 pub struct RewriteTrackingSnapshot {
     pending_fwd_nodes: Vec<NodeId>,
     pending_fwd_bindings: Vec<usize>,
+    pending_fwd_asserts: Vec<usize>,
     fwd_ref_count: u32,
     materialized_expr_ports: HashMap<NodeId, Vec<(String, Expr)>>,
     pending_expr_typechecks: Vec<(Expr, Option<String>, Span)>,
 }
 
-/// Saves the 5 document-scoped rewrite tracking thread-locals and resets them to empty
+/// Saves the document-scoped rewrite tracking thread-locals and resets them to empty
 /// so an isolated scratch expansion (e.g. `\PagedFlow` template probe or page instantiation)
 /// does not pollute the outer document's pending forward-ref / materialized-port state.
 pub fn save_rewrite_tracking() -> RewriteTrackingSnapshot {
     RewriteTrackingSnapshot {
         pending_fwd_nodes: PENDING_FWD_NODES.with(|c| std::mem::take(&mut *c.borrow_mut())),
         pending_fwd_bindings: PENDING_FWD_BINDINGS.with(|c| std::mem::take(&mut *c.borrow_mut())),
+        pending_fwd_asserts: PENDING_FWD_ASSERTS.with(|c| std::mem::take(&mut *c.borrow_mut())),
         fwd_ref_count: FWD_REF_COUNT.with(|c| c.replace(0)),
         materialized_expr_ports: MATERIALIZED_EXPR_PORTS
             .with(|c| std::mem::take(&mut *c.borrow_mut())),
@@ -276,6 +279,7 @@ pub fn save_rewrite_tracking() -> RewriteTrackingSnapshot {
 pub fn restore_rewrite_tracking(snapshot: RewriteTrackingSnapshot) {
     PENDING_FWD_NODES.with(|c| *c.borrow_mut() = snapshot.pending_fwd_nodes);
     PENDING_FWD_BINDINGS.with(|c| *c.borrow_mut() = snapshot.pending_fwd_bindings);
+    PENDING_FWD_ASSERTS.with(|c| *c.borrow_mut() = snapshot.pending_fwd_asserts);
     FWD_REF_COUNT.with(|c| c.set(snapshot.fwd_ref_count));
     MATERIALIZED_EXPR_PORTS.with(|c| *c.borrow_mut() = snapshot.materialized_expr_ports);
     PENDING_EXPR_TYPECHECKS.with(|c| *c.borrow_mut() = snapshot.pending_expr_typechecks);
@@ -284,6 +288,7 @@ pub fn restore_rewrite_tracking(snapshot: RewriteTrackingSnapshot) {
 pub(in crate::compiler::expand) fn reset_rewrite_tracking() {
     PENDING_FWD_NODES.with(|c| c.borrow_mut().clear());
     PENDING_FWD_BINDINGS.with(|c| c.borrow_mut().clear());
+    PENDING_FWD_ASSERTS.with(|c| c.borrow_mut().clear());
     FWD_REF_COUNT.with(|c| c.set(0));
     MATERIALIZED_EXPR_PORTS.with(|c| c.borrow_mut().clear());
     PENDING_EXPR_TYPECHECKS.with(|c| c.borrow_mut().clear());
@@ -443,6 +448,18 @@ pub(crate) fn check_and_record_pending_fwd_binding(idx: usize, expr: &Expr) {
     }
 }
 
+#[inline]
+pub(crate) fn check_and_record_pending_fwd_assert(idx: usize, expr: &Expr) {
+    if has_any_pending_fwd_refs() && expr_has_unresolved_ident(expr) {
+        PENDING_FWD_ASSERTS.with(|cell| {
+            let mut list = cell.borrow_mut();
+            if list.last() != Some(&idx) {
+                list.push(idx);
+            }
+        });
+    }
+}
+
 /// Resolves forward lexical scope references in node ports and local bindings starting from the given indices.
 pub(crate) fn resolve_forward_refs_in_range(
     doc: &mut crate::compiler::expanded::ExpandedDocument,
@@ -509,6 +526,27 @@ pub(crate) fn resolve_forward_refs_in_range(
                 *expr = resolve_forward_scope_refs(expr, scope);
             }
             expr_has_unresolved_ident(expr)
+        });
+    });
+    PENDING_FWD_ASSERTS.with(|cell| {
+        let mut pending = cell.borrow_mut();
+        if pending.is_empty() {
+            return;
+        }
+        pending.retain(|&assert_idx| {
+            let Some(layout_assert) = doc.layout_asserts.get_mut(assert_idx) else {
+                return false;
+            };
+            if start_node_idx > 0
+                && (layout_assert.owner.is_window() || layout_assert.owner.0 < start_node_idx)
+            {
+                return true;
+            }
+            if expr_has_scope_ref(&layout_assert.condition, scope) {
+                layout_assert.condition =
+                    resolve_forward_scope_refs(&layout_assert.condition, scope);
+            }
+            expr_has_unresolved_ident(&layout_assert.condition)
         });
     });
 }

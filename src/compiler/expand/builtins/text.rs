@@ -109,6 +109,7 @@ impl BuiltinPrimitive for TextPrimitive {
     fn default_port_sets(&self) -> &'static [&'static [(&'static str, BuiltinDefault)]] {
         const TEXT_DEFAULTS: &[(&str, BuiltinDefault)] = &[
             ("width", BuiltinDefault::Unset),
+            ("min_width", BuiltinDefault::Unset),
             ("text", BuiltinDefault::String("")),
             ("underline", BuiltinDefault::Bool(false)),
             ("z", BuiltinDefault::Integer(0)),
@@ -131,6 +132,7 @@ impl BuiltinPrimitive for TextPrimitive {
             "x",
             "y",
             "width",
+            "min_width",
             "z",
             "baseline",
             "text",
@@ -154,7 +156,7 @@ impl BuiltinPrimitive for TextPrimitive {
 
     fn port_type(&self, port_name: &str) -> Option<StaticType> {
         match port_name {
-            "baseline" | "baseline_offset" | "indent" | "word_spacing" => {
+            "baseline" | "baseline_offset" | "indent" | "word_spacing" | "min_width" => {
                 Some(StaticType::Distance)
             }
             "text" => Some(StaticType::String),
@@ -269,6 +271,7 @@ impl BuiltinPrimitive for TextPrimitive {
             "fitness_demerits".to_string(),
             "sentence_space".to_string(),
             "looseness".to_string(),
+            "min_width".to_string(),
             "paragraph_style".to_string(),
             "baseline".to_string(),
             "start_at".to_string(),
@@ -471,8 +474,18 @@ fn validate_and_resolve_paragraph_style(
         }
     }
 
+    if matches!(
+        state.ports.get("min_width"),
+        Some(Expr::Ident(id)) if id.as_str() == "unset"
+    ) {
+        state.ports.remove("min_width");
+    }
+
     if let Some(ps_target) = state.ports.get("paragraph_style").cloned() {
         for &pname in crate::compiler::expand::builtins::paragraph_style::PARAGRAPH_STYLE_PORTS {
+            if pname == "min_width" && state.ports.contains_key("min_width") {
+                continue;
+            }
             let member_expr = Expr::MemberAccess(MemberAccessExpr {
                 target: std::sync::Arc::new(ps_target.clone()),
                 member: Ident::new(pname, elem.span),
@@ -482,6 +495,9 @@ fn validate_and_resolve_paragraph_style(
         }
     } else {
         for &pname in crate::compiler::expand::builtins::paragraph_style::PARAGRAPH_STYLE_PORTS {
+            if pname == "min_width" && state.ports.contains_key("min_width") {
+                continue;
+            }
             state.ports.insert(
                 pname.to_string(),
                 crate::compiler::expand::builtins::paragraph_style::default_paragraph_style_port_expr(
@@ -1404,6 +1420,14 @@ fn resolve_text_dimensions(
         }
     }
 
+    if matches!(
+        state.ports.get("width"),
+        Some(Expr::Ident(id)) if id.as_str() == "unset"
+    ) {
+        state.ports.remove("width");
+    }
+    let is_width_constrained = state.ports.contains_key("width");
+
     // Width defaults / resolution
     if !state.ports.contains_key("width") {
         if has_text {
@@ -1436,6 +1460,87 @@ fn resolve_text_dimensions(
                 port: "width".to_string(),
                 span: elem.span,
             });
+        }
+    }
+
+    if !state.is_inline_span {
+        let mut ps_has_explicit_min_width = false;
+        let mut cur_ps = state.ports.get("paragraph_style").cloned();
+        for _ in 0..8 {
+            let Some(Expr::Ident(id)) = cur_ps else {
+                break;
+            };
+            let Some(ps_nid) = id.node_id() else {
+                break;
+            };
+            let Some(ps_node) = state.doc.get_node(ps_nid) else {
+                break;
+            };
+            if ps_node.authored_ports.contains_key("min_width") {
+                ps_has_explicit_min_width = true;
+                break;
+            }
+            cur_ps = ps_node.ports.get("paragraph_style").cloned();
+        }
+        let text_has_explicit_min_width = state.elem.ports.iter().any(|p| {
+            p.name.as_str() == "min_width"
+                && !matches!(&p.expr, Expr::Ident(id) if id.as_str() == "unset")
+        });
+        let has_explicit_min_width = text_has_explicit_min_width || ps_has_explicit_min_width;
+
+        if has_explicit_min_width {
+            let nonneg_min_w = Expr::Binary(BinaryExpr {
+                op: BinaryOp::Ge,
+                left: std::sync::Arc::new(Expr::MemberAccess(MemberAccessExpr {
+                    target: std::sync::Arc::new(self_ident.clone()),
+                    member: Ident::new("min_width", elem.span),
+                    span: elem.span,
+                })),
+                right: std::sync::Arc::new(Expr::Literal(Literal::Distance(
+                    0.0,
+                    DistanceUnit::Px,
+                    elem.span,
+                ))),
+                span: elem.span,
+            });
+            state
+                .doc
+                .push_layout_assert(crate::compiler::expanded::LayoutAssert {
+                    owner: node_id,
+                    condition: nonneg_min_w,
+                    message: Some("Text min_width must be non-negative".to_string()),
+                    span: elem.span,
+                    is_implicit: false,
+                });
+        }
+
+        if is_width_constrained {
+            let cond = Expr::Binary(BinaryExpr {
+                op: BinaryOp::Ge,
+                left: std::sync::Arc::new(Expr::MemberAccess(MemberAccessExpr {
+                    target: std::sync::Arc::new(self_ident.clone()),
+                    member: Ident::new("width", elem.span),
+                    span: elem.span,
+                })),
+                right: std::sync::Arc::new(Expr::MemberAccess(MemberAccessExpr {
+                    target: std::sync::Arc::new(self_ident),
+                    member: Ident::new("min_width", elem.span),
+                    span: elem.span,
+                })),
+                span: elem.span,
+            });
+            state
+                .doc
+                .push_layout_assert(crate::compiler::expanded::LayoutAssert {
+                    owner: node_id,
+                    condition: cond,
+                    message: Some("Text width is below min_width".to_string()),
+                    span: elem.span,
+                    is_implicit: !has_explicit_min_width,
+                });
+            if has_explicit_min_width {
+                crate::compiler::expand::builtins::push_implicit_nonneg_asserts(state, true, false);
+            }
         }
     }
 

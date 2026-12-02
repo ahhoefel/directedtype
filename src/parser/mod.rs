@@ -10,7 +10,8 @@ use crate::parser::component::{
     parse_use_declaration,
 };
 use crate::parser::cursor::ParserCursor;
-use crate::parser::node::parse_element_node;
+use crate::parser::node::{parse_element_node};
+use crate::parser::component::parse_assert_directive;
 use crate::token::Token;
 
 /// Parses a full DirectedType source string into an un-evaluated AST `Document`.
@@ -64,6 +65,10 @@ fn parse_with_cursor(mut cursor: ParserCursor<'_>) -> Result<Document, ParseErro
                         let enum_def = parse_enum_def(&mut cursor)?;
                         items.push(Item::Enum(enum_def));
                     }
+                    Some((Token::Assert, _)) => {
+                        let assert_dir = parse_assert_directive(&mut cursor)?;
+                        items.push(Item::Assert(assert_dir));
+                    }
                     Some((Token::Use, _)) => {
                         let use_decl = parse_use_declaration(&mut cursor)?;
                         items.push(Item::Use(use_decl));
@@ -74,14 +79,14 @@ fn parse_with_cursor(mut cursor: ParserCursor<'_>) -> Result<Document, ParseErro
                     }
                     Some((other, other_span)) => {
                         return Err(ParseError::UnexpectedToken {
-                            expected: "Component, Span, InlineBox, Enum, use, let, env, state, or element name after '\\'".to_string(),
+                            expected: "Component, Span, InlineBox, Enum, assert, use, let, env, state, or element name after '\\'".to_string(),
                             found: other.to_string(),
                             span: other_span,
                         });
                     }
                     None => {
                         return Err(ParseError::UnexpectedEof {
-                            expected: "Component, Span, InlineBox, Enum, use, let, env, state, or element name after '\\'".to_string(),
+                            expected: "Component, Span, InlineBox, Enum, assert, use, let, env, state, or element name after '\\'".to_string(),
                             span,
                         });
                     }

@@ -84,6 +84,9 @@ pub struct InspectorState {
 
     /// Whether the left resize border of the inspector panel is actively being dragged.
     pub is_resizing_panel: bool,
+
+    /// Non-fatal layout assertion and verification warnings surfaced in the Inspector Console.
+    pub console_warnings: Vec<String>,
 }
 
 impl InspectorState {

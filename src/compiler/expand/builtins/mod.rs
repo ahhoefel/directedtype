@@ -17,7 +17,6 @@ use crate::ast::{
     MemberAccessExpr, PortBinding, Symbol,
 };
 use crate::compiler::error::CompileError;
-use crate::compiler::eval::eval_expr;
 use crate::compiler::expand::children::apply_forwarded_directives;
 use crate::compiler::expand::context::{ElementContext, EnvEntry, LexicalBinding, ScopeContext};
 use crate::compiler::expand::expand_element;
@@ -363,6 +362,8 @@ pub(in crate::compiler::expand) fn default_builtin_port_type(port_name: &str) ->
         | "scroll_y"
         | "indent"
         | "word_spacing"
+        | "min_width"
+        | "min_height"
         | "__flow_body_width" => Some(StaticType::Distance),
         "z" | "weight" | "page" | "end_page" | "page_count" | "orphans" | "widows"
         | "start_page" | "looseness" => Some(StaticType::Integer),
@@ -402,17 +403,116 @@ pub(in crate::compiler::expand) fn default_builtin_port_type(port_name: &str) ->
 }
 
 /// Evaluates an `\assert(...)` directive in the given `scope_ctx` and constant environment.
-pub(in crate::compiler::expand) fn eval_assert_directive(
+/// Returns `true` if `raw_expr` references `children.len` (structural arity invariant),
+/// meaning it must still be checked at expansion time even when layout assertions are deferred.
+pub(in crate::compiler::expand) fn is_structural_children_len_assert(expr: &Expr) -> bool {
+    match expr {
+        Expr::MemberAccess(m) => {
+            if matches!(m.target.as_ref(), Expr::Ident(id) if id.as_str() == "children")
+                && m.member.as_str() == "len"
+            {
+                true
+            } else {
+                is_structural_children_len_assert(&m.target)
+            }
+        }
+        Expr::Paren(inner, _) => is_structural_children_len_assert(inner),
+        Expr::Binary(b) => {
+            is_structural_children_len_assert(&b.left)
+                || is_structural_children_len_assert(&b.right)
+        }
+        Expr::Unary(u) => is_structural_children_len_assert(&u.operand),
+        Expr::Ternary(t) => {
+            is_structural_children_len_assert(&t.condition)
+                || is_structural_children_len_assert(&t.then_expr)
+                || is_structural_children_len_assert(&t.else_expr)
+        }
+        Expr::Call(c) => c.args.iter().any(is_structural_children_len_assert),
+        Expr::MethodCall(m) => {
+            is_structural_children_len_assert(&m.target)
+                || m.args.iter().any(is_structural_children_len_assert)
+        }
+        Expr::Match(m) => {
+            m.scrutinee
+                .as_deref()
+                .is_some_and(is_structural_children_len_assert)
+                || m.arms.iter().any(|arm| {
+                    matches!(&arm.pattern, crate::ast::MatchPattern::Condition(c) if is_structural_children_len_assert(c))
+                        || is_structural_children_len_assert(&arm.body)
+                })
+        }
+        _ => false,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+/// Appends implicit non-negativity (`width >= 0px` and/or `height >= 0px`) layout assertions
+/// for a spatial primitive node.
+pub(in crate::compiler::expand) fn push_implicit_nonneg_asserts(
+    state: &mut PrimitiveExpandState<'_, '_>,
+    check_width: bool,
+    check_height: bool,
+) {
+    let span = state.elem.span;
+    let self_ident = Expr::Ident(Ident::from_node(state.node_id, span));
+    let zero = Expr::Literal(Literal::Distance(0.0, DistanceUnit::Px, span));
+    for (enabled, port) in [(check_width, "width"), (check_height, "height")] {
+        if !enabled || !state.ports.contains_key(port) {
+            continue;
+        }
+        let cond = Expr::Binary(BinaryExpr {
+            op: BinaryOp::Ge,
+            left: std::sync::Arc::new(Expr::MemberAccess(MemberAccessExpr {
+                target: std::sync::Arc::new(self_ident.clone()),
+                member: Ident::new(port, span),
+                span,
+            })),
+            right: std::sync::Arc::new(zero.clone()),
+            span,
+        });
+        state.doc.push_layout_assert(crate::compiler::expanded::LayoutAssert {
+            owner: state.node_id,
+            condition: cond,
+            message: Some(format!(
+                "{} {} must be non-negative",
+                state.elem.name.as_str(),
+                port
+            )),
+            span,
+            is_implicit: true,
+        });
+    }
+}
+
+pub(in crate::compiler::expand) fn eval_or_defer_assert_directive(
+    owner: NodeId,
     assert_dir: &AssertDirective,
     scope_ctx: &ScopeContext<'_>,
     const_env: &HashMap<crate::compiler::graph::VarId, crate::compiler::value::Value>,
     forward_scope: Option<&HashMap<Symbol, LexicalBinding>>,
+    defer_non_structural: bool,
+    deferred_out: &mut Vec<crate::compiler::expanded::LayoutAssert>,
 ) -> Result<(), CompileError> {
     let mut rewritten = rewrite_expr(&assert_dir.condition, scope_ctx)?;
     if let Some(scope) = forward_scope {
-        rewritten = crate::compiler::expand::rewrite::resolve_forward_scope_refs(&rewritten, scope);
+        if crate::compiler::expand::rewrite::expr_has_scope_ref(&rewritten, scope) {
+            rewritten =
+                crate::compiler::expand::rewrite::resolve_forward_scope_refs(&rewritten, scope);
+        }
     }
-    match eval_expr(&rewritten, const_env) {
+
+    if defer_non_structural && !is_structural_children_len_assert(&assert_dir.condition) {
+        deferred_out.push(crate::compiler::expanded::LayoutAssert {
+            owner,
+            condition: rewritten,
+            message: assert_dir.message.clone(),
+            span: assert_dir.span,
+            is_implicit: false,
+        });
+        return Ok(());
+    }
+
+    match crate::compiler::eval::eval_expr_for_node(&rewritten, owner, const_env) {
         Ok(val) => match val.as_truthy() {
             Some(true) => Ok(()),
             Some(false) => {
@@ -431,10 +531,28 @@ pub(in crate::compiler::expand) fn eval_assert_directive(
                 span: assert_dir.condition.span(),
             }),
         },
-        Err(e) => Err(CompileError::Custom {
-            message: format!("Could not evaluate assertion condition: {}", e),
-            span: assert_dir.span,
+        Err(CompileError::AssertionFailed { message, span }) => {
+            Err(CompileError::AssertionFailed { message, span })
+        }
+        Err(CompileError::TypeMismatch {
+            expected,
+            actual,
+            span,
+        }) => Err(CompileError::TypeMismatch {
+            expected,
+            actual,
+            span,
         }),
+        Err(_) => {
+            deferred_out.push(crate::compiler::expanded::LayoutAssert {
+                owner,
+                condition: rewritten,
+                message: assert_dir.message.clone(),
+                span: assert_dir.span,
+                is_implicit: false,
+            });
+            Ok(())
+        }
     }
 }
 
@@ -1698,6 +1816,7 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
         let mut authored_ports = HashMap::new();
         let mut event_handlers = HashMap::new();
 
+        let mut deferred_asserts = Vec::new();
         {
             let lexical_borrow = self.ctx.lexical_scope.borrow();
             let scope_ctx = ScopeContext::from_element(
@@ -1710,9 +1829,31 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
             );
 
             if let Some(content_slot) = &self.elem.content {
-                for item in &content_slot.items {
-                    if let ContentItem::Assert(assert_dir) = item {
-                        eval_assert_directive(assert_dir, &scope_ctx, &HashMap::new(), None)?;
+                let has_slot_assert = content_slot
+                    .items
+                    .iter()
+                    .any(|it| matches!(it, ContentItem::Assert(_)));
+                if has_slot_assert {
+                    let assert_scope_ctx = scope_ctx
+                        .clone()
+                        .with_parent(
+                            Some(self.node_id),
+                            Some(self.elem.name.as_str()),
+                            &self.primitive_scope_ports,
+                        )
+                        .with_siblings(self.last_child_id, false);
+                    for item in &content_slot.items {
+                        if let ContentItem::Assert(assert_dir) = item {
+                            eval_or_defer_assert_directive(
+                                self.node_id,
+                                assert_dir,
+                                &assert_scope_ctx,
+                                &HashMap::new(),
+                                None,
+                                self.doc.defer_non_structural_asserts,
+                                &mut deferred_asserts,
+                            )?;
+                        }
                     }
                 }
             }
@@ -1766,6 +1907,9 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                 )?;
                 ports.insert(port_name, rewritten);
             }
+        }
+        for la in deferred_asserts {
+            self.doc.push_layout_assert(la);
         }
         crate::compiler::expand::rewrite::sync_materialized_expr_ports_for_node(
             self.node_id,

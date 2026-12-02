@@ -672,6 +672,41 @@ pub fn build_variable_graph_with_window_and_dpi(
         }
     }
 
+    // Validate that all upstream VarIds referenced by deferred layout assertions exist and are visible
+    for layout_assert in &doc.layout_asserts {
+        let deps =
+            extract_var_dependencies_for_node(&layout_assert.condition, layout_assert.owner);
+        for dep in deps {
+            if graph.lookup_var_index_sym(dep.node, dep.port).is_none() {
+                let node_name = doc
+                    .get_node(dep.node)
+                    .map(|n| n.name.as_str())
+                    .unwrap_or("unknown");
+                return Err(CompileError::Custom {
+                    message: format!("Node '{}' has no public property '{}'", node_name, dep.port),
+                    span: layout_assert.span,
+                });
+            }
+            if let Some(target_node) = doc.get_node(dep.node) {
+                if target_node.private_ports.contains(dep.port.as_str()) {
+                    let source_node = doc.get_node(layout_assert.owner);
+                    let is_internal = layout_assert.owner == dep.node
+                        || source_node.and_then(|n| n.enclosing_component)
+                            == Some(dep.node);
+                    if !is_internal {
+                        return Err(CompileError::Custom {
+                            message: format!(
+                                "Node '{}' has no public property '{}'",
+                                target_node.name, dep.port
+                            ),
+                            span: layout_assert.span,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
     Ok(graph)
 }
 

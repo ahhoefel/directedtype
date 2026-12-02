@@ -17,8 +17,12 @@ fn print_usage() {
     println!("  -o, --output <PATH>   Render headless directly to PNG file");
     println!("  -w, --width <INT>     Viewport width in pixels (default: 800)");
     println!("  -h, --height <INT>    Viewport height in pixels (default: 600)");
-    println!("  -d, --dump-dom        Print evaluated DOM tree to stdout and exit");
-    println!("      --help            Display this help message");
+    println!("  -d, --dump-dom              Print evaluated DOM tree to stdout and exit");
+    println!("      --assert-level <LEVEL>  Layout assert level: off, geometric, critical, sample (default: geometric)");
+    println!("      --strict-asserts        Treat unverifiable layout assert warnings as errors");
+    println!("      --assert-samples <N>    Viewport sample count for --assert-level sample (default: 9)");
+    println!("      --assert-viewports <LIST> Extra WxH viewports to check, comma-separated");
+    println!("      --help                  Display this help message");
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -29,6 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut width: u32 = 800;
     let mut height: u32 = 600;
     let mut dump_dom = false;
+    let mut verify_options = directedtype::compiler::VerifyOptions::default();
 
     let mut i = 0;
     while i < args.len() {
@@ -64,6 +69,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 height = args[i].parse().unwrap_or(600);
             }
+            arg if directedtype::compiler::verify::apply_verify_cli_flag(
+                arg,
+                &args,
+                &mut i,
+                &mut verify_options,
+            )
+            .unwrap_or_else(|e| {
+                eprintln!("Error: {e}");
+                std::process::exit(1);
+            }) => {}
             arg if !arg.starts_with('-') && file_path.is_none() => {
                 file_path = Some(PathBuf::from(arg));
             }
@@ -95,16 +110,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     print!("Evaluating DAG layout ({}x{})...", width, height);
     let _ = std::io::stdout().flush();
     let eval_start = std::time::Instant::now();
-    let compiled = directedtype::compiler::CompiledDocument::compile_with_registry(
+    let compiled = directedtype::compiler::CompiledDocument::compile_with_registry_and_options(
         &doc,
         width as f64,
         height as f64,
+        96.0,
         base_dir,
         &resolver,
         &registry,
+        &verify_options,
     )
     .map_err(|e| format!("Layout evaluation error in '{}': {e}", file_path.display()))?;
     println!(" {:.2}s", eval_start.elapsed().as_secs_f64());
+    for warning in compiled.warnings() {
+        eprintln!("Warning: {warning}");
+    }
     let layout = compiled.layout();
 
     println!(

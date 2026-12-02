@@ -437,6 +437,18 @@ impl ExpandedNode {
     }
 }
 
+/// A compiled layout assertion deferred from expansion for DAG / universal verification.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutAssert {
+    pub owner: NodeId,
+    pub condition: Expr,
+    pub message: Option<String>,
+    pub span: Span,
+    /// True for compiler-synthesized primitive non-negativity (`width >= 0px`, `height >= 0px`),
+    /// false for author-written `\assert` and explicit `Text.min_width` / `ParagraphStyle.min_width`.
+    pub is_implicit: bool,
+}
+
 /// The collection of all expanded nodes in the document.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExpandedDocument {
@@ -456,6 +468,9 @@ pub struct ExpandedDocument {
     pub active_page_deposit_nodes: Vec<(usize, NodeId)>,
     pub dom_handles: HashMap<crate::dom::NodeHandle, NodeId>,
     pub local_bindings: Vec<(Expr, Option<String>, crate::span::Span)>,
+    pub layout_asserts: Vec<LayoutAssert>,
+    pub enums: Arc<HashMap<String, EnumDef>>,
+    pub defer_non_structural_asserts: bool,
     pub scope_tree: ScopeTree,
     pub default_dpi: f64,
     pub image_assets: Arc<crate::compiler::image::ImageAssetStore>,
@@ -480,6 +495,9 @@ impl ExpandedDocument {
             active_page_deposit_nodes: Vec::new(),
             dom_handles: HashMap::new(),
             local_bindings: Vec::new(),
+            layout_asserts: Vec::new(),
+            enums: Arc::new(HashMap::new()),
+            defer_non_structural_asserts: false,
             scope_tree: ScopeTree::new(),
             default_dpi: crate::compiler::expand::builtins::DEFAULT_WINDOW_DPI,
             image_assets: Arc::new(crate::compiler::image::ImageAssetStore::new()),
@@ -499,6 +517,16 @@ impl ExpandedDocument {
         let idx = self.local_bindings.len();
         crate::compiler::expand::rewrite::check_and_record_pending_fwd_binding(idx, &expr);
         self.local_bindings.push((expr, ty, span));
+    }
+
+    #[inline]
+    pub fn push_layout_assert(&mut self, layout_assert: LayoutAssert) {
+        let idx = self.layout_asserts.len();
+        crate::compiler::expand::rewrite::check_and_record_pending_fwd_assert(
+            idx,
+            &layout_assert.condition,
+        );
+        self.layout_asserts.push(layout_assert);
     }
 
     pub fn find_by_key(&self, parent: Option<NodeId>, key: &ComponentKey) -> Option<&ExpandedNode> {

@@ -1155,6 +1155,7 @@ fn test_components_lang_defaults_match_evaluated_runtime_values() {
     assert_eq!(base_ps.properties.get("fitness_demerits"), Some(&Value::Float(3000.0)));
     assert_eq!(base_ps.properties.get("sentence_space"), Some(&Value::Float(0.0)));
     assert_eq!(base_ps.properties.get("looseness"), Some(&Value::Integer(0)));
+    assert_eq!(base_ps.properties.get("min_width"), Some(&Value::Distance(0.0)));
 
     // ParagraphStyle derived defaults inherit from base
     let derived_ps = find_node("ParagraphStyle", 2);

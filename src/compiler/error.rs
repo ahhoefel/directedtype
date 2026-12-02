@@ -103,6 +103,27 @@ pub enum CompileError {
         span: Span,
     },
 
+    #[error("Layout assertion failed: {message}{}{details}", .span.format_location_suffix())]
+    LayoutAssertionViolated {
+        message: String,
+        details: String,
+        span: Span,
+    },
+
+    #[error("Cannot universally verify non-geometric assertion '{message}': {reason}{}", .span.format_location_suffix())]
+    UnverifiableNonGeometricAssert {
+        message: String,
+        reason: String,
+        span: Span,
+    },
+
+    #[error("Cannot universally verify assertion '{message}' due to state space bound: {reason}{}", .span.format_location_suffix())]
+    UnverifiableStateBound {
+        message: String,
+        reason: String,
+        span: Span,
+    },
+
     #[error("Unresolved identifier '{name}'. Did you forget to import it?{}", .span.format_location_suffix())]
     UnresolvedIdentifier {
         name: String,
@@ -326,6 +347,9 @@ impl CompileError {
             | CompileError::WindowContentNotAllowed { span, .. }
             | CompileError::DisallowedWindowPort { span, .. }
             | CompileError::AssertionFailed { span, .. }
+            | CompileError::LayoutAssertionViolated { span, .. }
+            | CompileError::UnverifiableNonGeometricAssert { span, .. }
+            | CompileError::UnverifiableStateBound { span, .. }
             | CompileError::UnresolvedIdentifier { span, .. }
             | CompileError::PageOutsidePagedFlow { span, .. }
             | CompileError::NestedPagedFlow { span, .. }

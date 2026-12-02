@@ -368,6 +368,16 @@ impl BuiltinPrimitive for ImagePrimitive {
             port_types.insert("dpi".to_string(), "Float".to_string());
         }
 
+        let check_w = !matches!(
+            state.ports.get("width"),
+            Some(Expr::Call(c)) if c.callee.as_str() == "__image_intrinsic_width"
+        );
+        let check_h = !matches!(
+            state.ports.get("height"),
+            Some(Expr::Call(c)) if c.callee.as_str() == "__image_intrinsic_height"
+        );
+        crate::compiler::expand::builtins::push_implicit_nonneg_asserts(state, check_w, check_h);
+
         Ok(())
     }
 

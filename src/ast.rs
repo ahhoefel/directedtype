@@ -115,6 +115,7 @@ pub enum Item {
     State(StateBinding),
     Use(UseDeclaration),
     Enum(EnumDef),
+    Assert(AssertDirective),
 }
 
 impl Item {
@@ -127,6 +128,7 @@ impl Item {
             Item::State(s) => s.span,
             Item::Use(u) => u.span,
             Item::Enum(e) => e.span,
+            Item::Assert(a) => a.span,
         }
     }
 }

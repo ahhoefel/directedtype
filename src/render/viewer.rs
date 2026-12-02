@@ -223,6 +223,8 @@ impl ViewerApp {
         } else {
             None
         };
+        let inspector_state = crate::inspector::InspectorState::new();
+
         Self {
             config,
             watch_path: None,
@@ -249,7 +251,7 @@ impl ViewerApp {
             inspect_mode: false,
             selected_node: None,
             event_handler: None,
-            inspector_state: crate::inspector::InspectorState::new(),
+            inspector_state,
             panel_component: crate::inspector::InspectPanelComponent::default(),
             scroll_x: 0.0,
             scroll_y: 0.0,
@@ -281,6 +283,10 @@ impl ViewerApp {
         } else {
             None
         };
+        let mut inspector_state = crate::inspector::InspectorState::new();
+        inspector_state.console_warnings =
+            compiled.warnings().iter().map(|w| w.to_string()).collect();
+
         Self {
             config,
             watch_path: None,
@@ -307,7 +313,7 @@ impl ViewerApp {
             inspect_mode: false,
             selected_node: None,
             event_handler: None,
-            inspector_state: crate::inspector::InspectorState::new(),
+            inspector_state,
             panel_component: crate::inspector::InspectPanelComponent::default(),
             scroll_x: 0.0,
             scroll_y: 0.0,
@@ -1891,6 +1897,8 @@ impl ViewerApp {
         .map_err(|e| format!("Layout evaluation error in '{}': {e}", resolved.display()))?;
 
         self.doc = Some(doc);
+        self.inspector_state.console_warnings =
+            compiled.warnings().iter().map(|w| w.to_string()).collect();
         self.compiled = Some(compiled);
         self.watch_path = Some(resolved.clone());
         self.scroll_x = 0.0;
@@ -2025,6 +2033,8 @@ impl ViewerApp {
         .map_err(|e| format!("Layout evaluation error in '{}': {e}", path.display()))?;
 
         self.doc = Some(doc);
+        self.inspector_state.console_warnings =
+            compiled.warnings().iter().map(|w| w.to_string()).collect();
         self.compiled = Some(compiled);
         self.watch_path = Some(path.clone());
         self.scroll_x = 0.0;
@@ -2179,6 +2189,8 @@ impl ViewerApp {
                         new_compiled.layout().nodes.len()
                     );
                     self.doc = Some(new_doc);
+                    self.inspector_state.console_warnings =
+                        new_compiled.warnings().iter().map(|w| w.to_string()).collect();
                     *compiled = new_compiled;
                     self.text_cache.clear();
                     self.render_frame();

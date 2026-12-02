@@ -1264,6 +1264,7 @@ pub fn collect_all_document_lets(doc: &Document) -> Vec<&LetBinding> {
                     collect_expr_lets(expr, &mut lets);
                 }
             }
+            Item::Assert(a) => collect_expr_lets(&a.condition, &mut lets),
             Item::Component(_) | Item::Use(_) | Item::Enum(_) => {}
         }
     }

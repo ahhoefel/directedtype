@@ -182,6 +182,7 @@ struct WorkingPage {
     node_start: usize,
     node_end: usize,
     lb_start: usize,
+    assert_start: usize,
     flow_body_rect: Rect,
     page_width: f64,
     page_height: f64,
@@ -864,6 +865,7 @@ fn instantiate_page_in_doc(
     let span = tmpl.elem.span;
     let node_start = pages_doc.nodes.len();
     let lb_start = pages_doc.local_bindings.len();
+    let assert_start = pages_doc.layout_asserts.len();
     let page_ctx_id = NodeId(node_start);
     let mut page_ctx_node = ExpandedNode::new(page_ctx_id, "PageContext", span);
     page_ctx_node.ports.insert(
@@ -1053,6 +1055,9 @@ fn instantiate_page_in_doc(
         for (lb_expr, _, _) in &mut pages_doc.local_bindings[lb_start..] {
             remap_page_id_in_expr(lb_expr, page_ctx_id);
         }
+        for la in &mut pages_doc.layout_asserts[assert_start..] {
+            remap_page_id_in_expr(&mut la.condition, page_ctx_id);
+        }
         rid
     };
 
@@ -1128,6 +1133,7 @@ fn instantiate_page_in_doc(
         node_start,
         node_end,
         lb_start,
+        assert_start,
         flow_body_rect: Rect::new(fb_x, fb_y, fb_w, fb_h),
         page_width,
         page_height,
@@ -1160,6 +1166,7 @@ fn rebuild_open_page_for_deposits(
 
     pages_doc.nodes.truncate(old.node_start);
     pages_doc.local_bindings.truncate(old.lb_start);
+    pages_doc.layout_asserts.truncate(old.assert_start);
 
     let mut rebuilt = instantiate_page_in_doc(
         pages_doc,

@@ -874,6 +874,8 @@ impl BuiltinPrimitive for PagedFlowPrimitive {
             probe_doc.window_port_types = doc.window_port_types.clone();
             probe_doc.window_state_vars = doc.window_state_vars.clone();
             probe_doc.local_bindings = doc.local_bindings.clone();
+            probe_doc.layout_asserts = doc.layout_asserts.clone();
+            probe_doc.enums = std::sync::Arc::clone(&doc.enums);
             probe_doc.scope_tree = doc.scope_tree.clone();
             probe_doc.default_dpi = doc.default_dpi;
             probe_doc.page_template_component = Some(template_elem.name.as_str().to_string());
