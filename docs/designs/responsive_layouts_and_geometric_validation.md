@@ -29,7 +29,7 @@ Following DirectedType's philosophy of **having one right way of doing things**,
 1. **Window Floors (`\Window(min_width, min_height)` — *Implemented*):** Declare minimum supported window dimensions (clamping `window.width`/`window.height` in the DAG, forcing scrollbars below the floor, and hinting OS minimum window size when scrolling is disabled).
 2. **Responsive Breakpoints Using Standard `\Enum` + `\env` + `match`:** Express viewport/media modes with DirectedType's existing `\Enum`, `\env`, and guard-style `match { ... }`—no new type declaration syntax, preserving strict type-vs-value separation.
 3. **Structural `\match` (DOM Subtree Substitution):** Allow switching component subtrees, overloads, and DAG directions over any finite-branch scrutinee (`\Enum`, `Boolean`, or guard `\match`). Each reachable branch pre-compiles to its own independent, cycle-checked `CompiledDocument` with instant $O(1)$ breakpoint switching and keyed `\state` preservation.
-4. **Universal Layout `\assert`s + Runtime Content Resilience:** Generalize `\assert` from expansion-time checks (`children.len == 1`) to **compile-time geometric assertions** verified over the active viewport domain and all finite (`\Enum`/`Boolean`) `\state` variables in each assertion's upstream DAG cone. `Text.min_width` becomes a standard layout `\assert width >= min_width`, backed at runtime by automatic hyphenation and emergency word-breaking so arbitrary dynamic strings never overflow or crash.
+4. **Universal Layout `\assert`s + Runtime Content Resilience:** Generalize `\assert` from expansion-time checks (`children.len == 1`) to **compile-time geometric assertions** verified over the active viewport domain and all finite (`\Enum`/`Boolean`) `\state` variables in each assertion's upstream DAG cone. `ParagraphStyle.min_width` becomes a standard layout `\assert width >= min_width` on constrained `\Text`, backed at runtime by automatic hyphenation (`hypher`) and emergency word-breaking so arbitrary dynamic strings never overflow or crash.
 
 ---
 
@@ -210,9 +210,9 @@ Storing `StructuralMatchNode` in the **Component DOM** ensures imperative DOM mu
 
 ---
 
-## 4. Universal Layout `\assert`s & `min_width` on `\Text`
+## 4. Universal Layout `\assert`s & `ParagraphStyle.min_width`
 
-### 4.1 Unifying `Text.min_width` into General Layout `\assert`
+### 4.1 Unifying `ParagraphStyle.min_width` into General Layout `\assert`
 
 Currently, `\assert` in DirectedType is evaluated strictly at expansion time for constant structural invariants (such as `\assert children.len == 1 as "Should have only one child."`).
 
@@ -342,8 +342,8 @@ Consider `\assert Text.width > Text.height` on static text inside a responsive l
 Error[E0412]: Layout assertion failed: "Text width is below min_width"
   --> examples/dag_flow.dt:19:17
    |
-19 |                 \Text(min_width: 180px) {
-   |                 ^^^^^^^^^^^^^^^^^^^^^^^ width (96px) >= min_width (180px) violated
+19 |                 \Text {
+   |                 ^^^^^ width (96px) >= min_width (180px) violated
    |
    = counterexample:
        screen         = Screen.Compact  (window.width in [320px, 600px))
@@ -394,7 +394,7 @@ Error[E0412]: Layout assertion failed: "Text width is below min_width"
 For static documents where text is known at compile time, offer an optional `--check-text-overflow` lint (analogous to TeX's overfull `\hbox` warning): compute Parley's `layout.calculate_content_widths().min` (widest unbreakable word) and warn if `widest_word > Text.width.lo` when `hyphens == Manual` and `overflow_wrap == AllowOverflow`.
 
 ### 5.3 Font `em` Units, DPI, & Viewer Zoom
-- `em`-based `min_width` (e.g., `12em`) resolves against the `\Text` node's `font.size` and `window.dpi` during verification.
+- `em`-based `min_width` (e.g., `12em`) resolves lexically against the `\env font` in scope at the `\ParagraphStyle` declaration site (`12.0 * font.size`) and `window.dpi` during verification.
 - Viewer zoom (`self.zoom`) scales rendered pixels rather than shrinking `window.width` below `min_width`, preserving all compile-time geometric guarantees while enabling panning/scrolling.
 
 ### 5.4 Print / PDF Integration (`dt2pdf`)
