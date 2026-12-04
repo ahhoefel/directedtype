@@ -454,3 +454,123 @@ fn test_padout_horizontal_passthrough_inside_hstack_stretch() {
     assert_eq!(padout.rect.height, 120.0);
     assert_eq!(hstack.rect.width, 112.0);
 }
+
+#[test]
+fn test_pad_uniform_and_partial_overrides() {
+    let input = r#"
+    \use "components/layout/Pad.dt"
+    \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
+
+    \Pad(padding: 20px) {
+        \Text {
+            DirectedType lays out documents in a single pass over a directed acyclic graph.
+        }
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        400.0,
+        300.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok: Pad uniform padding");
+
+    let pad = compiled.layout.nodes.iter().find(|n| n.name == "Pad").expect("Pad found");
+    let text = compiled.layout.nodes.iter().find(|n| n.name == "Text").expect("Text found");
+
+    assert_eq!(pad.rect.x, 0.0);
+    assert_eq!(pad.rect.y, 0.0);
+    assert_eq!(pad.rect.width, 400.0);
+    assert_eq!(text.rect.x, 20.0);
+    assert_eq!(text.rect.y, 20.0);
+    assert_eq!(text.rect.width, 360.0);
+    assert_eq!(pad.rect.height, text.rect.height + 40.0);
+}
+
+#[test]
+fn test_pad_single_axis_and_asymmetric_defaults() {
+    let input = r#"
+    \use "components/layout/Pad.dt"
+
+    \Pad(padding_x: 24px, y: 0px) {
+        \Rect(height: 50px, color: #3b82f6)
+    }
+    \Pad(padding_y: 16px, y: 100px) {
+        \Rect(height: 50px, color: #10b981)
+    }
+    \Pad(padding: 12px, padding_x: 30px, y: 200px) {
+        \Rect(height: 50px, color: #f59e0b)
+    }
+    "#;
+
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        400.0,
+        400.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok: Pad axis defaults and overrides");
+
+    let pads: Vec<_> = compiled.layout.nodes.iter().filter(|n| n.name == "Pad").collect();
+    let rects: Vec<_> = compiled.layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(pads.len(), 3);
+    assert_eq!(rects.len(), 3);
+
+    // 1. padding_x only (padding_y = 0)
+    assert_eq!(pads[0].rect.width, 400.0);
+    assert_eq!(pads[0].rect.height, 50.0);
+    assert_eq!(rects[0].rect.x, 24.0);
+    assert_eq!(rects[0].rect.y, 0.0);
+    assert_eq!(rects[0].rect.width, 352.0);
+
+    // 2. padding_y only (padding_x = 0)
+    assert_eq!(pads[1].rect.width, 400.0);
+    assert_eq!(pads[1].rect.height, 82.0);
+    assert_eq!(rects[1].rect.x, 0.0);
+    assert_eq!(rects[1].rect.y, 116.0);
+    assert_eq!(rects[1].rect.width, 400.0);
+
+    // 3. padding + padding_x override (padding_x = 30, padding_y = 12)
+    assert_eq!(pads[2].rect.width, 400.0);
+    assert_eq!(pads[2].rect.height, 74.0);
+    assert_eq!(rects[2].rect.x, 30.0);
+    assert_eq!(rects[2].rect.y, 212.0);
+    assert_eq!(rects[2].rect.width, 340.0);
+}
+
+#[test]
+fn test_dag_flow_example_with_pad() {
+    let source = std::fs::read_to_string("examples/dag_flow.dt").expect("read examples/dag_flow.dt");
+    let doc = parse(&source).expect("parse dag_flow.dt");
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile dag_flow.dt");
+
+    let paper = compiled.layout.nodes.iter().find(|n| n.name == "Paper").expect("Paper found");
+    let pad = compiled.layout.nodes.iter().find(|n| n.name == "Pad").expect("Pad found");
+    let text = compiled.layout.nodes.iter().find(|n| n.name == "Text").expect("Text found");
+
+    // Paper width = 800 * 0.5 = 400; Pad pushes 400 - 64 = 336 down to Text
+    assert_eq!(paper.rect.width, 400.0);
+    assert_eq!(pad.rect.width, 400.0);
+    assert_eq!(text.rect.width, 336.0);
+    assert_eq!(text.rect.x, paper.rect.x + 32.0);
+    assert_eq!(pad.rect.height, text.rect.height + 64.0);
+    assert_eq!(paper.rect.height, (600.0_f64 * 0.5).max(pad.rect.height));
+}

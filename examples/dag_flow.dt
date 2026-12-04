@@ -1,7 +1,6 @@
 
-\use {Paper} from "components/material/Paper.dt"   
-\use {PadIn} from "components/layout/PadIn.dt"       
-\use {PadOut} from "components/layout/PadOut.dt"       
+\use {Paper} from "components/material/Paper.dt"
+\use {Pad} from "components/layout/Pad.dt"
 \use {VCenter} from "components/layout/VCenter.dt"       
 \use {Align} from "components/Align.dt"
 
@@ -16,16 +15,14 @@
     height: max(window.height * 0.5, c.height),
     elevation: 4) {
      \VCenter {
-        \let c = \PadIn(padding_x: 32px) {
-            \PadOut(padding_y: 32px) {
-                \Text {
-                    Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-                    Mauris pellentesque gravida sagittis.
-                    Aenean eget nulla iaculis, tristique tortor in, 
-                    laoreet nisi. Vestibulum consectetur, augue eget
-                    rutrum tristique, nisl diam lobortis ex, id gravida
-                    mauris diam et magna.
-                }
+        \let c = \Pad(padding: 32px) {
+            \Text {
+                Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+                Mauris pellentesque gravida sagittis.
+                Aenean eget nulla iaculis, tristique tortor in, 
+                laoreet nisi. Vestibulum consectetur, augue eget
+                rutrum tristique, nisl diam lobortis ex, id gravida
+                mauris diam et magna.
             }
         }
     }
