@@ -1,14 +1,14 @@
 use crate::compiler::expand::builtins::{
-    static_type_from_canonical_name, BuiltinChildren, SpecialBuiltinSpec,
+    static_type_from_canonical_name, BuiltinChildren, BuiltinDefault, SpecialBuiltinSpec,
 };
 use crate::compiler::expand::typecheck::StaticType;
 
-/// Authoritative port & property schema for `\Timer(duration: Duration)`.
+/// Authoritative port & property schema for `\Timer(duration: Duration, on_mount: Boolean = true)`.
 pub const TIMER_SPEC: SpecialBuiltinSpec = SpecialBuiltinSpec {
     name: "Timer",
-    accepted_ports: &[("duration", "Duration")],
+    accepted_ports: &[("duration", "Duration"), ("on_mount", "Boolean")],
     required_ports: &["duration"],
-    default_ports: &[],
+    default_ports: &[("on_mount", BuiltinDefault::Bool(true))],
     output_ports: &[
         ("time", "Duration"),
         ("duration", "Duration"),

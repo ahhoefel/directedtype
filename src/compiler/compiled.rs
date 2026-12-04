@@ -486,7 +486,17 @@ impl CompiledDocument {
         }
 
         // Sync any downstream timer bindings affected by this state update
-        for changed_id in &changed {
+        self.sync_active_timers(&changed);
+
+        // 5. Update layout nodes and structured keys
+        update_resolved_layout(&mut self.layout, &self.expanded, &changed);
+        self.sync_focus_across_state_host();
+
+        Ok(changed)
+    }
+
+    fn sync_active_timers(&mut self, changed: &HashSet<VarId>) {
+        for changed_id in changed {
             match self.layout.values.get(changed_id) {
                 Some(Value::Timer { time, duration, .. }) if *duration > 0 && *time < *duration => {
                     self.active_timers.insert(changed_id.clone());
@@ -499,12 +509,6 @@ impl CompiledDocument {
                 }
             }
         }
-
-        // 5. Update layout nodes and structured keys
-        update_resolved_layout(&mut self.layout, &self.expanded, &changed);
-        self.sync_focus_across_state_host();
-
-        Ok(changed)
     }
 
     fn sync_focus_across_state_host(&mut self) {
@@ -741,6 +745,7 @@ impl CompiledDocument {
             &self.state_overrides,
         )?;
 
+        self.sync_active_timers(&changed);
         update_resolved_layout(&mut self.layout, &self.expanded, &changed);
         self.sync_focus_across_state_host();
 
@@ -797,6 +802,7 @@ impl CompiledDocument {
             &self.state_overrides,
         )?;
 
+        self.sync_active_timers(&changed);
         update_resolved_layout(&mut self.layout, &self.expanded, &changed);
         Ok(changed)
     }

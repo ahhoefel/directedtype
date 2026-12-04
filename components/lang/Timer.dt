@@ -2,7 +2,8 @@
 // Fixed-duration animation timer; truthy while running and unset once `time >= duration`.
 
 \BuiltIn Timer(
-    duration: Duration
+    duration: Duration,
+    on_mount: Boolean = true
 ) {
     \alias time: Duration;
     \alias elapsed: Float;

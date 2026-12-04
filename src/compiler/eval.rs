@@ -25,6 +25,13 @@ pub trait EvalEnv {
     fn active_match_arm(&self, _site: u32) -> Option<u16> {
         None
     }
+
+    /// True during initial mount evaluation of the document; false during subsequent
+    /// incremental re-evaluations triggered by state, scroll, or window changes.
+    #[inline]
+    fn is_initial_eval(&self) -> bool {
+        true
+    }
 }
 
 impl EvalEnv for HashMap<VarId, Value> {
@@ -91,11 +98,17 @@ impl<'a> EvalEnv for MapFactoredEvalEnv<'a> {
     fn active_match_arm(&self, site: u32) -> Option<u16> {
         self.active_arms.get(site as usize).copied()
     }
+
+    #[inline]
+    fn is_initial_eval(&self) -> bool {
+        false
+    }
 }
 
 struct NodeMapEnv<'a> {
     map: &'a HashMap<VarId, Value>,
     self_node: NodeId,
+    is_initial: bool,
 }
 
 impl<'a> EvalEnv for NodeMapEnv<'a> {
@@ -107,6 +120,11 @@ impl<'a> EvalEnv for NodeMapEnv<'a> {
             node
         };
         self.map.get(&VarId::from_symbol(resolved_node, port))
+    }
+
+    #[inline]
+    fn is_initial_eval(&self) -> bool {
+        self.is_initial
     }
 }
 
@@ -369,7 +387,14 @@ pub fn invalidate_and_reevaluate(
             let new_val = if let Some(override_val) = state_overrides.get(&node.id) {
                 override_val.clone()
             } else {
-                eval_expr_for_node(&node.equation, node.id.node, current_values)?
+                eval_expr_with_env(
+                    &node.equation,
+                    &NodeMapEnv {
+                        map: current_values,
+                        self_node: node.id.node,
+                        is_initial: false,
+                    },
+                )?
             };
 
             if node.id.port == Symbol::FAMILY {
@@ -403,7 +428,14 @@ pub fn invalidate_and_reevaluate(
             let new_val = if let Some(override_val) = state_overrides.get(var_id) {
                 override_val.clone()
             } else if let Some(node) = graph.get_variable(var_id) {
-                eval_expr_for_node(&node.equation, node.id.node, current_values)?
+                eval_expr_with_env(
+                    &node.equation,
+                    &NodeMapEnv {
+                        map: current_values,
+                        self_node: node.id.node,
+                        is_initial: false,
+                    },
+                )?
             } else {
                 continue;
             };
@@ -567,7 +599,14 @@ pub fn eval_expr_for_node(
     self_node: NodeId,
     env: &HashMap<VarId, Value>,
 ) -> Result<Value, CompileError> {
-    eval_expr_with_env(expr, &NodeMapEnv { map: env, self_node })
+    eval_expr_with_env(
+        expr,
+        &NodeMapEnv {
+            map: env,
+            self_node,
+            is_initial: true,
+        },
+    )
 }
 
 /// Evaluates an algebraic expression against any `EvalEnv` (flat slot table or `HashMap`).
@@ -1886,6 +1925,7 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
         Expr::Node(n) => match n.name.as_str() {
             "Timer" => {
                 let mut duration_us: Option<i64> = None;
+                let mut on_mount: bool = true;
                 for port in &n.ports {
                     if !crate::compiler::expand::builtins::timer::TIMER_SPEC
                         .accepts_port(port.name.as_str())
@@ -1898,14 +1938,26 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                             span: port.name.span,
                         });
                     }
-                    if port.name.as_str() == "duration" {
-                        let val = eval_expr_with_env(&port.expr, env)?;
-                        let us = val.as_duration().ok_or_else(|| CompileError::TypeMismatch {
-                            expected: "Duration".to_string(),
-                            actual: val.type_name().to_string(),
-                            span: port.expr.span(),
-                        })?;
-                        duration_us = Some(us);
+                    match port.name.as_str() {
+                        "duration" => {
+                            let val = eval_expr_with_env(&port.expr, env)?;
+                            let us =
+                                val.as_duration().ok_or_else(|| CompileError::TypeMismatch {
+                                    expected: "Duration".to_string(),
+                                    actual: val.type_name().to_string(),
+                                    span: port.expr.span(),
+                                })?;
+                            duration_us = Some(us);
+                        }
+                        "on_mount" => {
+                            let val = eval_expr_with_env(&port.expr, env)?;
+                            on_mount = val.as_bool().ok_or_else(|| CompileError::TypeMismatch {
+                                expected: "Boolean".to_string(),
+                                actual: val.type_name().to_string(),
+                                span: port.expr.span(),
+                            })?;
+                        }
+                        _ => {}
                     }
                 }
                 for &req in crate::compiler::expand::builtins::timer::TIMER_SPEC.required_ports {
@@ -1918,6 +1970,7 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                     }
                 }
                 match duration_us {
+                    Some(_) if !on_mount && env.is_initial_eval() => Ok(Value::Unset),
                     Some(us) if us > 0 => Ok(Value::Timer {
                         time: 0,
                         duration: us,

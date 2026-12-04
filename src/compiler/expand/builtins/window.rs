@@ -222,7 +222,24 @@ pub(in crate::compiler::expand) fn init_window_and_top_level_declarations(
         all_doc_let_names.insert(let_name);
     }
 
-    // Pre-register uninitialized let and env items, and promote document-level timer lets to window ports
+    // Collect identifier names referenced inside top-level timer expressions so that
+    // document-level condition bindings (e.g. `\let past_header = window.scroll_y > 380px;`)
+    // become real DAG variables that short-circuit dirty propagation when unchanged.
+    let mut timer_dep_names: HashSet<Symbol> = HashSet::new();
+    for l in &all_doc_lets {
+        if let Some(crate::ast::LetValue::Expr(raw_expr)) = &l.value {
+            let is_timer_type = l
+                .type_annotation
+                .as_ref()
+                .is_some_and(|t| matches!(t.name.as_str(), "Timer" | "IndefiniteTimer"));
+            if is_timer_type || super::super::expr_contains_timer(raw_expr) {
+                collect_expr_ident_names(raw_expr, &mut timer_dep_names);
+            }
+        }
+    }
+
+    // Pre-register uninitialized let and env items, and promote document-level timer lets
+    // (and any document-level lets they depend on) to DAG window ports.
     for l in &all_doc_lets {
         if l.value.is_none() {
             global_scope.insert(l.name.name, LexicalBinding::Uninitialized);
@@ -256,6 +273,29 @@ pub(in crate::compiler::expand) fn init_window_and_top_level_declarations(
                         span: l.name.span,
                     })),
                 );
+            } else if timer_dep_names.contains(&l.name.name)
+                && !matches!(raw_expr, Expr::ExprDef(_))
+            {
+                let hidden_port = format!("__doc_let_{}", l.name.as_str());
+                if let Some(ref ty) = l.type_annotation {
+                    expanded_doc
+                        .window_port_types
+                        .insert(hidden_port.clone(), ty.name.as_str().to_string());
+                }
+                expanded_doc
+                    .window_ports
+                    .insert(hidden_port.clone(), raw_expr.clone());
+                global_scope.insert(
+                    l.name.name,
+                    LexicalBinding::Expr(Expr::MemberAccess(crate::ast::MemberAccessExpr {
+                        target: std::sync::Arc::new(Expr::Ident(Ident::from_node(
+                            NodeId::WINDOW,
+                            l.name.span,
+                        ))),
+                        member: Ident::new(hidden_port, l.name.span),
+                        span: l.name.span,
+                    })),
+                );
             }
         }
     }
@@ -280,4 +320,54 @@ pub(in crate::compiler::expand) fn window_port_type(
     WINDOW_SPEC
         .port_type(port_name)
         .map(static_type_from_canonical_name)
+}
+
+fn collect_expr_ident_names(expr: &Expr, out: &mut HashSet<Symbol>) {
+    match expr {
+        Expr::Ident(id) => {
+            out.insert(id.name);
+        }
+        Expr::MemberAccess(m) => {
+            collect_expr_ident_names(&m.target, out);
+        }
+        Expr::Unary(u) => collect_expr_ident_names(&u.operand, out),
+        Expr::Binary(b) => {
+            collect_expr_ident_names(&b.left, out);
+            collect_expr_ident_names(&b.right, out);
+        }
+        Expr::Ternary(t) => {
+            collect_expr_ident_names(&t.condition, out);
+            collect_expr_ident_names(&t.then_expr, out);
+            collect_expr_ident_names(&t.else_expr, out);
+        }
+        Expr::Call(c) => {
+            for arg in &c.args {
+                collect_expr_ident_names(arg, out);
+            }
+        }
+        Expr::MethodCall(mc) => {
+            collect_expr_ident_names(&mc.target, out);
+            for arg in &mc.args {
+                collect_expr_ident_names(arg, out);
+            }
+        }
+        Expr::Paren(inner, _) => collect_expr_ident_names(inner, out),
+        Expr::Node(n) => {
+            for p in &n.ports {
+                collect_expr_ident_names(&p.expr, out);
+            }
+        }
+        Expr::Match(m) => {
+            if let Some(s) = &m.scrutinee {
+                collect_expr_ident_names(s, out);
+            }
+            for arm in &m.arms {
+                if let crate::ast::MatchPattern::Condition(c) = &arm.pattern {
+                    collect_expr_ident_names(c, out);
+                }
+                collect_expr_ident_names(&arm.body, out);
+            }
+        }
+        _ => {}
+    }
 }

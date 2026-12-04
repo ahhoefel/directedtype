@@ -7077,6 +7077,99 @@ fn test_font_small_caps_inheritance_override_and_stdlib_span() {
     );
 }
 
+#[test]
+fn test_timer_on_mount_false_declarative_scroll_trigger() {
+    let src = r#"
+    \Window(min_width: 400px, min_height: 400px)
+
+    \let past_header = window.scroll_y > 380px;
+    \let slide_in  = past_header  ? \Timer(duration: 200ms, on_mount: false) : unset;
+    \let slide_out = !past_header ? \Timer(duration: 200ms, on_mount: false) : unset;
+
+    \let p = past_header
+        ? (slide_in  ? slide_in.elapsed        : 1.0)
+        : (slide_out ? 1.0 - slide_out.elapsed : 0.0);
+
+    \Rect(
+        id: "sticky_bar",
+        x: 0px,
+        y: -52px + p * 52px,
+        width: window.width,
+        height: 52px,
+        color: #ffffff
+    )
+    "#;
+
+    let doc = parse(src).expect("parse ok");
+    let mut compiled =
+        directedtype::compiler::compile_document(&doc).expect("compile on_mount: false ok");
+
+    let bar_y = |c: &directedtype::compiler::CompiledDocument| {
+        c.layout()
+            .nodes
+            .iter()
+            .find(|n| {
+                n.properties.get("id")
+                    == Some(&directedtype::compiler::Value::String(
+                        "sticky_bar".to_string(),
+                    ))
+            })
+            .unwrap()
+            .rect
+            .y
+    };
+
+    // 1. On mount (scroll_y = 0): neither timer runs (no initial flash!), bar rests hidden at -52px
+    assert!(!compiled.has_active_timers());
+    assert!((bar_y(&compiled) - (-52.0)).abs() < 1e-6);
+
+    // 2. Scroll within 0..380px: past_header stays false -> no timer triggered
+    compiled.set_window_scroll(0.0, 200.0).expect("scroll 200");
+    assert!(!compiled.has_active_timers());
+    assert!((bar_y(&compiled) - (-52.0)).abs() < 1e-6);
+
+    // 3. Cross threshold (400px): slide_in starts and animates -52 -> 0 over 200ms
+    compiled.set_window_scroll(0.0, 400.0).expect("scroll 400");
+    assert!(compiled.has_active_timers());
+    assert!((bar_y(&compiled) - (-52.0)).abs() < 1e-6);
+
+    compiled.advance_timers(100_000).expect("tick 100ms");
+    assert!(compiled.has_active_timers());
+    assert!((bar_y(&compiled) - (-26.0)).abs() < 1e-4);
+
+    compiled.advance_timers(100_000).expect("tick 200ms");
+    assert!(!compiled.has_active_timers());
+    assert!(bar_y(&compiled).abs() < 1e-6);
+
+    // 4. Keep scrolling past threshold (550px): past_header stays true -> slide_in does NOT restart
+    compiled.set_window_scroll(0.0, 550.0).expect("scroll 550");
+    assert!(!compiled.has_active_timers());
+    assert!(bar_y(&compiled).abs() < 1e-6);
+
+    // 5. Scroll back above threshold (250px): slide_out starts and animates 0 -> -52 over 200ms
+    compiled.set_window_scroll(0.0, 250.0).expect("scroll 250");
+    assert!(compiled.has_active_timers());
+    assert!(bar_y(&compiled).abs() < 1e-6);
+
+    compiled.advance_timers(100_000).expect("tick out 100ms");
+    assert!(compiled.has_active_timers());
+    assert!((bar_y(&compiled) - (-26.0)).abs() < 1e-4);
+
+    compiled.advance_timers(100_000).expect("tick out 200ms");
+    assert!(!compiled.has_active_timers());
+    assert!((bar_y(&compiled) - (-52.0)).abs() < 1e-6);
+
+    // 6. Typechecking rejects non-Boolean on_mount
+    let bad_doc = parse(
+        r#"\let t = \Timer(duration: 200ms, on_mount: 1); \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)"#,
+    )
+    .unwrap();
+    assert!(
+        directedtype::compiler::compile_document(&bad_doc).is_err(),
+        "Expected type error for non-Boolean on_mount on Timer"
+    );
+}
+
 
 
 

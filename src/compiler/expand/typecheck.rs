@@ -2393,7 +2393,13 @@ fn infer_expr_type(
             for (_, arm_expr) in &m.arms {
                 let arm_ty = infer_expr_type(arm_expr, doc, enums, registry, cache)?;
                 if let Some(prev_ty) = &acc_ty {
-                    if arm_ty == *prev_ty || arm_ty.matches(prev_ty) {
+                    if matches!(prev_ty, StaticType::Unset) && arm_ty.matches(&StaticType::Unset) {
+                        acc_ty = Some(arm_ty.decay());
+                    } else if matches!(arm_ty, StaticType::Unset)
+                        && prev_ty.matches(&StaticType::Unset)
+                    {
+                        // keep prev_ty
+                    } else if arm_ty == *prev_ty || arm_ty.matches(prev_ty) {
                         // keep prev_ty
                     } else if prev_ty.matches(&arm_ty) {
                         acc_ty = Some(arm_ty.decay());
@@ -3124,6 +3130,10 @@ fn infer_ternary_type(
         Ok(else_ty.decay())
     } else if matches!(else_ty, StaticType::PagePrevRecursive) {
         Ok(then_ty.decay())
+    } else if matches!(then_ty, StaticType::Unset) && else_ty.matches(&StaticType::Unset) {
+        Ok(else_ty.decay())
+    } else if matches!(else_ty, StaticType::Unset) && then_ty.matches(&StaticType::Unset) {
+        Ok(then_ty.decay())
     } else if then_ty == else_ty {
         Ok(then_ty.decay())
     } else if then_ty.matches(&else_ty) {
@@ -3403,7 +3413,11 @@ fn infer_match_type(
         let arm_ty = arm_res?;
         acc_neg_guards.extend(arm_neg_guards);
         if let Some(prev_ty) = &acc_ty {
-            if arm_ty == *prev_ty || arm_ty.matches(prev_ty) {
+            if matches!(prev_ty, StaticType::Unset) && arm_ty.matches(&StaticType::Unset) {
+                acc_ty = Some(arm_ty.decay());
+            } else if matches!(arm_ty, StaticType::Unset) && prev_ty.matches(&StaticType::Unset) {
+                // keep prev_ty
+            } else if arm_ty == *prev_ty || arm_ty.matches(prev_ty) {
                 // keep prev_ty
             } else if prev_ty.matches(&arm_ty) {
                 acc_ty = Some(arm_ty.decay());

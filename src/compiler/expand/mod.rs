@@ -309,6 +309,9 @@ fn preresolve_top_level_lets_and_envs(
                         if expanded_doc
                             .window_ports
                             .contains_key(let_binding.name.as_str())
+                            || expanded_doc
+                                .window_ports
+                                .contains_key(&format!("__doc_let_{}", let_binding.name.as_str()))
                         {
                             continue;
                         }
@@ -555,6 +558,7 @@ fn expand_top_level_items(
                         rewritten,
                         let_binding.type_annotation.as_ref(),
                     );
+                    let hidden_port = format!("__doc_let_{}", let_binding.name.as_str());
                     if expanded_doc
                         .window_ports
                         .contains_key(let_binding.name.as_str())
@@ -562,6 +566,8 @@ fn expand_top_level_items(
                         expanded_doc
                             .window_ports
                             .insert(let_binding.name.as_str().to_string(), rewritten);
+                    } else if expanded_doc.window_ports.contains_key(&hidden_port) {
+                        expanded_doc.window_ports.insert(hidden_port, rewritten);
                     } else {
                         expanded_doc.push_local_binding(
                             rewritten.clone(),
