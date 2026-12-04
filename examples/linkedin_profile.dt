@@ -21,13 +21,14 @@
 \use "components/layout/HStack.dt"
 \use "components/layout/VStack.dt"
 \use "components/layout/VStackStretch.dt"
+\use "components/layout/ScrollView.dt"
 \use "components/layout/Spacer.dt"
 
 \Window(
     title: "Andrew Hoefel | LinkedIn — Responsive Structural Match Showcase",
     min_width: 480px,
     min_height: 600px,
-    vscroll: true,
+    vscroll: false,
     hscroll: false
 )
 
@@ -995,8 +996,8 @@
 
 \Component FloatingMessagingBar(
     env font: Font,
-    x: Distance = window.scroll_x + window.width - 288px - 16px,
-    y: Distance = window.scroll_y + window.height - 48px
+    x: Distance = window.width - 288px - 16px,
+    y: Distance = window.height - 48px
 ) {
     \alias width = 288px;
     \alias height = 48px;
@@ -1058,85 +1059,100 @@
 }
 
 // ============================================================================
-// 8. Page Assembly (Structural `\match` Switching Page Topology)
+// 8. Page Assembly (Fixed Top Nav + ScrollView Body + Fixed Messaging Dock)
 // ============================================================================
 
-// LinkedIn warm neutral canvas background
-\Rect(
-    x: 0px,
-    y: 0px,
-    width: window.width,
-    height: max(window.height, page_body.bottom + 56px),
-    color: #f4f2ee
-)
-
-// Fixed top navigation bar
+// Fixed top navigation bar (pinned at y = 0, outside ScrollView)
 \let nav = \TopNavBar(x: 0px, y: 0px)
 
-// Responsive page body:
-// - Desktop & CompactDesktop: 2-column horizontal split (Main left + Sidebar right)
-// - Tablet:                   1-column centered stack (Main above Sidebar) with outer margins
-// - Mobile:                   1-column full-bleed stack (flush edge-to-edge)
-\let page_body = \match tier {
-    ViewportTier.Desktop | ViewportTier.CompactDesktop => {
-        \let container_w = match tier {
-            ViewportTier.Desktop => min(window.width - 48px, 1128px),
-            _ => min(window.width - 32px, 960px),
-        };
-        \let sidebar_w = match tier {
-            ViewportTier.Desktop => 300px,
-            _ => 280px,
-        };
-        \let col_gap = 24px;
-        \let main_w = container_w - sidebar_w - col_gap;
-        \let container_x = (window.width - container_w) / 2;
+// Scrollable page body beneath the fixed top navigation bar.
+// Uses hardware-clipped ScrollView so TopNavBar stays sticky at the top and
+// FloatingMessagingBar stays anchored at the bottom-right without DAG reflow on scroll.
+\ScrollView(
+    "feed";
+    x: 0px,
+    y: nav.bottom,
+    width: window.width,
+    height: window.height - nav.height,
+    bg: #f4f2ee,
+    scrollbar_color: #66666666,
+    scrollbar_width: 8px
+) {
+    \let page_top_pad = match tier {
+        ViewportTier.Desktop | ViewportTier.CompactDesktop => 24px,
+        ViewportTier.Tablet => 20px,
+        ViewportTier.Mobile => 0px,
+    };
 
-        \Box(
-            x: container_x,
-            y: nav.bottom + 24px,
-            width: container_w,
-            height: max(main_col.height, side_col.height)
-        ) {
-            \assert main_w >= 630px as "Two-column main panel too narrow";
-            \let main_col = \VStackStretch(x: parent.left, y: parent.top, width: main_w, gap: 8px) {
+    \Box(width: 1px, height: page_top_pad) {}
+
+    // Responsive page body:
+    // - Desktop & CompactDesktop: 2-column horizontal split (Main left + Sidebar right)
+    // - Tablet:                   1-column centered stack (Main above Sidebar) with outer margins
+    // - Mobile:                   1-column full-bleed stack (flush edge-to-edge)
+    \match tier {
+        ViewportTier.Desktop | ViewportTier.CompactDesktop => {
+            \let container_w = match tier {
+                ViewportTier.Desktop => min(window.width - 48px, 1128px),
+                _ => min(window.width - 32px, 960px),
+            };
+            \let sidebar_w = match tier {
+                ViewportTier.Desktop => 300px,
+                _ => 280px,
+            };
+            \let col_gap = 24px;
+            \let main_w = container_w - sidebar_w - col_gap;
+            \let container_x = (window.width - container_w) / 2;
+
+            \Box(
+                x: container_x,
+                width: container_w,
+                height: max(main_col.height, side_col.height)
+            ) {
+                \assert main_w >= 630px as "Two-column main panel too narrow";
+                \let main_col = \VStackStretch(x: parent.left, y: parent.top, width: main_w, gap: 8px) {
+                    \ProfileCard
+                    \SuggestedCard
+                    \AnalyticsCard
+                }
+                \let side_col = \VStackStretch(x: main_col.right + col_gap, y: parent.top, width: sidebar_w, gap: 8px) {
+                    \ProfileSettingsCard
+                    \AdCard
+                    \ViewersAlsoViewedCard
+                }
+                \assert main_col.right + col_gap == side_col.left as "Columns misaligned";
+            }
+        },
+        ViewportTier.Tablet => {
+            \let col_w = min(window.width - 48px, 720px);
+            \let col_x = (window.width - col_w) / 2;
+
+            \VStackStretch(x: col_x, width: col_w, gap: 12px) {
                 \ProfileCard
                 \SuggestedCard
                 \AnalyticsCard
-            }
-            \let side_col = \VStackStretch(x: main_col.right + col_gap, y: parent.top, width: sidebar_w, gap: 8px) {
                 \ProfileSettingsCard
                 \AdCard
                 \ViewersAlsoViewedCard
             }
-            \assert main_col.right + col_gap == side_col.left as "Columns misaligned";
-        }
-    },
-    ViewportTier.Tablet => {
-        \let col_w = min(window.width - 48px, 720px);
-        \let col_x = (window.width - col_w) / 2;
+        },
+        ViewportTier.Mobile => {
+            \VStackStretch(x: 0px, width: window.width, gap: 8px) {
+                \ProfileCard
+                \SuggestedCard
+                \AnalyticsCard
+                \ProfileSettingsCard
+                \AdCard
+                \ViewersAlsoViewedCard
+            }
+        },
+    }
 
-        \VStackStretch(x: col_x, y: nav.bottom + 20px, width: col_w, gap: 12px) {
-            \ProfileCard
-            \SuggestedCard
-            \AnalyticsCard
-            \ProfileSettingsCard
-            \AdCard
-            \ViewersAlsoViewedCard
-        }
-    },
-    ViewportTier.Mobile => {
-        \VStackStretch(x: 0px, y: nav.bottom, width: window.width, gap: 8px) {
-            \ProfileCard
-            \SuggestedCard
-            \AnalyticsCard
-            \ProfileSettingsCard
-            \AdCard
-            \ViewersAlsoViewedCard
-        }
-    },
-};
+    \Box(width: 1px, height: 56px) {}
+}
 
-// Floating Messaging bar: present on Desktop/CompactDesktop/Tablet, cleanly omitted on Mobile
+// Floating Messaging bar: anchored to bottom-right of window outside ScrollView,
+// cleanly omitted on Mobile via `{}`
 \match tier {
     ViewportTier.Mobile => {},
     ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
