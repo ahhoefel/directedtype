@@ -781,9 +781,10 @@ impl ViewerApp {
         if let Some(target_id) = self.captured_node {
             let doc_point = self.window_to_doc_point(point);
             if let Some(target_node) = self.layout().get_node(target_id) {
+                let (sx, sy) = self.layout().clip_scroll_offset(target_node.clip);
                 let local_point = Point::new(
-                    doc_point.x - target_node.rect.x,
-                    doc_point.y - target_node.rect.y,
+                    doc_point.x + sx - target_node.rect.x,
+                    doc_point.y + sy - target_node.rect.y,
                 );
                 let bubble = self.layout().bubble_path_for_node(target_id);
                 let move_event = Event::new(
@@ -913,9 +914,10 @@ impl ViewerApp {
                 if let Some(captured_id) = self.captured_node.take() {
                     self.pressed_node = None;
                     if let Some(captured_node) = self.layout().get_node(captured_id) {
+                        let (sx, sy) = self.layout().clip_scroll_offset(captured_node.clip);
                         let local_point = Point::new(
-                            doc_point.x - captured_node.rect.x,
-                            doc_point.y - captured_node.rect.y,
+                            doc_point.x + sx - captured_node.rect.x,
+                            doc_point.y + sy - captured_node.rect.y,
                         );
                         let bubble = self.layout().bubble_path_for_node(captured_id);
                         let up_event = Event::new(
@@ -2839,9 +2841,10 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                 if let Some(target_id) = self.captured_node {
                     let doc_point = self.window_to_doc_point(point);
                     if let Some(target_node) = self.layout().get_node(target_id) {
+                        let (sx, sy) = self.layout().clip_scroll_offset(target_node.clip);
                         let local_point = Point::new(
-                            doc_point.x - target_node.rect.x,
-                            doc_point.y - target_node.rect.y,
+                            doc_point.x + sx - target_node.rect.x,
+                            doc_point.y + sy - target_node.rect.y,
                         );
                         let bubble = self.layout().bubble_path_for_node(target_id);
                         let move_event = Event::new(
@@ -3291,6 +3294,47 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     winit::event::MouseButton::Other(c) => MouseButton::Other(c),
                 };
 
+                // If a node held pointer capture and the button is released, dispatch PointerUp directly to it
+                // even if cursor_pos was cleared (e.g. cursor left the window before release).
+                if state == ElementState::Released {
+                    if let Some(captured_id) = self.captured_node.take() {
+                        self.pressed_node = None;
+                        let point = self.cursor_pos.unwrap_or_default();
+                        let doc_point = self.window_to_doc_point(point);
+                        let hit = self.cursor_pos.and_then(|_| self.layout().hit_test(doc_point));
+                        if let Some(captured_node) = self.layout().get_node(captured_id) {
+                            let (sx, sy) = self.layout().clip_scroll_offset(captured_node.clip);
+                            let local_point = Point::new(
+                                doc_point.x + sx - captured_node.rect.x,
+                                doc_point.y + sy - captured_node.rect.y,
+                            );
+                            let bubble = self.layout().bubble_path_for_node(captured_id);
+                            let up_event = Event::new(
+                                EventKind::PointerUp { button: btn },
+                                doc_point,
+                                local_point,
+                                self.modifiers,
+                                captured_id,
+                            );
+                            self.dispatch_event_with_bubble(up_event, &bubble);
+
+                            if let Some(ref hit_res) = hit {
+                                if hit_res.bubble_path.contains(&captured_id) {
+                                    let click_event = Event::new(
+                                        EventKind::Click { button: btn },
+                                        doc_point,
+                                        local_point,
+                                        self.modifiers,
+                                        captured_id,
+                                    );
+                                    self.dispatch_event_with_bubble(click_event, &bubble);
+                                }
+                            }
+                        }
+                        return;
+                    }
+                }
+
                 if let Some(point) = self.cursor_pos {
                     let scale = self.window.as_ref().map(|w| w.scale_factor()).unwrap_or(1.0);
                     let (win_w, win_h) = if let Some(w) = &self.window {
@@ -3300,44 +3344,6 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                         (self.config.width as f64, self.config.height as f64)
                     };
                     let nav_bar_h = self.nav_bar_height();
-
-                    // If a node held pointer capture and the button is released, dispatch PointerUp directly to it and release capture!
-                    if state == ElementState::Released {
-                        if let Some(captured_id) = self.captured_node.take() {
-                            self.pressed_node = None;
-                            let doc_point = self.window_to_doc_point(point);
-                            let hit = self.layout().hit_test(doc_point);
-                            if let Some(captured_node) = self.layout().get_node(captured_id) {
-                                let local_point = Point::new(
-                                    doc_point.x - captured_node.rect.x,
-                                    doc_point.y - captured_node.rect.y,
-                                );
-                                let bubble = self.layout().bubble_path_for_node(captured_id);
-                                let up_event = Event::new(
-                                    EventKind::PointerUp { button: btn },
-                                    doc_point,
-                                    local_point,
-                                    self.modifiers,
-                                    captured_id,
-                                );
-                                self.dispatch_event_with_bubble(up_event, &bubble);
-
-                                if let Some(ref hit_res) = hit {
-                                    if hit_res.bubble_path.contains(&captured_id) {
-                                        let click_event = Event::new(
-                                            EventKind::Click { button: btn },
-                                            doc_point,
-                                            local_point,
-                                            self.modifiers,
-                                            captured_id,
-                                        );
-                                        self.dispatch_event_with_bubble(click_event, &bubble);
-                                    }
-                                }
-                            }
-                            return;
-                        }
-                    }
 
                     if state == ElementState::Released && self.inspector_state.is_resizing_panel {
                         self.inspector_state.is_resizing_panel = false;
@@ -3783,7 +3789,30 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
             }
             WindowEvent::Focused(focused) => {
                 if !focused {
-                    self.captured_node = None;
+                    if let Some(captured_id) = self.captured_node.take() {
+                        let doc_point = self
+                            .cursor_pos
+                            .map(|p| self.window_to_doc_point(p))
+                            .unwrap_or_default();
+                        if let Some(captured_node) = self.layout().get_node(captured_id) {
+                            let (sx, sy) = self.layout().clip_scroll_offset(captured_node.clip);
+                            let local_point = Point::new(
+                                doc_point.x + sx - captured_node.rect.x,
+                                doc_point.y + sy - captured_node.rect.y,
+                            );
+                            let bubble = self.layout().bubble_path_for_node(captured_id);
+                            let up_event = Event::new(
+                                EventKind::PointerUp {
+                                    button: MouseButton::Left,
+                                },
+                                doc_point,
+                                local_point,
+                                self.modifiers,
+                                captured_id,
+                            );
+                            self.dispatch_event_with_bubble(up_event, &bubble);
+                        }
+                    }
                     self.pressed_node = None;
                     self.is_dragging_scrollbar = false;
                     self.is_dragging_h_scrollbar = false;

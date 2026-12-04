@@ -620,3 +620,441 @@ fn test_scroll_view_box_clip_propagation_and_structural_match_resize_clamp() {
         "ScrollView companion must ignore inactive tall branch and scroll cleanly from clamped offset"
     );
 }
+
+#[test]
+fn test_scroll_view_scrollbar_thumb_drag_and_clamping() {
+    use directedtype::render::{ViewerApp, ViewerConfig};
+    use winit::event::ElementState;
+
+    // ScrollView at (100, 50), 300x200, content 1000px tall -> max_scroll_y = 800.
+    // track_inset = 4, track_height = 192, thumb_height = 192 * (200/1000) = 38.4, usable_track = 153.6.
+    // Initial thumb spans local_y [4.0, 42.4], x in [386, 400] hit lane.
+    let source = r#"
+        \use "components/layout/ScrollView.dt";
+
+        \ScrollView(x: 100px, y: 50px, width: 300px, height: 200px, padding: 0) {
+            \Rect(width: 260px, height: 1000px, color: #3b82f6)
+        }
+    "#;
+    let ast = parse_document(source).expect("parse ok");
+    let compiled = CompiledDocument::compile_with_registry(
+        &ast,
+        600.0,
+        400.0,
+        Path::new("."),
+        &FsResolver,
+        &ComponentRegistry::standard(),
+    )
+    .expect("compile ok");
+
+    let mut viewer = ViewerApp::new_with_compiled(
+        compiled,
+        ViewerConfig {
+            width: 600,
+            height: 400,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+    let sv_id = viewer.layout().nodes.iter().find(|n| n.name == "ScrollView").unwrap().id;
+    let clip_id = viewer.layout().nodes.iter().find(|n| n.name == "Clip").unwrap().id;
+
+    // 1. Grab the thumb at local_y = 20.0 (global y = 70.0), 16px below thumb top (4.0).
+    viewer.dispatch_mouse_input(ElementState::Pressed, MouseButton::Left, Point::new(395.0, 70.0));
+    assert!(viewer.captured_node().is_some(), "Grabbing scrollbar thumb must acquire pointer capture");
+    assert_eq!(
+        viewer.compiled().unwrap().get_state(sv_id, "scroll_y"),
+        Some(&Value::Distance(0.0)),
+        "Pressing directly on thumb must not jump scroll position"
+    );
+    assert_eq!(
+        viewer.compiled().unwrap().get_state(sv_id, "scrollbar_dragging"),
+        Some(&Value::Bool(true))
+    );
+
+    // 2. Drag down by 76.8px (half of usable_track 153.6) while drifting horizontally outside ScrollView (x = 10).
+    viewer.dispatch_cursor_moved(Point::new(10.0, 50.0 + 96.8));
+    let sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy - 400.0).abs() < 1e-6, "Expected scroll_y=400.0 at midpoint, got {sy}");
+    assert!((viewer.layout().clip_scroll_offset(Some(clip_id)).1 - 400.0).abs() < 1e-6);
+
+    // 3. Drag far past bottom -> clamps to max_scroll_y = 800.0.
+    viewer.dispatch_cursor_moved(Point::new(10.0, 500.0));
+    let sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy - 800.0).abs() < 1e-6, "Expected clamped scroll_y=800.0, got {sy}");
+
+    // 4. Drag back to midpoint -> grab offset is preserved accurately.
+    viewer.dispatch_cursor_moved(Point::new(10.0, 50.0 + 96.8));
+    let sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy - 400.0).abs() < 1e-6, "Expected scroll_y=400.0 after returning, got {sy}");
+
+    // 5. Drag far past top -> clamps to 0.0.
+    viewer.dispatch_cursor_moved(Point::new(10.0, -50.0));
+    let sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy - 0.0).abs() < 1e-6, "Expected clamped scroll_y=0.0, got {sy}");
+
+    // 6. Drag to 25% (38.4px down from 70.0 -> 108.4) and release outside the scrollbar.
+    viewer.dispatch_cursor_moved(Point::new(10.0, 50.0 + 58.4));
+    viewer.dispatch_mouse_input(ElementState::Released, MouseButton::Left, Point::new(10.0, 50.0 + 58.4));
+    assert_eq!(viewer.captured_node(), None, "Releasing mouse must release pointer capture");
+    assert_eq!(
+        viewer.compiled().unwrap().get_state(sv_id, "scrollbar_dragging"),
+        Some(&Value::Bool(false))
+    );
+    let sy_after_release = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy_after_release - 200.0).abs() < 1e-6, "Expected scroll_y=200.0, got {sy_after_release}");
+
+    // 7. Subsequent cursor motion must not scroll after release.
+    viewer.dispatch_cursor_moved(Point::new(395.0, 220.0));
+    let sy_after_move = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy_after_move - 200.0).abs() < 1e-6, "Scroll must not change after drag release");
+}
+
+#[test]
+fn test_scroll_view_scrollbar_track_click_and_drag() {
+    use directedtype::render::{ViewerApp, ViewerConfig};
+    use winit::event::ElementState;
+
+    // ScrollView at (100, 50), 300x200, content 1000px -> max_scroll_y = 800, thumb_height = 38.4, usable_track = 153.6.
+    let source = r#"
+        \use "components/layout/ScrollView.dt";
+
+        \ScrollView(x: 100px, y: 50px, width: 300px, height: 200px, padding: 0) {
+            \Rect(width: 260px, height: 1000px, color: #3b82f6)
+        }
+    "#;
+    let ast = parse_document(source).expect("parse ok");
+    let compiled = CompiledDocument::compile_with_registry(
+        &ast,
+        600.0,
+        400.0,
+        Path::new("."),
+        &FsResolver,
+        &ComponentRegistry::standard(),
+    )
+    .expect("compile ok");
+
+    let mut viewer = ViewerApp::new_with_compiled(
+        compiled,
+        ViewerConfig {
+            width: 600,
+            height: 400,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+    let sv_id = viewer.layout().nodes.iter().find(|n| n.name == "ScrollView").unwrap().id;
+
+    // 1. Click on track below thumb at local_y = 100.0 (global y = 150.0) -> centers thumb at 100.0 -> scroll_y = 400.0.
+    viewer.dispatch_mouse_input(ElementState::Pressed, MouseButton::Left, Point::new(395.0, 150.0));
+    let sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy - 400.0).abs() < 1e-6, "Track click at midpoint must jump scroll_y to 400.0, got {sy}");
+    assert!(viewer.captured_node().is_some(), "Track click must capture pointer for immediate dragging");
+
+    // 2. Continue dragging down to bottom of usable range (local_y = 176.8 -> thumb top = 157.6 -> ratio 1.0 -> 800.0).
+    viewer.dispatch_cursor_moved(Point::new(395.0, 50.0 + 176.8));
+    let sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy - 800.0).abs() < 1e-6, "Dragging after track click must reach max_scroll_y 800.0, got {sy}");
+    viewer.dispatch_mouse_input(ElementState::Released, MouseButton::Left, Point::new(395.0, 50.0 + 176.8));
+
+    // 3. Click on track near top (local_y = 20.0 -> thumb top clamped to track_inset 4.0 -> scroll_y = 0.0).
+    viewer.dispatch_mouse_input(ElementState::Pressed, MouseButton::Left, Point::new(395.0, 70.0));
+    let sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy - 0.0).abs() < 1e-6, "Track click near top must jump scroll_y to 0.0, got {sy}");
+    viewer.dispatch_mouse_input(ElementState::Released, MouseButton::Left, Point::new(395.0, 70.0));
+}
+
+#[test]
+fn test_scroll_view_scrollbar_ignores_non_left_click_and_no_overflow() {
+    use directedtype::render::{ViewerApp, ViewerConfig};
+    use winit::event::ElementState;
+
+    // 1. Overflowing ScrollView: right-click on scrollbar must not scroll or capture pointer.
+    let overflow_src = r#"
+        \use "components/layout/ScrollView.dt";
+
+        \ScrollView(x: 0px, y: 0px, width: 300px, height: 200px, padding: 0) {
+            \Rect(width: 260px, height: 800px, color: #3b82f6)
+        }
+    "#;
+    let ast = parse_document(overflow_src).expect("parse ok");
+    let compiled = CompiledDocument::compile_with_registry(
+        &ast,
+        400.0,
+        300.0,
+        Path::new("."),
+        &FsResolver,
+        &ComponentRegistry::standard(),
+    )
+    .expect("compile ok");
+    let mut viewer = ViewerApp::new_with_compiled(
+        compiled,
+        ViewerConfig {
+            width: 400,
+            height: 300,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+    let sv_id = viewer.layout().nodes.iter().find(|n| n.name == "ScrollView").unwrap().id;
+    viewer.dispatch_mouse_input(ElementState::Pressed, MouseButton::Right, Point::new(295.0, 120.0));
+    assert_eq!(viewer.captured_node(), None, "Right-click on scrollbar must not capture pointer");
+    assert_eq!(
+        viewer.compiled().unwrap().get_state(sv_id, "scroll_y"),
+        Some(&Value::Distance(0.0)),
+        "Right-click on scrollbar must not change scroll_y"
+    );
+
+    // 2. Non-overflowing ScrollView: hidden scrollbar must not intercept hits on children near right edge.
+    let no_overflow_src = r#"
+        \use "components/layout/ScrollView.dt";
+
+        \ScrollView(x: 0px, y: 0px, width: 300px, height: 200px, padding: 0) {
+            \Rect(id: "short_child", width: 300px, height: 100px, color: #10b981)
+        }
+    "#;
+    let ast = parse_document(no_overflow_src).expect("parse ok");
+    let compiled = CompiledDocument::compile_with_registry(
+        &ast,
+        400.0,
+        300.0,
+        Path::new("."),
+        &FsResolver,
+        &ComponentRegistry::standard(),
+    )
+    .expect("compile ok");
+    let child_id = compiled
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.properties.get("id") == Some(&Value::String("short_child".to_string())))
+        .unwrap()
+        .id;
+    let hit = compiled.layout.hit_test(Point::new(295.0, 50.0)).expect("hit test ok");
+    assert_eq!(
+        hit.target, child_id,
+        "Non-overflowing ScrollView must not block hits near the right edge"
+    );
+}
+
+#[test]
+fn test_scroll_view_interoperates_programmatic_wheel_and_scrollbar_drag() {
+    use directedtype::render::{ViewerApp, ViewerConfig};
+    use winit::event::ElementState;
+
+    let source = r#"
+        \use "components/layout/ScrollView.dt";
+
+        \ScrollView(x: 0px, y: 0px, width: 300px, height: 200px, padding: 0) {
+            \Rect(width: 260px, height: 400px, color: #ef4444)
+            \Anchor("mid") {
+                \Rect(width: 260px, height: 600px, color: #3b82f6)
+            }
+        }
+    "#;
+    let ast = parse_document(source).expect("parse ok");
+    let compiled = CompiledDocument::compile_with_registry(
+        &ast,
+        400.0,
+        300.0,
+        Path::new("."),
+        &FsResolver,
+        &ComponentRegistry::standard(),
+    )
+    .expect("compile ok");
+
+    let mut viewer = ViewerApp::new_with_compiled(
+        compiled,
+        ViewerConfig {
+            width: 400,
+            height: 300,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+    let sv_id = viewer.layout().nodes.iter().find(|n| n.name == "ScrollView").unwrap().id;
+    let anchor_id = viewer.layout().nodes.iter().find(|n| n.name == "Anchor").unwrap().id;
+
+    // 1. Programmatically scroll to anchor at y = 400.0
+    viewer
+        .compiled_mut()
+        .unwrap()
+        .scroll_container_to_node(sv_id, anchor_id)
+        .expect("scroll_to ok");
+    assert_eq!(
+        viewer.compiled().unwrap().get_state(sv_id, "scroll_y"),
+        Some(&Value::Distance(400.0))
+    );
+
+    // 2. Trackpad/wheel scroll down by 40px from programmatic position -> must become 440.0 (not 40.0!)
+    viewer.set_cursor_pos(Some(Point::new(100.0, 100.0)));
+    viewer.queue_scroll(0.0, -40.0);
+    assert!(viewer.flush_pending_scroll());
+    assert_eq!(
+        viewer.compiled().unwrap().get_state(sv_id, "scroll_y"),
+        Some(&Value::Distance(440.0)),
+        "Wheel scroll after programmatic scroll must continue from live scroll_y state"
+    );
+
+    // 3. Grab thumb at its current position (ratio = 440/800 = 0.55, thumb_top = 4 + 0.55*153.6 = 88.48)
+    //    and drag down by 38.4px (+25% -> +200px => 640.0).
+    let grab_y = 88.48 + 10.0;
+    viewer.dispatch_mouse_input(ElementState::Pressed, MouseButton::Left, Point::new(295.0, grab_y));
+    let sy_on_down = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!((sy_on_down - 440.0).abs() < 1e-6, "Grabbing thumb after wheel scroll must not jump");
+
+    viewer.dispatch_cursor_moved(Point::new(295.0, grab_y + 38.4));
+    let sy_after_drag = viewer
+        .compiled()
+        .unwrap()
+        .get_state(sv_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!(
+        (sy_after_drag - 640.0).abs() < 1e-6,
+        "Expected scroll_y=640.0 after dragging +38.4px, got {sy_after_drag}"
+    );
+    viewer.dispatch_mouse_input(ElementState::Released, MouseButton::Left, Point::new(295.0, grab_y + 38.4));
+}
+
+#[test]
+fn test_nested_scroll_view_scrollbar_drag() {
+    use directedtype::render::{ViewerApp, ViewerConfig};
+    use winit::event::ElementState;
+
+    // Outer ScrollView: (0, 0), 400x300, content 700px tall.
+    // Inner ScrollView sits at y=200 inside outer (height 200, content 1000 -> max_scroll_y 800).
+    // When outer is scrolled down by 150px, inner's visual top is 200 - 150 = 50px.
+    let source = r#"
+        \use "components/layout/ScrollView.dt";
+
+        \ScrollView("outer"; x: 0px, y: 0px, width: 400px, height: 300px, padding: 0) {
+            \Rect(width: 350px, height: 200px, color: #e2e8f0)
+            \ScrollView("inner"; x: 20px, width: 300px, height: 200px, padding: 0) {
+                \Rect(width: 260px, height: 1000px, color: #3b82f6)
+            }
+            \Rect(width: 350px, height: 300px, color: #cbd5e1)
+        }
+    "#;
+    let ast = parse_document(source).expect("parse ok");
+    let compiled = CompiledDocument::compile_with_registry(
+        &ast,
+        500.0,
+        400.0,
+        Path::new("."),
+        &FsResolver,
+        &ComponentRegistry::standard(),
+    )
+    .expect("compile ok");
+
+    let mut viewer = ViewerApp::new_with_compiled(
+        compiled,
+        ViewerConfig {
+            width: 500,
+            height: 400,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+    let scroll_views: Vec<NodeId> = viewer
+        .layout()
+        .nodes
+        .iter()
+        .filter(|n| n.name == "ScrollView")
+        .map(|n| n.id)
+        .collect();
+    assert_eq!(scroll_views.len(), 2);
+    let outer_id = scroll_views[0];
+    let inner_id = scroll_views[1];
+
+    // Scroll outer down by 150px so inner moves visually to y = 50..250, x = 20..320 (scrollbar hit lane x = 306..320).
+    viewer.set_cursor_pos(Some(Point::new(10.0, 10.0)));
+    viewer.queue_scroll(0.0, -150.0);
+    assert!(viewer.flush_pending_scroll());
+    assert_eq!(
+        viewer.compiled().unwrap().get_state(outer_id, "scroll_y"),
+        Some(&Value::Distance(150.0))
+    );
+
+    // Click inner scrollbar track at visual midpoint (y = 50 + 100 = 150, x = 315) -> inner scroll_y = 400.0.
+    viewer.dispatch_mouse_input(ElementState::Pressed, MouseButton::Left, Point::new(315.0, 150.0));
+    let inner_sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(inner_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!(
+        (inner_sy - 400.0).abs() < 1e-6,
+        "Nested ScrollView track click at visual midpoint must scroll inner to 400.0, got {inner_sy}"
+    );
+    assert_eq!(
+        viewer.compiled().unwrap().get_state(outer_id, "scroll_y"),
+        Some(&Value::Distance(150.0)),
+        "Outer ScrollView scroll_y must remain unaffected"
+    );
+
+    // Drag down by 38.4px (+200px) -> inner scroll_y = 600.0.
+    viewer.dispatch_cursor_moved(Point::new(315.0, 150.0 + 38.4));
+    let inner_sy = viewer
+        .compiled()
+        .unwrap()
+        .get_state(inner_id, "scroll_y")
+        .and_then(|v| v.as_f64())
+        .unwrap();
+    assert!(
+        (inner_sy - 600.0).abs() < 1e-6,
+        "Nested ScrollView scrollbar drag must reach 600.0, got {inner_sy}"
+    );
+    viewer.dispatch_mouse_input(ElementState::Released, MouseButton::Left, Point::new(315.0, 150.0 + 38.4));
+}
