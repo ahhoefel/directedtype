@@ -64,6 +64,35 @@ impl<'a> EvalEnv for IndexedEvalEnv<'a> {
     }
 }
 
+struct MapFactoredEvalEnv<'a> {
+    graph: &'a VariableGraph,
+    values: &'a HashMap<VarId, Value>,
+    active_arms: &'a [u16],
+    self_node: NodeId,
+}
+
+impl<'a> EvalEnv for MapFactoredEvalEnv<'a> {
+    #[inline]
+    fn get_var_sym(&self, node: NodeId, port: Symbol) -> Option<&Value> {
+        let resolved_node = if node.is_template_self() {
+            self.self_node
+        } else {
+            node
+        };
+        self.values.get(&VarId::from_symbol(resolved_node, port))
+    }
+
+    #[inline]
+    fn image_assets(&self) -> Option<&crate::compiler::image::ImageAssetStore> {
+        Some(&self.graph.image_assets)
+    }
+
+    #[inline]
+    fn active_match_arm(&self, site: u32) -> Option<u16> {
+        self.active_arms.get(site as usize).copied()
+    }
+}
+
 struct NodeMapEnv<'a> {
     map: &'a HashMap<VarId, Value>,
     self_node: NodeId,
@@ -2267,19 +2296,12 @@ struct FactoredEvalState<'a> {
     slots: Vec<Option<Value>>,
     active_arms: Vec<u16>,
     active_guards: Vec<bool>,
-    active_arm_var_to_site: HashMap<VarIndex, usize>,
-    dirty_mask: Option<Vec<bool>>,
-    changed: HashSet<VarId>,
+    active_arm_sym: Symbol,
 }
 
 impl<'a> FactoredEvalState<'a> {
     fn eval_var(&mut self, var_idx: VarIndex) -> Result<(), CompileError> {
         let idx = var_idx.0 as usize;
-        if let Some(ref dirty) = self.dirty_mask {
-            if !dirty[idx] {
-                return Ok(());
-            }
-        }
         let guard_id = self
             .graph
             .var_guards
@@ -2336,32 +2358,23 @@ impl<'a> FactoredEvalState<'a> {
             }
         }
 
-        let value_changed = self.slots[idx].as_ref() != Some(&new_val);
-
         // If this variable is a match site's `__active_arm`, update `active_arms` & `active_guards` immediately!
-        if let Some(&site_idx) = self.active_arm_var_to_site.get(&var_idx) {
-            let next_arm = new_val.as_i64().unwrap_or(0).max(0) as u16;
-            if self.active_arms[site_idx] != next_arm {
-                self.active_arms[site_idx] = next_arm;
-                refresh_active_guards(self.graph, &self.active_arms, &mut self.active_guards);
-                if let Some(ref mut dirty) = self.dirty_mask {
-                    for &down_idx in &self.graph.downstream_idx[idx] {
-                        dirty[down_idx.0 as usize] = true;
-                    }
+        if node.id.port == self.active_arm_sym {
+            if let Some(site_idx) = self
+                .graph
+                .slot_active_arm_vars
+                .iter()
+                .position(|&v| v == var_idx)
+            {
+                let next_arm = new_val.as_i64().unwrap_or(0).max(0) as u16;
+                if self.active_arms[site_idx] != next_arm {
+                    self.active_arms[site_idx] = next_arm;
+                    refresh_active_guards(self.graph, &self.active_arms, &mut self.active_guards);
                 }
             }
         }
 
-        if value_changed {
-            self.slots[idx] = Some(new_val);
-            self.changed.insert(node.id);
-            if let Some(ref mut dirty) = self.dirty_mask {
-                for &down_idx in &self.graph.downstream_idx[idx] {
-                    dirty[down_idx.0 as usize] = true;
-                }
-            }
-        }
-
+        self.slots[idx] = Some(new_val);
         Ok(())
     }
 
@@ -2467,13 +2480,6 @@ fn evaluate_graph_factored(
     let mut active_guards = vec![true; graph.guards.len().max(1)];
     refresh_active_guards(graph, &active_arms, &mut active_guards);
 
-    let active_arm_var_to_site: HashMap<VarIndex, usize> = graph
-        .slot_active_arm_vars
-        .iter()
-        .enumerate()
-        .map(|(site_idx, &v_idx)| (v_idx, site_idx))
-        .collect();
-
     let mut state = FactoredEvalState {
         graph,
         factored,
@@ -2481,9 +2487,7 @@ fn evaluate_graph_factored(
         slots: vec![None; num_vars],
         active_arms,
         active_guards,
-        active_arm_var_to_site,
-        dirty_mask: None,
-        changed: HashSet::new(),
+        active_arm_sym: Symbol::new("__active_arm"),
     };
 
     state.eval_steps(&factored.steps)?;
@@ -2495,6 +2499,207 @@ fn evaluate_graph_factored(
         }
     }
     Ok(env)
+}
+
+/// In-place incremental evaluator over a `FactoredSchedule`: reads and writes directly into
+/// `current_values` for dirty variables only (zero O(V) cloning of untouched values).
+struct FactoredIncrState<'a> {
+    graph: &'a VariableGraph,
+    factored: &'a FactoredSchedule,
+    state_overrides: &'a HashMap<VarId, Value>,
+    current_values: &'a mut HashMap<VarId, Value>,
+    active_arms: Vec<u16>,
+    active_guards: Vec<bool>,
+    active_arm_sym: Symbol,
+    dirty_mask: Vec<bool>,
+    changed: HashSet<VarId>,
+}
+
+impl<'a> FactoredIncrState<'a> {
+    #[inline]
+    fn eval_var(&mut self, var_idx: VarIndex) -> Result<(), CompileError> {
+        let idx = var_idx.0 as usize;
+        if !self.dirty_mask[idx] {
+            return Ok(());
+        }
+        let guard_id = self
+            .graph
+            .var_guards
+            .get(idx)
+            .copied()
+            .unwrap_or(GuardId::UNCONDITIONAL);
+        if !self
+            .active_guards
+            .get(guard_id.0 as usize)
+            .copied()
+            .unwrap_or(true)
+        {
+            return Ok(());
+        }
+
+        let node = &self.graph.var_nodes[idx];
+        let new_val = if let Some(override_val) = self.state_overrides.get(&node.id) {
+            override_val.clone()
+        } else {
+            eval_expr_with_env(
+                &node.equation,
+                &MapFactoredEvalEnv {
+                    graph: self.graph,
+                    values: self.current_values,
+                    active_arms: &self.active_arms,
+                    self_node: node.id.node,
+                },
+            )?
+        };
+
+        if node.id.port == Symbol::FAMILY {
+            if let Value::String(ref s) = new_val {
+                if !s.is_empty() && !crate::compiler::text::font_family_exists(s) {
+                    return Err(CompileError::FontFamilyNotFound {
+                        family: s.clone(),
+                        span: node.span,
+                    });
+                }
+            }
+        }
+        if node.id.node.is_window() && matches!(node.id.port.as_str(), "min_width" | "min_height")
+        {
+            if let Some(d) = new_val.as_f64() {
+                if d < 0.0 {
+                    return Err(CompileError::Custom {
+                        message: format!(
+                            "\\Window '{}' must be non-negative, got {}px",
+                            node.id.port.as_str(),
+                            d
+                        ),
+                        span: node.span,
+                    });
+                }
+            }
+        }
+
+        let value_changed = self.current_values.get(&node.id) != Some(&new_val);
+
+        if node.id.port == self.active_arm_sym {
+            if let Some(site_idx) = self
+                .graph
+                .slot_active_arm_vars
+                .iter()
+                .position(|&v| v == var_idx)
+            {
+                let next_arm = new_val.as_i64().unwrap_or(0).max(0) as u16;
+                if self.active_arms[site_idx] != next_arm {
+                    self.active_arms[site_idx] = next_arm;
+                    refresh_active_guards(self.graph, &self.active_arms, &mut self.active_guards);
+                    for &down_idx in &self.graph.downstream_idx[idx] {
+                        self.dirty_mask[down_idx.0 as usize] = true;
+                    }
+                }
+            }
+        }
+
+        if value_changed {
+            self.current_values.insert(node.id, new_val);
+            self.changed.insert(node.id);
+            for &down_idx in &self.graph.downstream_idx[idx] {
+                self.dirty_mask[down_idx.0 as usize] = true;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn eval_steps(&mut self, steps: &[ScheduleStep]) -> Result<(), CompileError> {
+        for step in steps {
+            match *step {
+                ScheduleStep::Single(var_idx) => {
+                    if self.dirty_mask[var_idx.0 as usize] {
+                        self.eval_var(var_idx)?;
+                    }
+                }
+                ScheduleStep::SccRegion(region_id) => {
+                    match &self.factored.scc_regions[region_id.0 as usize] {
+                        SccRegionSchedule::Leaf(vars) => {
+                            for &v in vars {
+                                if self.dirty_mask[v.0 as usize] {
+                                    self.eval_var(v)?;
+                                }
+                            }
+                        }
+                        SccRegionSchedule::Branch {
+                            scrutinee_var,
+                            arms,
+                            ..
+                        } => {
+                            let chosen = self.select_branch_arm(*scrutinee_var, arms);
+                            if let Some(arm_idx) = chosen {
+                                let arm_steps = &arms[arm_idx].1;
+                                self.eval_steps(arm_steps)?;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn select_branch_arm(
+        &self,
+        scrutinee_var: Option<VarIndex>,
+        arms: &[(BranchArmKey, Vec<ScheduleStep>)],
+    ) -> Option<usize> {
+        let cur_w = self
+            .current_values
+            .get(&VarId::new(NodeId::WINDOW, "width"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(800.0);
+        let cur_h = self
+            .current_values
+            .get(&VarId::new(NodeId::WINDOW, "height"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(600.0);
+        let cur_is_print = self
+            .current_values
+            .get(&VarId::new(NodeId::WINDOW, "is_print"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+
+        for (i, (key, _)) in arms.iter().enumerate() {
+            let matched = match key {
+                BranchArmKey::Viewport(dom) => dom.contains(cur_w, cur_h, cur_is_print),
+                BranchArmKey::Discrete(dval) => {
+                    if let Some(svar) = scrutinee_var {
+                        let var_id = &self.graph.var_nodes[svar.0 as usize].id;
+                        match (self.current_values.get(var_id), dval) {
+                            (Some(Value::Bool(b)), DiscreteVal::Bool(expected)) => b == expected,
+                            (
+                                Some(Value::Enum {
+                                    enum_name,
+                                    variant,
+                                }),
+                                DiscreteVal::Enum(ee, ev),
+                            ) => enum_name == ee && variant == ev,
+                            (Some(Value::Integer(n)), DiscreteVal::Arm(a)) => *n == *a as i64,
+                            _ => false,
+                        }
+                    } else {
+                        false
+                    }
+                }
+                BranchArmKey::SiteArm(site, arm) => {
+                    self.active_arms
+                        .get(site.0 as usize)
+                        .copied()
+                        == Some(arm.0)
+                }
+            };
+            if matched {
+                return Some(i);
+            }
+        }
+        (!arms.is_empty()).then_some(0)
+    }
 }
 
 fn invalidate_and_reevaluate_factored(
@@ -2517,49 +2722,32 @@ fn invalidate_and_reevaluate_factored(
         return Ok(HashSet::new());
     }
 
-    let mut slots: Vec<Option<Value>> = Vec::with_capacity(num_vars);
-    for node in &graph.var_nodes {
-        slots.push(current_values.get(&node.id).cloned());
-    }
-
     let mut active_arms = vec![0u16; graph.match_sites.len()];
     for (site_idx, &v_idx) in graph.slot_active_arm_vars.iter().enumerate() {
-        if let Some(val) = slots[v_idx.0 as usize].as_ref() {
+        let var_id = &graph.var_nodes[v_idx.0 as usize].id;
+        if let Some(val) = current_values.get(var_id) {
             if let Some(i) = val.as_i64() {
                 active_arms[site_idx] = i.max(0) as u16;
             }
         }
     }
     let mut active_guards = vec![true; graph.guards.len().max(1)];
-    refresh_active_guards(graph, &active_arms, &mut active_guards);
+    if !graph.guards.is_empty() {
+        refresh_active_guards(graph, &active_arms, &mut active_guards);
+    }
 
-    let active_arm_var_to_site: HashMap<VarIndex, usize> = graph
-        .slot_active_arm_vars
-        .iter()
-        .enumerate()
-        .map(|(site_idx, &v_idx)| (v_idx, site_idx))
-        .collect();
-
-    let mut state = FactoredEvalState {
+    let mut state = FactoredIncrState {
         graph,
         factored,
         state_overrides,
-        slots,
+        current_values,
         active_arms,
         active_guards,
-        active_arm_var_to_site,
-        dirty_mask: Some(dirty_mask),
+        active_arm_sym: Symbol::new("__active_arm"),
+        dirty_mask,
         changed: HashSet::new(),
     };
 
     state.eval_steps(&factored.steps)?;
-
-    for var_id in &state.changed {
-        if let Some(idx) = graph.lookup_var_index_sym(var_id.node, var_id.port) {
-            if let Some(val) = state.slots[idx.0 as usize].clone() {
-                current_values.insert(*var_id, val);
-            }
-        }
-    }
     Ok(state.changed)
 }

@@ -596,6 +596,30 @@ fn bench_structural_match_scc_workloads() {
         100,
     );
 
+    // 4b. Large graph (500 buttons = ~24k vars) WITH 1 giant non-trivial SCC (12-node chain)
+    let large_with_scc = format!("{btn_500}\n{chain_12}");
+    bench_source_workload(
+        "Large Graph (500 Buttons + 12-Node Chain: ~25k vars, 1 Giant Non-Trivial SCC)",
+        &large_with_scc,
+        1400.0,
+        1000.0,
+        2,
+        10,
+        |doc, i| {
+            let btn_id = doc
+                .layout
+                .nodes
+                .iter()
+                .filter(|n| n.name == "StatefulBtn")
+                .nth(250)
+                .unwrap()
+                .id;
+            doc.set_state(btn_id, "pressed", Value::Bool(i % 2 == 0))
+                .unwrap();
+        },
+        50,
+    );
+
     // 5. Variable-arity / empty-arm `{}` relay chain (20 consecutive optional siblings in VStack)
     let mut relay = String::from(
         r#"

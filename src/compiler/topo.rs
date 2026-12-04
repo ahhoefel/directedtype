@@ -525,43 +525,9 @@ fn compute_condensation(
         }
     }
 
-    // Build condensation DAG and topologically sort components via deterministic Kahn's min-heap
-    let num_c = components.len();
-    let mut cond_adj: Vec<Vec<usize>> = vec![Vec::new(); num_c];
-    let mut in_deg = vec![0u32; num_c];
-    for u in 0..n {
-        let cu = comp_of[u];
-        for &v in &adj[u] {
-            let cv = comp_of[v];
-            if cu != cv {
-                cond_adj[cu].push(cv);
-            }
-        }
-    }
-    for cu in 0..num_c {
-        cond_adj[cu].sort_unstable();
-        cond_adj[cu].dedup();
-        for &cv in &cond_adj[cu] {
-            in_deg[cv] += 1;
-        }
-    }
-
-    // Order ready components deterministically by their smallest VarIndex
-    let mut ready: BinaryHeap<Reverse<(VarIndex, usize)>> = (0..num_c)
-        .filter(|&c| in_deg[c] == 0)
-        .map(|c| Reverse((components[c][0], c)))
-        .collect();
-    let mut topo_comp_order = Vec::with_capacity(num_c);
-
-    while let Some(Reverse((_, cu))) = ready.pop() {
-        topo_comp_order.push(cu);
-        for &cv in &cond_adj[cu] {
-            in_deg[cv] -= 1;
-            if in_deg[cv] == 0 {
-                ready.push(Reverse((components[cv][0], cv)));
-            }
-        }
-    }
+    // Tarjan's SCC algorithm emits components in exact reverse topological order of the
+    // condensation DAG (every downstream SCC finishes before any upstream SCC).
+    let topo_comp_order: Vec<usize> = (0..components.len()).rev().collect();
 
     SubgraphCondensation {
         components,
@@ -603,63 +569,142 @@ fn extract_cycle_in_subset(
     find_cycle(&downstream_map, &remaining_nodes)
 }
 
+/// High-bit tag in `entries_rev` distinguishing a non-trivial SCC index from a singleton `VarIndex`.
+const PASS1_MULTI_TAG: u32 = 1u32 << 31;
+
+/// Single-pass iterative Tarjan's SCC directly over `&graph.downstream_idx` (`0..num_vars`).
+///
+/// Zero graph rebuilds, zero `HashMap`s, zero per-singleton heap allocations, and zero secondary
+/// condensation Kahn sort: Tarjan's DFS inherently emits SCCs in exact reverse topological order
+/// of the condensation DAG regardless of how many non-trivial SCCs exist.
+fn tarjan_pass1_direct(graph: &VariableGraph) -> (Vec<u32>, Vec<Vec<VarIndex>>) {
+    let n = graph.var_nodes.len();
+    let downstream = &graph.downstream_idx;
+
+    let mut index_counter: u32 = 0;
+    let mut indices = vec![u32::MAX; n];
+    let mut lowlink = vec![0u32; n];
+    let mut on_stack = vec![0u8; n];
+    let mut tarjan_stack: Vec<u32> = Vec::with_capacity(n.min(1024));
+    // Explicit DFS call stack: `(node, next_neighbor_idx, had_self_loop)`.
+    let mut call_stack: Vec<(u32, u32, bool)> = Vec::with_capacity(256);
+
+    let mut entries_rev: Vec<u32> = Vec::with_capacity(n);
+    let mut nontrivial_sccs: Vec<Vec<VarIndex>> = Vec::new();
+
+    for start in 0..n {
+        if indices[start] != u32::MAX {
+            continue;
+        }
+        let s = start as u32;
+        indices[start] = index_counter;
+        lowlink[start] = index_counter;
+        index_counter += 1;
+        tarjan_stack.push(s);
+        on_stack[start] = 1;
+        call_stack.push((s, 0, false));
+
+        while let Some(top) = call_stack.last_mut() {
+            let v = top.0 as usize;
+            let next_i = top.1 as usize;
+            let neighbors = &downstream[v];
+            if next_i < neighbors.len() {
+                let w = neighbors[next_i].0 as usize;
+                top.1 = (next_i + 1) as u32;
+                if w == v {
+                    top.2 = true;
+                } else if indices[w] == u32::MAX {
+                    indices[w] = index_counter;
+                    lowlink[w] = index_counter;
+                    index_counter += 1;
+                    tarjan_stack.push(w as u32);
+                    on_stack[w] = 1;
+                    call_stack.push((w as u32, 0, false));
+                } else if on_stack[w] != 0 {
+                    let wi = indices[w];
+                    if wi < lowlink[v] {
+                        lowlink[v] = wi;
+                    }
+                }
+            } else {
+                let (v_u32, _, had_self_loop) = call_stack.pop().unwrap();
+                let v = v_u32 as usize;
+                let lv = lowlink[v];
+                if let Some(parent) = call_stack.last() {
+                    let p = parent.0 as usize;
+                    if lv < lowlink[p] {
+                        lowlink[p] = lv;
+                    }
+                }
+                if lv == indices[v] {
+                    // Check for trivial 1-node SCC without allocating any Vec.
+                    let top_of_tarjan = *tarjan_stack.last().unwrap();
+                    if top_of_tarjan == v_u32 && !had_self_loop {
+                        tarjan_stack.pop();
+                        on_stack[v] = 0;
+                        entries_rev.push(v_u32);
+                    } else {
+                        let mut comp = Vec::new();
+                        loop {
+                            let w = tarjan_stack.pop().unwrap();
+                            on_stack[w as usize] = 0;
+                            comp.push(VarIndex(w));
+                            if w == v_u32 {
+                                break;
+                            }
+                        }
+                        comp.sort_unstable();
+                        let multi_idx = nontrivial_sccs.len() as u32;
+                        nontrivial_sccs.push(comp);
+                        entries_rev.push(PASS1_MULTI_TAG | multi_idx);
+                    }
+                }
+            }
+        }
+    }
+
+    (entries_rev, nontrivial_sccs)
+}
+
 /// Entry point for sorting and cycle-checking a `VariableGraph` containing structural `\match`es.
 fn sort_graph_with_structural_matches(
     graph: &VariableGraph,
 ) -> Result<TopologicalSchedule, CompileError> {
     let num_vars = graph.var_nodes.len();
-    let all_vars: Vec<VarIndex> = (0..num_vars).map(|i| VarIndex(i as u32)).collect();
 
-    // Pass 1: Tarjan's SCC on the full Tagged Union Graph G_union (ignoring colors).
-    let cond = compute_condensation(graph, &all_vars, |_| true);
-    let any_nontrivial = cond.is_nontrivial.iter().any(|&nt| nt);
+    // Pass 1: Direct single-pass Tarjan's SCC over `graph.downstream_idx` (no graph rebuilds,
+    // no condensation Kahn pass; handles 0, 1, or many non-trivial SCCs via one unified path).
+    let (entries_rev, nontrivial_sccs) = tarjan_pass1_direct(graph);
 
-    // Fast path: G_union is completely acyclic!
-    // Zero combinations enumerated; 100% deterministic O(|V_union| + |E_union|).
-    if !any_nontrivial {
-        let mut order_indices = Vec::with_capacity(num_vars);
-        let mut order = Vec::with_capacity(num_vars);
-        let mut steps = Vec::with_capacity(num_vars);
-        for cid in cond.topo_comp_order {
-            let v_idx = cond.components[cid][0];
-            order_indices.push(v_idx);
-            order.push(graph.var_nodes[v_idx.0 as usize].id);
-            steps.push(ScheduleStep::Single(v_idx));
-        }
-        return Ok(TopologicalSchedule {
-            order,
-            order_indices,
-            factored: Some(FactoredSchedule {
-                steps,
-                scc_regions: Vec::new(),
-            }),
-        });
-    }
+    let root_ctx = if nontrivial_sccs.is_empty() {
+        None
+    } else {
+        Some(ConstraintCtx::root(graph))
+    };
 
-    // Pass 2: Solve each non-trivial SCC independently with its own per-SCC budget & memo table.
-    let root_ctx = ConstraintCtx::root(graph);
     let mut scc_regions: Vec<SccRegionSchedule> = Vec::new();
-    let mut steps: Vec<ScheduleStep> = Vec::with_capacity(cond.topo_comp_order.len());
+    let mut steps: Vec<ScheduleStep> = Vec::with_capacity(entries_rev.len());
     let mut flat_order_indices: Vec<VarIndex> = Vec::with_capacity(num_vars);
 
-    for cid in cond.topo_comp_order {
-        if !cond.is_nontrivial[cid] {
-            let v_idx = cond.components[cid][0];
+    for entry in entries_rev.into_iter().rev() {
+        if entry & PASS1_MULTI_TAG == 0 {
+            let v_idx = VarIndex(entry);
             steps.push(ScheduleStep::Single(v_idx));
             flat_order_indices.push(v_idx);
         } else {
+            let scc = &nontrivial_sccs[(entry & !PASS1_MULTI_TAG) as usize];
             let mut memo: HashMap<SccMemoKey, SccRegionId> = HashMap::new();
             let mut budget = PER_SCC_SPLIT_BUDGET;
             let region_id = check_and_schedule_scc(
                 graph,
-                &cond.components[cid],
-                &root_ctx,
+                scc,
+                root_ctx.as_ref().unwrap(),
                 &mut memo,
                 &mut scc_regions,
                 &mut budget,
             )?;
             steps.push(ScheduleStep::SccRegion(region_id));
-            flat_order_indices.extend_from_slice(&cond.components[cid]);
+            flat_order_indices.extend_from_slice(scc);
         }
     }
 
