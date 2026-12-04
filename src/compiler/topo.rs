@@ -34,6 +34,12 @@ impl TopologicalSchedule {
     }
 }
 
+/// Runs the Tarjan SCC + condensation DAG path unconditionally, even when `graph.match_sites`
+/// is empty. Useful for performance benchmarking against the Kahn fast path.
+pub fn sort_graph_scc(graph: &VariableGraph) -> Result<TopologicalSchedule, CompileError> {
+    sort_graph_with_structural_matches(graph)
+}
+
 /// Performs Kahn's algorithm on the variable graph to produce a topological evaluation schedule
 /// or return a detailed cycle diagnostic error.
 pub fn sort_graph(graph: &VariableGraph) -> Result<TopologicalSchedule, CompileError> {

@@ -47,7 +47,7 @@ pub use module::{
 };
 pub use paginate::{paginate_compiled_document, PageScene, PaginatedDocument, TextSliceSpec};
 pub use scope::{NavigationScope, ScopeId, ScopeTree};
-pub use topo::{sort_graph, TopologicalSchedule};
+pub use topo::{sort_graph, sort_graph_scc, TopologicalSchedule};
 pub use text::{CursorKind, FontMetrics, SpanStyle, TextSpan};
 pub use value::{IndefiniteTimer, Timer, Value};
 
