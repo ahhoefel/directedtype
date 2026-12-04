@@ -519,3 +519,104 @@ fn test_scroll_event_coalescing_window_fallback() {
     assert_eq!(viewer.scroll_y(), 100.0);
     assert_eq!(viewer.pending_scroll(), None);
 }
+
+#[test]
+fn test_scroll_view_box_clip_propagation_and_structural_match_resize_clamp() {
+    use directedtype::render::{ViewerApp, ViewerConfig};
+
+    let source = r#"
+        \use "components/layout/ScrollView.dt";
+        \Window(min_width: 400px, min_height: 300px, vscroll: false, hscroll: false)
+
+        \ScrollView("feed"; x: 0px, y: 0px, width: window.width, height: window.height) {
+            \match {
+                window.width < 700px => \Box(width: window.width, height: 1200px) {
+                    \Rect(id: "narrow_rect", x: parent.left, y: parent.top, width: 300px, height: 1200px, color: #ff0000)
+                },
+                _ => \Box(width: window.width, height: 500px) {
+                    \Rect(id: "wide_rect", x: parent.left, y: parent.top, width: 600px, height: 500px, color: #00ff00)
+                },
+            }
+        }
+    "#;
+    let ast = parse_document(source).expect("parse ok");
+    let compiled = CompiledDocument::compile_with_registry(
+        &ast,
+        500.0,
+        300.0,
+        Path::new("."),
+        &FsResolver,
+        &ComponentRegistry::standard(),
+    )
+    .expect("compile ok");
+
+    let mut viewer = ViewerApp::new_with_compiled(
+        compiled,
+        ViewerConfig {
+            width: 500,
+            height: 300,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+
+    let clip_id = viewer
+        .layout()
+        .nodes
+        .iter()
+        .find(|n| n.name == "Clip")
+        .unwrap()
+        .id;
+
+    // 1. Rect nested inside \Box inside \ScrollView MUST inherit the ScrollView's Clip
+    let narrow_rect = viewer
+        .layout()
+        .nodes
+        .iter()
+        .find(|n| n.properties.get("id") == Some(&Value::String("narrow_rect".to_string())))
+        .unwrap();
+    assert_eq!(
+        narrow_rect.clip,
+        Some(clip_id),
+        "Children inside \\Box inside \\ScrollView must inherit ScrollView's clip"
+    );
+
+    // 2. Scroll down 700px in narrow tall layout (1200px tall, 300px viewport -> max_scroll 900px)
+    viewer.set_cursor_pos(Some(Point::new(100.0, 100.0)));
+    viewer.queue_scroll(0.0, -700.0);
+    assert!(viewer.flush_pending_scroll());
+    assert_eq!(
+        viewer.layout().clip_scroll_offset(Some(clip_id)),
+        (0.0, 700.0)
+    );
+
+    // 3. Widen window into wide short branch (500px tall, 300px viewport -> max_scroll 200px):
+    //    - wide_rect inside \Box inherits clip
+    //    - effective clip scroll clamps immediately from 700 -> 200
+    viewer
+        .compiled_mut()
+        .unwrap()
+        .resize_window(900.0, 300.0)
+        .expect("resize wide");
+    let wide_rect = viewer
+        .layout()
+        .nodes
+        .iter()
+        .find(|n| n.properties.get("id") == Some(&Value::String("wide_rect".to_string())))
+        .unwrap();
+    assert_eq!(wide_rect.clip, Some(clip_id));
+    assert_eq!(
+        viewer.layout().clip_scroll_offset(Some(clip_id)),
+        (0.0, 200.0),
+        "ScrollView clip scroll_y must clamp immediately when switching to shorter branch"
+    );
+
+    // 4. Scrolling up 20px after widening must immediately move from 200 -> 180 (not stay stuck at 200!)
+    viewer.queue_scroll(0.0, 20.0);
+    assert!(viewer.flush_pending_scroll());
+    assert_eq!(
+        viewer.layout().clip_scroll_offset(Some(clip_id)),
+        (0.0, 180.0),
+        "ScrollView companion must ignore inactive tall branch and scroll cleanly from clamped offset"
+    );
+}

@@ -43,7 +43,7 @@
             radius: radius
         ),
         scroll_x: scroll_x,
-        scroll_y: scroll_y
+        scroll_y: clamped_scroll_y
     );
 
     // 3. Children inherit the clip context and are positioned statically (decoupled from scroll state)
@@ -57,11 +57,12 @@
     \let content_bottom = max(children.bottom) + padding;
     \let content_height = max(height, content_bottom - y);
     \let max_scroll_y = max(1px, content_height - height);
+    \let clamped_scroll_y = min(scroll_y, max(0px, content_height - height));
     \let has_overflow = content_height > (height + 1px);
     \let track_inset = 4px;
     \let track_height = max(1px, height - (2 * track_inset));
     \let thumb_height = max(24px, min(track_height, track_height * (height / content_height)));
-    \let scroll_ratio = min(1, max(0, scroll_y / max_scroll_y));
+    \let scroll_ratio = min(1, max(0, clamped_scroll_y / max_scroll_y));
     \let thumb_y = y + track_inset + scroll_ratio * (track_height - thumb_height);
 
     \Rect(

@@ -40,7 +40,7 @@ impl ScrollView {
                 let mut max_bottom = container.rect.y;
                 let mut max_right = container.rect.x;
                 for n in &ctx.layout().nodes {
-                    if n.clip == Some(clip.id) {
+                    if n.active && n.clip == Some(clip.id) {
                         max_bottom = max_bottom.max(n.rect.y + n.rect.height);
                         max_right = max_right.max(n.rect.x + n.rect.width);
                     }
@@ -53,8 +53,8 @@ impl ScrollView {
                 (f64::INFINITY, f64::INFINITY)
             };
 
-            self.scroll_y = (self.scroll_y - delta_y).clamp(0.0, max_scroll_y);
-            self.scroll_x = (self.scroll_x - delta_x).clamp(0.0, max_scroll_x);
+            self.scroll_y = (self.scroll_y.min(max_scroll_y) - delta_y).clamp(0.0, max_scroll_y);
+            self.scroll_x = (self.scroll_x.min(max_scroll_x) - delta_x).clamp(0.0, max_scroll_x);
             ctx.set_state("scroll_y", self.scroll_y);
             ctx.set_state("scroll_x", self.scroll_x);
         }

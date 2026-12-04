@@ -1035,31 +1035,40 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
         if self.primitive.defers_content_slot() {
             return Ok(());
         }
-        let text_content_env_scope_storage;
+        let mut custom_env_scope: Option<HashMap<String, EnvEntry>> = None;
+        if self.primitive.forwards_font_to_content_env() {
+            if let Some(fid) = self.font_node_id {
+                let env_clone = custom_env_scope.get_or_insert_with(|| self.ctx.env_scope.clone());
+                env_clone.insert(
+                    "font".to_string(),
+                    EnvEntry::Bound(Expr::Ident(Ident::from_node(
+                        fid,
+                        self.elem.span,
+                    ))),
+                );
+            } else if let Some(ref font_expr) = self.pre_rewritten_font_expr {
+                let env_clone = custom_env_scope.get_or_insert_with(|| self.ctx.env_scope.clone());
+                env_clone.insert("font".to_string(), EnvEntry::Bound(font_expr.clone()));
+            }
+        }
+        if self.primitive.name() != "Clip"
+            && self.primitive.scope_ports().iter().any(|p| p == "clip")
+        {
+            let env_clone = custom_env_scope.get_or_insert_with(|| self.ctx.env_scope.clone());
+            env_clone.insert(
+                "clip".to_string(),
+                EnvEntry::Bound(Expr::MemberAccess(MemberAccessExpr {
+                    target: std::sync::Arc::new(Expr::Ident(Ident::from_node(
+                        self.node_id,
+                        self.elem.span,
+                    ))),
+                    member: Ident::new("clip", self.elem.span),
+                    span: self.elem.span,
+                })),
+            );
+        }
         let content_env_scope: &HashMap<String, EnvEntry> =
-            if self.primitive.forwards_font_to_content_env() {
-                if let Some(fid) = self.font_node_id {
-                    let mut env_clone = self.ctx.env_scope.clone();
-                    env_clone.insert(
-                        "font".to_string(),
-                        EnvEntry::Bound(Expr::Ident(Ident::from_node(
-                            fid,
-                            self.elem.span,
-                        ))),
-                    );
-                    text_content_env_scope_storage = Some(env_clone);
-                    text_content_env_scope_storage.as_ref().unwrap()
-                } else if let Some(ref font_expr) = self.pre_rewritten_font_expr {
-                    let mut env_clone = self.ctx.env_scope.clone();
-                    env_clone.insert("font".to_string(), EnvEntry::Bound(font_expr.clone()));
-                    text_content_env_scope_storage = Some(env_clone);
-                    text_content_env_scope_storage.as_ref().unwrap()
-                } else {
-                    self.ctx.env_scope
-                }
-            } else {
-                self.ctx.env_scope
-            };
+            custom_env_scope.as_ref().unwrap_or(self.ctx.env_scope);
 
         if self.primitive.coalesces_block_content() {
             self.expand_coalesced_flow_content(content_env_scope)?;
