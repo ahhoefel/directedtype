@@ -786,3 +786,65 @@ fn test_window_os_min_inner_size_hinting() {
     );
     assert_eq!(app_scroll.os_min_inner_size(), None);
 }
+
+#[test]
+fn test_viewer_content_bounds_ignore_inactive_structural_match_branches() {
+    let input = r#"
+    \Window(min_width: 400px, min_height: 400px)
+
+    \match {
+        window.width < 700px => \Rect(x: 0px, y: 0px, width: 350px, height: 1800px, color: #ff0000),
+        _ => \Rect(x: 0px, y: 0px, width: 900px, height: 500px, color: #00ff00),
+    }
+    "#;
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = compile_document_with_registry(
+        &doc,
+        1000.0,
+        600.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+
+    let mut app = ViewerApp::new_with_compiled(
+        compiled,
+        ViewerConfig {
+            width: 1000,
+            height: 600,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+
+    // Wide layout: 900x500 -> fits in 1000x600 viewport (no scroll)
+    assert_eq!(app.content_width(), 900.0);
+    assert_eq!(app.content_height(), 500.0);
+    assert_eq!(app.max_scroll_y(600.0), 0.0);
+
+    // Shrink into narrow layout: 350x1800 -> scrollable vertically
+    app.compiled_mut()
+        .expect("compiled doc")
+        .resize_window(500.0, 600.0)
+        .expect("resize narrow");
+    assert_eq!(app.content_width(), 350.0);
+    assert_eq!(app.content_height(), 1800.0);
+    assert_eq!(app.max_scroll_y(600.0), 1200.0);
+
+    // Scroll down while narrow
+    app.set_scroll_y(900.0);
+    assert_eq!(app.scroll_y(), 900.0);
+
+    // Widen back to 1000x600: stale 1800px height from inactive narrow branch must NOT persist
+    app.compiled_mut()
+        .expect("compiled doc")
+        .resize_window(1000.0, 600.0)
+        .expect("resize wide");
+    app.clamp_scroll();
+    assert_eq!(app.content_width(), 900.0);
+    assert_eq!(app.content_height(), 500.0);
+    assert_eq!(app.max_scroll_y(600.0), 0.0);
+    assert_eq!(app.scroll_y(), 0.0);
+}

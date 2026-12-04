@@ -431,7 +431,11 @@ pub fn build_scene(
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0);
 
-            let expected_nodes = layout.nodes.iter().filter(|n| n.clip == Some(clip_node_id)).count();
+            let expected_nodes = layout
+                .nodes
+                .iter()
+                .filter(|n| n.active && n.clip == Some(clip_node_id))
+                .count();
 
             // If the parent clip is already skipped, this child clip is also skipped
             let parent_skipped = clip_stack.last().map_or(false, |e| e.is_skipped);

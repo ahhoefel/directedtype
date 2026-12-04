@@ -980,22 +980,22 @@ impl ViewerApp {
         }
     }
 
-    /// Computes the total content width across all unclipped layout nodes.
+    /// Computes the total content width across all active unclipped layout nodes.
     pub fn content_width(&self) -> f64 {
         let mut max_x: f64 = 0.0;
         for node in &self.layout().nodes {
-            if node.clip.is_none() {
+            if node.active && node.clip.is_none() {
                 max_x = max_x.max(node.rect.x + node.rect.width);
             }
         }
         max_x
     }
 
-    /// Computes the total content height across all unclipped layout nodes.
+    /// Computes the total content height across all active unclipped layout nodes.
     pub fn content_height(&self) -> f64 {
         let mut max_y: f64 = 0.0;
         for node in &self.layout().nodes {
-            if node.clip.is_none() {
+            if node.active && node.clip.is_none() {
                 max_y = max_y.max(node.rect.y + node.rect.height);
             }
         }
@@ -2424,7 +2424,7 @@ impl ViewerApp {
         let raw_content_h = layout
             .nodes
             .iter()
-            .filter(|n| n.clip.is_none())
+            .filter(|n| n.active && n.clip.is_none())
             .fold(0.0f64, |acc, n| acc.max(n.rect.y + n.rect.height));
         let vscroll_enabled = layout
             .values
@@ -2435,7 +2435,7 @@ impl ViewerApp {
         let raw_content_w = layout
             .nodes
             .iter()
-            .filter(|n| n.clip.is_none())
+            .filter(|n| n.active && n.clip.is_none())
             .fold(0.0f64, |acc, n| acc.max(n.rect.x + n.rect.width));
         let hscroll_enabled = layout
             .values
