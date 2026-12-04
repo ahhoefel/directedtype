@@ -2512,7 +2512,7 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
             let mut cloned = n.clone();
             for port in &mut cloned.ports {
                 let mut rewritten_port = rewrite_expr(&port.expr, ctx)?;
-                if matches!(n.name.as_str(), "Timer" | "IndefiniteTimer")
+                if matches!(n.name.as_str(), "Timer" | "IndefiniteTimer" | "Transition")
                     && port.name.as_str() == "duration"
                 {
                     if let Expr::Literal(Literal::Integer(0, span)) = rewritten_port {

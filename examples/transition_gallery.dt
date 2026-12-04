@@ -1,0 +1,708 @@
+// DirectedType Transition Gallery: Hamburger -> X Showcase
+//
+// Models the classic SwiftUI Hamburger-to-X animation across every timing curve in
+// `components/Easing.dt`, inline custom `\Expr(t: Float)` curves, proportional vs fixed
+// mid-flight interruption modes, and velocity-preserving springs (`bounce`).
+//
+// Run interactively:
+//   cargo run --bin viewer -- examples/transition_gallery.dt -w 1180 -h 920
+
+\use "components/Align.dt"
+\use "components/Easing.dt"
+\use "components/layout/HStack.dt"
+\use "components/layout/VStack.dt"
+\use "components/layout/VStackStretch.dt"
+\use "components/layout/ScrollView.dt"
+\use "components/layout/Spacer.dt"
+\use "components/material/Palette.dt"
+\use "components/material/Switch.dt"
+\use "components/material/Slider.dt"
+
+\Window(
+    title: "DirectedType — \\Transition Gallery (Hamburger → X)",
+    min_width: 960px,
+    min_height: 560px,
+    vscroll: false,
+    hscroll: false
+)
+
+\env font = \Font(family: "Helvetica Neue", size: 14px, color: #e6edf3);
+
+// ============================================================================
+// 1. Reusable Hamburger -> X Vector Glyph (built with rounded \Line segments)
+// ============================================================================
+//
+// Mirrors the SwiftUI geometry:
+//   - Three 64x10 rounded bars spaced 14px apart (centerlines at -24px, 0px, +24px)
+//   - Top bar rotates 0° -> +48° (0.837758 rad) around its `.leading` anchor
+//   - Middle bar fades smoothly to transparent (`opacity: 1 -> 0`)
+//   - Bottom bar rotates 0° -> -48° around its `.leading` anchor
+
+\Component HamburgerGlyph(
+    progress: Float,
+    bar_color: Color,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias width = 96px;
+    \alias height = 84px;
+    \alias right = x + 96px;
+    \alias bottom = y + 84px;
+
+    \let x_pivot = x + 16px;
+    \let cy = y + 42px;
+    \let y_top = cy - 24px;
+    \let y_bot = cy + 24px;
+
+    // 48 degrees in radians
+    \let angle_top = progress * 0.83775804;
+    \let angle_bot = -progress * 0.83775804;
+
+    // Round caps extend 5px (thickness / 2) beyond each endpoint,
+    // so segment span [5px, 59px] yields an exact 64x10px visual bar.
+    \Line(
+        x1: x_pivot + 5px * cos(angle_top),
+        y1: y_top + 5px * sin(angle_top),
+        x2: x_pivot + 59px * cos(angle_top),
+        y2: y_top + 59px * sin(angle_top),
+        thickness: 10px,
+        cap: LineCap.Round,
+        color: bar_color
+    )
+
+    \Line(
+        x1: x_pivot + 5px,
+        y1: cy,
+        x2: x_pivot + 59px,
+        y2: cy,
+        thickness: 10px,
+        cap: LineCap.Round,
+        color: bar_color,
+        opacity: clamp(1.0 - progress, 0.0, 1.0)
+    )
+
+    \Line(
+        x1: x_pivot + 5px * cos(angle_bot),
+        y1: y_bot + 5px * sin(angle_bot),
+        x2: x_pivot + 59px * cos(angle_bot),
+        y2: y_bot + 59px * sin(angle_bot),
+        thickness: 10px,
+        cap: LineCap.Round,
+        color: bar_color
+    )
+}
+
+// ============================================================================
+// 2. Shared Card Chrome & Live Overshoot Progress Track
+// ============================================================================
+
+\Component TransitionCardFrame(
+    title: String,
+    subtitle: String,
+    badge: String,
+    accent: Color,
+    progress: Float,
+    is_open: Boolean,
+    bar_color: Color,
+    width: Distance = 252px,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    env font: Font
+) {
+    \alias height = 210px;
+    \alias right = x + width;
+    \alias bottom = y + 210px;
+
+    \let card_border = is_open ? accent : #30363d;
+
+    // Card container
+    \Rect(
+        x: x,
+        y: y,
+        width: width,
+        height: 210px,
+        radius: 14px,
+        color: #161b22,
+        border_color: card_border,
+        border_width: 1px
+    )
+
+    // Header row: title + badge pill
+    \Text(
+        x: x + 16px,
+        y: y + 14px,
+        font: \Font(font: font, size: 15px, weight: 700, color: #f0f6fc),
+        text: title
+    )
+
+    \let badge_txt = \Text(
+        x: x + width - 16px - badge_txt.width,
+        y: y + 16px,
+        font: \Font(font: font, size: 11px, weight: 600, color: accent),
+        text: badge
+    );
+
+    \Text(
+        x: x + 16px,
+        y: y + 36px,
+        font: \Font(font: font, size: 11.5px, color: #8b949e),
+        text: subtitle
+    )
+
+    // Preview well containing the animated Hamburger -> X glyph
+    \let well_x = x + 16px;
+    \let well_y = y + 58px;
+    \let well_w = width - 32px;
+    \let well_h = 104px;
+
+    \Rect(
+        x: well_x,
+        y: well_y,
+        width: well_w,
+        height: well_h,
+        radius: 10px,
+        color: #0d1117,
+        border_color: #21262d,
+        border_width: 1px
+    )
+
+    \HamburgerGlyph(
+        progress: progress,
+        bar_color: bar_color,
+        x: well_x + (well_w - 96px) / 2,
+        y: well_y + (well_h - 84px) / 2
+    )
+
+    // Overshoot-capable progress track (0.0 at 14%, 1.0 at 78% so bounce/back_out overshoot is visible!)
+    \let track_x = x + 16px;
+    \let track_y = y + 180px;
+    \let track_w = width - 86px;
+    \let zero_x = track_x + track_w * 0.12;
+    \let unit_span = track_w * 0.66;
+    \let target_tick_x = zero_x + unit_span;
+    \let dot_cx = clamp(zero_x + unit_span * progress, track_x + 4px, track_x + track_w - 4px);
+
+    \Rect(
+        x: track_x,
+        y: track_y,
+        width: track_w,
+        height: 4px,
+        radius: 2px,
+        color: #21262d
+    )
+
+    // 0.0 and 1.0 reference ticks
+    \Rect(x: zero_x - 1px, y: track_y - 3px, width: 2px, height: 10px, radius: 1px, color: #30363d)
+    \Rect(x: target_tick_x - 1px, y: track_y - 3px, width: 2px, height: 10px, radius: 1px, color: #484f58)
+
+    // Active fill bar from 0.0 to current progress
+    \let fill_left = min(zero_x, dot_cx);
+    \let fill_w = abs(dot_cx - zero_x);
+    \Rect(
+        x: fill_left,
+        y: track_y,
+        width: fill_w,
+        height: 4px,
+        radius: 2px,
+        color: accent
+    )
+
+    // Live position dot
+    \Rect(
+        x: dot_cx - 5px,
+        y: track_y - 3px,
+        width: 10px,
+        height: 10px,
+        radius: 5px,
+        color: #f0f6fc,
+        border_color: accent,
+        border_width: 2px
+    )
+}
+
+// ============================================================================
+// 3. Curve Card (\Transition(target, duration, easing, interrupt))
+// ============================================================================
+
+\Component CurveHamburgerCard(
+    title: String,
+    subtitle: String,
+    badge: String,
+    accent: Color,
+    global_open: Boolean,
+    duration: Duration,
+    easing: Expr = ease_out,
+    interrupt: InterruptMode = InterruptMode.Proportional,
+    width: Distance = 252px,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    env font: Font
+) {
+    \alias height = 210px;
+    \alias right = x + width;
+    \alias bottom = y + 210px;
+
+    \let is_open = global_open != local_sw.active_checked;
+
+    \let progress = \Transition(
+        target: is_open ? 1.0 : 0.0,
+        duration: duration,
+        easing: easing,
+        interrupt: interrupt
+    );
+    \let bar_color = \Transition(
+        target: is_open ? accent : #f0f6fc,
+        duration: duration,
+        easing: easing,
+        interrupt: interrupt
+    );
+
+    \TransitionCardFrame(
+        title: title,
+        subtitle: subtitle,
+        badge: badge,
+        accent: accent,
+        progress: progress,
+        is_open: is_open,
+        bar_color: bar_color,
+        width: width,
+        x: x,
+        y: y
+    )
+
+    // Subtle dark-mode track backing behind the Material Switch
+    \Rect(
+        x: x + width - 45px,
+        y: y + 176px,
+        width: 26px,
+        height: 12px,
+        radius: 6px,
+        color: #30363d
+    )
+
+    \let local_sw = \Switch(
+        size: SwitchSize.Small,
+        color: MaterialColor.Info,
+        x: x + width - 52px,
+        y: y + 170px
+    );
+}
+
+// ============================================================================
+// 4. Spring Card (\Transition(target, duration, bounce))
+// ============================================================================
+
+\Component SpringHamburgerCard(
+    title: String,
+    subtitle: String,
+    badge: String,
+    accent: Color,
+    global_open: Boolean,
+    duration: Duration,
+    bounce: Float,
+    width: Distance = 252px,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    env font: Font
+) {
+    \alias height = 210px;
+    \alias right = x + width;
+    \alias bottom = y + 210px;
+
+    \let is_open = global_open != local_sw.active_checked;
+
+    \let progress = \Transition(
+        target: is_open ? 1.0 : 0.0,
+        duration: duration,
+        bounce: bounce
+    );
+    \let bar_color = \Transition(
+        target: is_open ? accent : #f0f6fc,
+        duration: duration,
+        bounce: bounce
+    );
+
+    \TransitionCardFrame(
+        title: title,
+        subtitle: subtitle,
+        badge: badge,
+        accent: accent,
+        progress: progress,
+        is_open: is_open,
+        bar_color: bar_color,
+        width: width,
+        x: x,
+        y: y
+    )
+
+    // Subtle dark-mode track backing behind the Material Switch
+    \Rect(
+        x: x + width - 45px,
+        y: y + 176px,
+        width: 26px,
+        height: 12px,
+        radius: 6px,
+        color: #30363d
+    )
+
+    \let local_sw = \Switch(
+        size: SwitchSize.Small,
+        color: MaterialColor.Info,
+        x: x + width - 52px,
+        y: y + 170px
+    );
+}
+
+// ============================================================================
+// 5. Section Heading Helper
+// ============================================================================
+
+\Component SectionHeader(
+    title: String,
+    detail: String,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    env font: Font
+) {
+    \alias width = row.width;
+    \alias height = row.height;
+    \alias right = row.right;
+    \alias bottom = row.bottom;
+
+    \let row = \HStack(x: x, y: y, gap: 12px, align: Align.Center) {
+        \Text(
+            font: \Font(font: font, size: 13px, weight: 700, color: #79c0ff),
+            text: title
+        )
+        \Text(
+            font: \Font(font: font, size: 12.5px, color: #8b949e),
+            text: detail
+        )
+    }
+}
+
+// ============================================================================
+// 6. Gallery Layout & Interactive Controls
+// ============================================================================
+
+// Custom inline easing expression demonstrating generic \Expr(t: Float) -> Float
+\let damped_wave = \Expr(t: Float) {
+    1.0 - exp(-5.5 * t) * cos(11.0 * t)
+};
+
+\let page_w = 1056px;
+\let page_x = max(28px, (window.width - page_w) / 2);
+\let header_h = 136px;
+
+// Dark studio background canvas
+\Rect(
+    x: 0px,
+    y: 0px,
+    width: window.width,
+    height: window.height,
+    color: #0d1117
+)
+
+\let dur_ms = dur_slider.active_value;
+\let anim_duration = dur_ms * 1ms;
+\let global_open = master_switch.active_checked;
+
+// Pinned Top Header + Controls Bar (remains visible while scrolling the gallery)
+\Rect(
+    x: 0px,
+    y: 0px,
+    width: window.width,
+    height: header_h,
+    color: #0d1117
+)
+\Rect(
+    x: 0px,
+    y: header_h - 1px,
+    width: window.width,
+    height: 1px,
+    color: #21262d
+)
+
+\Box(x: page_x, y: 14px, width: page_w, height: 108px) {
+    \Rect(
+        x: parent.left,
+        y: parent.top,
+        width: page_w,
+        height: 108px,
+        radius: 16px,
+        color: #161b22,
+        border_color: #30363d,
+        border_width: 1px
+    )
+
+    \Text(
+        x: parent.left + 24px,
+        y: parent.top + 18px,
+        font: \Font(font: font, size: 22px, weight: 700, color: #f0f6fc),
+        text: "Transition Gallery — Hamburger → X"
+    )
+    \Text(
+        x: parent.left + 24px,
+        y: parent.top + 48px,
+        font: \Font(font: font, size: 13px, color: #8b949e),
+        text: "Compare generic \\Expr(t) timing curves and velocity-preserving springs. Click Toggle All or any card switch (try reversing mid-flight!)."
+    )
+
+    // Interactive Controls Row
+    \let toggle_label = \Text(
+        x: parent.left + 24px,
+        y: parent.top + 76px,
+        font: \Font(font: font, size: 13px, weight: 600, color: #e6edf3),
+        text: "Toggle All"
+    );
+    \Rect(
+        x: toggle_label.right + 15px,
+        y: parent.top + 77px,
+        width: 26px,
+        height: 12px,
+        radius: 6px,
+        color: #30363d
+    )
+    \let master_switch = \Switch(
+        size: SwitchSize.Small,
+        color: MaterialColor.Info,
+        x: toggle_label.right + 8px,
+        y: parent.top + 71px
+    );
+    \let state_badge_color = global_open ? #3fb950 : #58a6ff;
+    \Text(
+        x: master_switch.right + 10px,
+        y: parent.top + 76px,
+        font: \Font(font: font, size: 12.5px, weight: 600, color: state_badge_color),
+        text: global_open ? "X (Open)" : "Menu (Closed)"
+    )
+
+    // Duration Slider
+    \let dur_label = \Text(
+        x: parent.left + 320px,
+        y: parent.top + 76px,
+        font: \Font(font: font, size: 13px, weight: 600, color: #e6edf3),
+        text: "Duration:"
+    );
+    \let dur_slider = \Slider(
+        x: dur_label.right + 14px,
+        y: parent.top + 70px,
+        width: 240px,
+        min: 200,
+        max: 1400,
+        step: 50,
+        value: 650,
+        size: SliderSize.Small,
+        color: MaterialColor.Info
+    );
+    \Text(
+        x: dur_slider.right + 14px,
+        y: parent.top + 76px,
+        font: \Font(font: font, size: 13px, weight: 700, color: #79c0ff),
+        text: to_fixed(dur_ms, 0) + " ms"
+    )
+
+    \Text(
+        x: parent.left + page_w - 220px,
+        y: parent.top + 76px,
+        font: \Font(font: font, size: 12px, color: #8b949e),
+        text: "Oklab color + 48° rounded \\Line"
+    )
+}
+
+// Scrollable Gallery Body below the pinned header
+\ScrollView(
+    x: 0px,
+    y: header_h,
+    width: window.width,
+    height: max(0px, window.height - header_h),
+    bg: #0d1117,
+    scrollbar_color: #484f58aa
+) {
+\VStack(x: page_x, y: parent.top + 20px, gap: 22px) {
+
+    // Section 1: Timing Curves (2 rows x 4 cards)
+    \VStack(gap: 12px) {
+        \SectionHeader(
+            title: "TIMING CURVES",
+            detail: "\\Transition(target, duration, easing: \\Expr(t: Float) -> Float)"
+        )
+
+        \HStack(gap: 16px) {
+            \CurveHamburgerCard(
+                title: "linear",
+                subtitle: "t  (constant velocity)",
+                badge: "Easing.dt",
+                accent: #58a6ff,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: linear
+            )
+            \CurveHamburgerCard(
+                title: "ease",
+                subtitle: "cubic_bezier(0.25, 0.1, 0.25, 1)",
+                badge: "Easing.dt",
+                accent: #58a6ff,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: ease
+            )
+            \CurveHamburgerCard(
+                title: "ease_in",
+                subtitle: "cubic_bezier(0.42, 0, 1, 1)",
+                badge: "Easing.dt",
+                accent: #58a6ff,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: ease_in
+            )
+            \CurveHamburgerCard(
+                title: "ease_out",
+                subtitle: "cubic_bezier(0, 0, 0.58, 1)",
+                badge: "Easing.dt",
+                accent: #3fb950,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: ease_out
+            )
+        }
+
+        \HStack(gap: 16px) {
+            \CurveHamburgerCard(
+                title: "ease_in_out",
+                subtitle: "cubic_bezier(0.42, 0, 0.58, 1)",
+                badge: "Easing.dt",
+                accent: #58a6ff,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: ease_in_out
+            )
+            \CurveHamburgerCard(
+                title: "smoothstep",
+                subtitle: "t * t * (3 - 2 * t)",
+                badge: "Easing.dt",
+                accent: #a371f7,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: smoothstep
+            )
+            \CurveHamburgerCard(
+                title: "back_out",
+                subtitle: "cubic_bezier(0.34, 1.56, 0.64, 1)",
+                badge: "overshoot",
+                accent: #f78166,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: back_out
+            )
+            \CurveHamburgerCard(
+                title: "damped_wave",
+                subtitle: "1 - exp(-5.5t) * cos(11t)",
+                badge: "custom \\Expr",
+                accent: #d2a8ff,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: damped_wave
+            )
+        }
+    }
+
+    // Section 2: Velocity-Preserving Springs (1 row x 4 cards)
+    \VStack(gap: 12px) {
+        \SectionHeader(
+            title: "SPRINGS (SWIFTUI BOUNCE)",
+            detail: "\\Transition(target, duration, bounce: Float) — exact analytical harmonic oscillator"
+        )
+
+        \HStack(gap: 16px) {
+            \SpringHamburgerCard(
+                title: "Smooth",
+                subtitle: "bounce: 0.0  (critically damped)",
+                badge: "ζ = 1.0",
+                accent: #3fb950,
+                global_open: global_open,
+                duration: anim_duration,
+                bounce: 0.0
+            )
+            \SpringHamburgerCard(
+                title: "Snappy",
+                subtitle: "bounce: 0.15  (crisp UI settle)",
+                badge: "ζ = 0.85",
+                accent: #58a6ff,
+                global_open: global_open,
+                duration: anim_duration,
+                bounce: 0.15
+            )
+            \SpringHamburgerCard(
+                title: "Bouncy",
+                subtitle: "bounce: 0.35  (playful overshoot)",
+                badge: "ζ = 0.65",
+                accent: #f0883e,
+                global_open: global_open,
+                duration: anim_duration,
+                bounce: 0.35
+            )
+            \SpringHamburgerCard(
+                title: "Extra Bounce",
+                subtitle: "bounce: 0.55  (energetic spring)",
+                badge: "ζ = 0.45",
+                accent: #f778ba,
+                global_open: global_open,
+                duration: anim_duration,
+                bounce: 0.55
+            )
+        }
+    }
+
+    // Section 3: Mid-Flight Interruption & Heavy Damping Comparison (1 row x 4 cards)
+    \VStack(gap: 12px) {
+        \SectionHeader(
+            title: "INTERRUPTION & OVERDAMPED LAB",
+            detail: "Set Duration to ~1200ms and double-click switches mid-flight to compare reversal behavior"
+        )
+
+        \HStack(gap: 16px) {
+            \CurveHamburgerCard(
+                title: "Proportional",
+                subtitle: "scales return duration by distance",
+                badge: "InterruptMode",
+                accent: #39c5cf,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: ease_in_out,
+                interrupt: InterruptMode.Proportional
+            )
+            \CurveHamburgerCard(
+                title: "Fixed",
+                subtitle: "always full duration on reversal",
+                badge: "InterruptMode",
+                accent: #d29922,
+                global_open: global_open,
+                duration: anim_duration,
+                easing: ease_in_out,
+                interrupt: InterruptMode.Fixed
+            )
+            \SpringHamburgerCard(
+                title: "Momentum",
+                subtitle: "bounce: 0.30  (velocity preserved)",
+                badge: "Spring",
+                accent: #f778ba,
+                global_open: global_open,
+                duration: anim_duration,
+                bounce: 0.30
+            )
+            \SpringHamburgerCard(
+                title: "Heavy",
+                subtitle: "bounce: -0.45  (overdamped)",
+                badge: "ζ = 1.82",
+                accent: #8b949e,
+                global_open: global_open,
+                duration: anim_duration,
+                bounce: -0.45
+            )
+        }
+    }
+
+    \Spacer(height: 16px)
+}
+}

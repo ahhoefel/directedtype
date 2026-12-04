@@ -3173,6 +3173,28 @@ fn infer_call_type(
             }
             Ok(StaticType::Float)
         }
+        "sin" | "cos" | "exp" | "pow" | "cubic_bezier" => {
+            for arg in &call.args {
+                let arg_ty = infer_expr_type(arg, doc, enums, registry, cache)?;
+                if !arg_ty.matches(&StaticType::Float) {
+                    return Err(CompileError::TypeMismatch {
+                        expected: "Float".to_string(),
+                        actual: arg_ty.type_name(),
+                        span: arg.span(),
+                    });
+                }
+            }
+            if call.callee.as_str() == "cubic_bezier" && call.args.len() != 5 {
+                return Err(CompileError::Custom {
+                    message: format!(
+                        "cubic_bezier() expects 5 Float arguments (x1, y1, x2, y2, t), got {}",
+                        call.args.len()
+                    ),
+                    span: call.span,
+                });
+            }
+            Ok(StaticType::Float)
+        }
         "to_integer" => {
             for arg in &call.args {
                 let _ = infer_expr_type(arg, doc, enums, registry, cache)?;
@@ -3362,6 +3384,166 @@ fn infer_node_expr_type(
                 }
             }
             Ok(StaticType::IndefiniteTimer)
+        }
+        "Transition" => {
+            if elem.content.is_some() {
+                return Err(CompileError::Custom {
+                    message: "Node 'Transition' does not accept a content block".to_string(),
+                    span: elem.span,
+                });
+            }
+            if elem.key.is_some() {
+                return Err(CompileError::Custom {
+                    message: "Node 'Transition' does not accept a key".to_string(),
+                    span: elem.span,
+                });
+            }
+
+            let has_bounce = elem.ports.iter().any(|p| p.name.as_str() == "bounce");
+            let has_easing = elem.ports.iter().any(|p| p.name.as_str() == "easing");
+            let has_interrupt = elem.ports.iter().any(|p| p.name.as_str() == "interrupt");
+            if has_bounce && (has_easing || has_interrupt) {
+                return Err(CompileError::Custom {
+                    message: "Node 'Transition' cannot combine 'bounce' (spring overload) with 'easing' or 'interrupt' (curve overload)".to_string(),
+                    span: elem.span,
+                });
+            }
+
+            let mut target_ty: Option<StaticType> = None;
+            let mut has_duration = false;
+            let mut seen_ports = HashSet::new();
+            for port in &elem.ports {
+                let pname = port.name.as_str();
+                if !seen_ports.insert(pname) {
+                    return Err(CompileError::DuplicatePort {
+                        node: "Transition".to_string(),
+                        port: pname.to_string(),
+                        span: port.name.span,
+                    });
+                }
+                match pname {
+                    "target" => {
+                        let ty = infer_expr_type(&port.expr, doc, enums, registry, cache)?;
+                        let resolved = match ty {
+                            StaticType::Distance => StaticType::Distance,
+                            StaticType::Float | StaticType::Integer | StaticType::ZeroInteger => {
+                                StaticType::Float
+                            }
+                            StaticType::Color => StaticType::Color,
+                            other => {
+                                return Err(CompileError::TypeMismatch {
+                                    expected: "Distance, Float, or Color".to_string(),
+                                    actual: other.type_name(),
+                                    span: port.expr.span(),
+                                });
+                            }
+                        };
+                        target_ty = Some(resolved);
+                    }
+                    "duration" => {
+                        has_duration = true;
+                        let ty = infer_expr_type(&port.expr, doc, enums, registry, cache)?;
+                        if !ty.matches(&StaticType::Duration) {
+                            return Err(CompileError::TypeMismatch {
+                                expected: "Duration".to_string(),
+                                actual: ty.type_name(),
+                                span: port.expr.span(),
+                            });
+                        }
+                    }
+                    "bounce" => {
+                        let ty = infer_expr_type(&port.expr, doc, enums, registry, cache)?;
+                        if !ty.matches(&StaticType::Float) {
+                            return Err(CompileError::TypeMismatch {
+                                expected: "Float".to_string(),
+                                actual: ty.type_name(),
+                                span: port.expr.span(),
+                            });
+                        }
+                    }
+                    "interrupt" => {
+                        let ty = infer_expr_type(&port.expr, doc, enums, registry, cache)?;
+                        let expected = StaticType::Enum("InterruptMode".to_string());
+                        if !ty.matches(&expected) {
+                            return Err(CompileError::TypeMismatch {
+                                expected: "InterruptMode".to_string(),
+                                actual: ty.type_name(),
+                                span: port.expr.span(),
+                            });
+                        }
+                    }
+                    "easing" => {
+                        let ty = infer_expr_type(&port.expr, doc, enums, registry, cache)?;
+                        if !matches!(ty, StaticType::Expr) {
+                            return Err(CompileError::TypeMismatch {
+                                expected: "Expr".to_string(),
+                                actual: ty.type_name(),
+                                span: port.expr.span(),
+                            });
+                        }
+                        if let Expr::ExprDef(def) = &port.expr {
+                            if def.params.is_empty() {
+                                return Err(CompileError::Custom {
+                                    message: "Transition 'easing' \\Expr must accept a Float time parameter (e.g. \\Expr(t: Float) { ... })".to_string(),
+                                    span: port.expr.span(),
+                                });
+                            }
+                            if let Some(ref pty) = def.params[0].type_annotation {
+                                let st = super::builtins::static_type_from_canonical_name(
+                                    pty.name.as_str(),
+                                );
+                                if !StaticType::Float.matches(&st) {
+                                    return Err(CompileError::TypeMismatch {
+                                        expected: "Float".to_string(),
+                                        actual: st.type_name(),
+                                        span: pty.span,
+                                    });
+                                }
+                            }
+                            for extra in &def.params[1..] {
+                                if extra.default_edge.is_none() {
+                                    return Err(CompileError::Custom {
+                                        message: format!(
+                                            "Transition 'easing' \\Expr extra parameter '{}' must have a default value",
+                                            extra.name.as_str()
+                                        ),
+                                        span: extra.name.span,
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    other => {
+                        return Err(CompileError::Custom {
+                            message: format!("Node 'Transition' does not accept property '{other}'"),
+                            span: port.name.span,
+                        });
+                    }
+                }
+            }
+
+            let Some(out_ty) = target_ty else {
+                return Err(CompileError::MissingPort {
+                    node: "Transition".to_string(),
+                    port: "target".to_string(),
+                    span: elem.span,
+                });
+            };
+            if !has_duration {
+                return Err(CompileError::MissingPort {
+                    node: "Transition".to_string(),
+                    port: "duration".to_string(),
+                    span: elem.span,
+                });
+            }
+            if !has_bounce && !has_easing {
+                return Err(CompileError::Custom {
+                    message: "Node 'Transition' requires either 'easing' (curve overload) or 'bounce' (spring overload)".to_string(),
+                    span: elem.span,
+                });
+            }
+
+            Ok(out_ty)
         }
         _ => Ok(StaticType::Node(elem.name.as_str().to_string())),
     }

@@ -702,6 +702,13 @@ Cyclic dependency detected in layout graph:
 
 As a designer/developer using DirectedType, you have to actively avoid cyclic dependencies. You can do this by being intentional about which property determines with other properties. You'll also need to carefully select the built-in component that matches your intentions.
 
+### Controlling flow in the DAG
 
+The most common flow of positional data in the DAG is as follows: 
+* Width: The width of components start at the top of the DOM based on window size and are pushed down the tree. For example, columns may have a fixed width or take fraction of the window. Padding and visual elements can cut this down further as we go down the DOM. Finally we reach text components and provide them the remaining width.
+* Height: When a text component is given a width, we can determine the height of the paragraph
+based on that width, the actual text and font metrics. This produces a height for the text. Then padding and other visual elements add onto the text height to produce the height of the column. This in-turn tells the window how tall the vertical scrollbox needs to be.
+* Positions: The x and y position of each component is normally set by its parent container and may use the width that was passed down to the container, or the height that's come up from its descendent text components.
 
+These are just guidelines. DirectedType allows for arbitrary flows of properties as long as they remain acyclic. That 
 

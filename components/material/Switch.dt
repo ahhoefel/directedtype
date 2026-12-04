@@ -173,6 +173,7 @@
     \alias height = resolved_h;
     \alias right = x + resolved_w;
     \alias bottom = y + resolved_h;
+    \alias active_checked: Boolean = is_checked;
 
     \let thumb_shadow = \Shadow(
         offset_x: 0px,
@@ -389,6 +390,7 @@
     \alias height = resolved_h;
     \alias right = x + resolved_w;
     \alias bottom = y + resolved_h;
+    \alias active_checked: Boolean = is_checked;
 
     \let thumb_shadow = \Shadow(
         offset_x: 0px,

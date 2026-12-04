@@ -5,7 +5,7 @@ use parley::layout::{AlignmentOptions, PositionedLayoutItem};
 use parley::style::{FontFamily, FontStyle, FontWeight, StyleProperty};
 use parley::{Alignment, FontContext, LayoutContext};
 use vello::kurbo::{Affine, Cap, Line, Rect, RoundedRect, RoundedRectRadii, Stroke};
-use vello::peniko::{Brush, Color, Fill};
+use vello::peniko::{BlendMode, Brush, Color, Fill};
 use vello::Scene;
 
 use crate::compiler::expanded::NodeId;
@@ -530,16 +530,29 @@ pub fn build_scene(
             &mut root_scene
         };
 
+        let node_opacity = node
+            .properties
+            .get("opacity")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0) as f32;
+        if node_opacity <= 0.0 {
+            continue;
+        }
+
         let is_rect = node.name == "Rect";
 
         // Render filled rectangle (only for \Rect paint primitives)
         if is_rect && node.rect.width > 0.0 && node.rect.height > 0.0 {
             let color_val = node.properties.get("color");
 
-            let color = match color_val {
+            let mut color = match color_val {
                 Some(Value::Color(c)) | Some(Value::String(c)) => parse_color(c),
                 _ => Color::TRANSPARENT,
             };
+            if node_opacity < 1.0 - 1e-6 {
+                color = color.multiply_alpha(node_opacity);
+            }
 
             let (tl, tr, br, bl) = extract_corner_radii(&node.properties);
             let has_radius = tl > 0.0 || tr > 0.0 || br > 0.0 || bl > 0.0;
@@ -552,7 +565,10 @@ pub fn build_scene(
 
             // Drop shadow (synthesized from \Shadow bundle)
             if let Some(Value::Color(sc) | Value::String(sc)) = node.properties.get("shadow_color") {
-                let shadow_color = parse_color(sc);
+                let mut shadow_color = parse_color(sc);
+                if node_opacity < 1.0 - 1e-6 {
+                    shadow_color = shadow_color.multiply_alpha(node_opacity);
+                }
                 if shadow_color.components[3] > 0.0 {
                     let dx = node
                         .properties
@@ -634,7 +650,7 @@ pub fn build_scene(
                 .unwrap_or(0.0);
 
             if stroke_width > 0.0 {
-                let stroke_color = node
+                let mut stroke_color = node
                     .properties
                     .get("border_color")
                     .map(|v| match v {
@@ -642,6 +658,9 @@ pub fn build_scene(
                         _ => Color::BLACK,
                     })
                     .unwrap_or(Color::BLACK);
+                if node_opacity < 1.0 - 1e-6 {
+                    stroke_color = stroke_color.multiply_alpha(node_opacity);
+                }
 
                 let stroke = Stroke::new(stroke_width);
                 if has_radius {
@@ -685,10 +704,13 @@ pub fn build_scene(
 
             if thickness > 0.0 {
                 let color_val = node.properties.get("color");
-                let color = match color_val {
+                let mut color = match color_val {
                     Some(Value::Color(c)) | Some(Value::String(c)) => parse_color(c),
                     _ => Color::BLACK,
                 };
+                if node_opacity < 1.0 - 1e-6 {
+                    color = color.multiply_alpha(node_opacity);
+                }
 
                 if color.components[3] > 0.0 {
                     let cap_val = node.properties.get("cap");
@@ -904,7 +926,27 @@ pub fn build_scene(
                 if let Some(cached) = text_cache.get(&node.id) {
                     if cached.key == current_key {
                         // CACHE HIT: 100% of the time during scrolling!
-                        active_scene.append(&cached.scene, Some(Affine::translate((node.rect.x, node.rect.y + cached.y_offset))));
+                        let tx = Affine::translate((node.rect.x, node.rect.y + cached.y_offset));
+                        if node_opacity < 1.0 - 1e-6 {
+                            let pad = font_size as f64;
+                            let layer_rect = Rect::new(
+                                node.rect.x - pad,
+                                node.rect.y + cached.y_offset - pad,
+                                node.rect.x + node.rect.width + pad,
+                                node.rect.y + node.rect.height + pad,
+                            );
+                            active_scene.push_layer(
+                                Fill::NonZero,
+                                BlendMode::default(),
+                                node_opacity,
+                                Affine::IDENTITY,
+                                &layer_rect,
+                            );
+                            active_scene.append(&cached.scene, Some(tx));
+                            active_scene.pop_layer();
+                        } else {
+                            active_scene.append(&cached.scene, Some(tx));
+                        }
                         continue;
                     }
                 }
@@ -1241,7 +1283,27 @@ pub fn build_scene(
                 }
 
                 // Append local scene to active scene translated to node's position:
-                active_scene.append(&local_scene, Some(Affine::translate((node.rect.x, node.rect.y + y_offset))));
+                let tx = Affine::translate((node.rect.x, node.rect.y + y_offset));
+                if node_opacity < 1.0 - 1e-6 {
+                    let pad = font_size as f64;
+                    let layer_rect = Rect::new(
+                        node.rect.x - pad,
+                        node.rect.y + y_offset - pad,
+                        node.rect.x + node.rect.width + pad,
+                        node.rect.y + node.rect.height + pad,
+                    );
+                    active_scene.push_layer(
+                        Fill::NonZero,
+                        BlendMode::default(),
+                        node_opacity,
+                        Affine::IDENTITY,
+                        &layer_rect,
+                    );
+                    active_scene.append(&local_scene, Some(tx));
+                    active_scene.pop_layer();
+                } else {
+                    active_scene.append(&local_scene, Some(tx));
+                }
 
                 // Save in 1-element cache:
                 text_cache.insert(node.id, CachedTextScene {

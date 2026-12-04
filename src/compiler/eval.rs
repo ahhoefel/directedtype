@@ -6,7 +6,11 @@ use crate::compiler::match_graph::{
     BranchArmKey, DiscreteVal, FactoredSchedule, GuardId, SccRegionSchedule, ScheduleStep,
 };
 use crate::compiler::topo::TopologicalSchedule;
+use crate::compiler::transition::{
+    eval_cubic_bezier, InterruptMode, TransitionStore, TransitionVec,
+};
 use crate::compiler::value::Value;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 pub trait EvalEnv {
@@ -15,6 +19,11 @@ pub trait EvalEnv {
     #[inline]
     fn get_var(&self, node: NodeId, port: &str) -> Option<&Value> {
         self.get_var_sym(node, Symbol::new(port))
+    }
+
+    #[inline]
+    fn get_local_sym(&self, _sym: Symbol) -> Option<&Value> {
+        None
     }
 
     fn image_assets(&self) -> Option<&crate::compiler::image::ImageAssetStore> {
@@ -32,6 +41,21 @@ pub trait EvalEnv {
     fn is_initial_eval(&self) -> bool {
         true
     }
+
+    #[inline]
+    fn current_var_id(&self) -> Option<VarId> {
+        None
+    }
+
+    #[inline]
+    fn transition_dt_us(&self) -> i64 {
+        0
+    }
+
+    #[inline]
+    fn with_transition_store<R>(&self, _f: impl FnOnce(&mut TransitionStore) -> R) -> Option<R> {
+        None
+    }
 }
 
 impl EvalEnv for HashMap<VarId, Value> {
@@ -41,14 +65,54 @@ impl EvalEnv for HashMap<VarId, Value> {
     }
 }
 
-struct IndexedEvalEnv<'a> {
+struct LocalParamsEnv<'a, E: EvalEnv> {
+    inner: &'a E,
+    params: &'a [(Symbol, Value)],
+}
+
+impl<'a, E: EvalEnv> EvalEnv for LocalParamsEnv<'a, E> {
+    #[inline]
+    fn get_var_sym(&self, node: NodeId, port: Symbol) -> Option<&Value> {
+        self.inner.get_var_sym(node, port)
+    }
+
+    #[inline]
+    fn get_local_sym(&self, sym: Symbol) -> Option<&Value> {
+        for (name, val) in self.params {
+            if *name == sym {
+                return Some(val);
+            }
+        }
+        self.inner.get_local_sym(sym)
+    }
+
+    #[inline]
+    fn image_assets(&self) -> Option<&crate::compiler::image::ImageAssetStore> {
+        self.inner.image_assets()
+    }
+
+    #[inline]
+    fn active_match_arm(&self, site: u32) -> Option<u16> {
+        self.inner.active_match_arm(site)
+    }
+
+    #[inline]
+    fn is_initial_eval(&self) -> bool {
+        self.inner.is_initial_eval()
+    }
+}
+
+struct IndexedEvalEnv<'a, 't> {
     graph: &'a VariableGraph,
     slots: &'a [Option<Value>],
     active_arms: &'a [u16],
     self_node: NodeId,
+    current_var: Option<VarId>,
+    transitions: Option<&'a RefCell<&'t mut TransitionStore>>,
+    transition_dt_us: i64,
 }
 
-impl<'a> EvalEnv for IndexedEvalEnv<'a> {
+impl<'a, 't> EvalEnv for IndexedEvalEnv<'a, 't> {
     #[inline]
     fn get_var_sym(&self, node: NodeId, port: Symbol) -> Option<&Value> {
         let resolved_node = if node.is_template_self() {
@@ -69,16 +133,36 @@ impl<'a> EvalEnv for IndexedEvalEnv<'a> {
     fn active_match_arm(&self, site: u32) -> Option<u16> {
         self.active_arms.get(site as usize).copied()
     }
+
+    #[inline]
+    fn current_var_id(&self) -> Option<VarId> {
+        self.current_var
+    }
+
+    #[inline]
+    fn transition_dt_us(&self) -> i64 {
+        self.transition_dt_us
+    }
+
+    #[inline]
+    fn with_transition_store<R>(&self, f: impl FnOnce(&mut TransitionStore) -> R) -> Option<R> {
+        let cell = self.transitions?;
+        let mut guard = cell.borrow_mut();
+        Some(f(&mut guard))
+    }
 }
 
-struct MapFactoredEvalEnv<'a> {
+struct MapFactoredEvalEnv<'a, 't> {
     graph: &'a VariableGraph,
     values: &'a HashMap<VarId, Value>,
     active_arms: &'a [u16],
     self_node: NodeId,
+    current_var: Option<VarId>,
+    transitions: Option<&'a RefCell<&'t mut TransitionStore>>,
+    transition_dt_us: i64,
 }
 
-impl<'a> EvalEnv for MapFactoredEvalEnv<'a> {
+impl<'a, 't> EvalEnv for MapFactoredEvalEnv<'a, 't> {
     #[inline]
     fn get_var_sym(&self, node: NodeId, port: Symbol) -> Option<&Value> {
         let resolved_node = if node.is_template_self() {
@@ -103,15 +187,35 @@ impl<'a> EvalEnv for MapFactoredEvalEnv<'a> {
     fn is_initial_eval(&self) -> bool {
         false
     }
+
+    #[inline]
+    fn current_var_id(&self) -> Option<VarId> {
+        self.current_var
+    }
+
+    #[inline]
+    fn transition_dt_us(&self) -> i64 {
+        self.transition_dt_us
+    }
+
+    #[inline]
+    fn with_transition_store<R>(&self, f: impl FnOnce(&mut TransitionStore) -> R) -> Option<R> {
+        let cell = self.transitions?;
+        let mut guard = cell.borrow_mut();
+        Some(f(&mut guard))
+    }
 }
 
-struct NodeMapEnv<'a> {
+struct NodeMapEnv<'a, 't> {
     map: &'a HashMap<VarId, Value>,
     self_node: NodeId,
     is_initial: bool,
+    current_var: Option<VarId>,
+    transitions: Option<&'a RefCell<&'t mut TransitionStore>>,
+    transition_dt_us: i64,
 }
 
-impl<'a> EvalEnv for NodeMapEnv<'a> {
+impl<'a, 't> EvalEnv for NodeMapEnv<'a, 't> {
     #[inline]
     fn get_var_sym(&self, node: NodeId, port: Symbol) -> Option<&Value> {
         let resolved_node = if node.is_template_self() {
@@ -125,6 +229,23 @@ impl<'a> EvalEnv for NodeMapEnv<'a> {
     #[inline]
     fn is_initial_eval(&self) -> bool {
         self.is_initial
+    }
+
+    #[inline]
+    fn current_var_id(&self) -> Option<VarId> {
+        self.current_var
+    }
+
+    #[inline]
+    fn transition_dt_us(&self) -> i64 {
+        self.transition_dt_us
+    }
+
+    #[inline]
+    fn with_transition_store<R>(&self, f: impl FnOnce(&mut TransitionStore) -> R) -> Option<R> {
+        let cell = self.transitions?;
+        let mut guard = cell.borrow_mut();
+        Some(f(&mut guard))
     }
 }
 
@@ -183,8 +304,25 @@ pub fn evaluate_graph_with_state(
     schedule: &TopologicalSchedule,
     state_overrides: &HashMap<VarId, Value>,
 ) -> Result<HashMap<VarId, Value>, CompileError> {
+    evaluate_graph_with_transitions(graph, schedule, state_overrides, None)
+}
+
+/// Evaluates all variables in the graph according to the topological schedule,
+/// injecting state overrides and initializing any `\Transition` states in `transitions`.
+pub fn evaluate_graph_with_transitions(
+    graph: &VariableGraph,
+    schedule: &TopologicalSchedule,
+    state_overrides: &HashMap<VarId, Value>,
+    transitions: Option<&mut TransitionStore>,
+) -> Result<HashMap<VarId, Value>, CompileError> {
+    let transitions_cell = transitions.map(RefCell::new);
     if let Some(ref factored) = schedule.factored {
-        return evaluate_graph_factored(graph, factored, state_overrides);
+        return evaluate_graph_factored(
+            graph,
+            factored,
+            state_overrides,
+            transitions_cell.as_ref(),
+        );
     }
     let num_vars = graph.var_nodes.len();
     if schedule.order_indices.len() == num_vars {
@@ -217,6 +355,9 @@ pub fn evaluate_graph_with_state(
                     slots: &slots,
                     active_arms: &[],
                     self_node: node.id.node,
+                    current_var: Some(node.id),
+                    transitions: transitions_cell.as_ref(),
+                    transition_dt_us: 0,
                 },
             )?;
             if node.id.port == Symbol::FAMILY {
@@ -275,7 +416,17 @@ pub fn evaluate_graph_with_state(
             }
             env.insert(*var_id, override_val.clone());
         } else if let Some(node) = graph.get_variable(var_id) {
-            let val = eval_expr_for_node(&node.equation, node.id.node, &env)?;
+            let val = eval_expr_with_env(
+                &node.equation,
+                &NodeMapEnv {
+                    map: &env,
+                    self_node: node.id.node,
+                    is_initial: true,
+                    current_var: Some(node.id),
+                    transitions: transitions_cell.as_ref(),
+                    transition_dt_us: 0,
+                },
+            )?;
             if var_id.port == Symbol::FAMILY {
                 if let Value::String(ref s) = val {
                     if !s.is_empty() && !crate::compiler::text::font_family_exists(s) {
@@ -350,9 +501,32 @@ pub fn invalidate_and_reevaluate(
     dirty_roots: &[VarId],
     state_overrides: &HashMap<VarId, Value>,
 ) -> Result<HashSet<VarId>, CompileError> {
+    invalidate_and_reevaluate_with_transitions(
+        graph,
+        schedule,
+        current_values,
+        dirty_roots,
+        state_overrides,
+        None,
+        0,
+    )
+}
+
+/// Incrementally re-evaluates all variables downstream of `dirty_roots` in topological order,
+/// updating and optionally stepping any `\Transition` expressions by `transition_dt_us` microseconds.
+pub fn invalidate_and_reevaluate_with_transitions(
+    graph: &VariableGraph,
+    schedule: &TopologicalSchedule,
+    current_values: &mut HashMap<VarId, Value>,
+    dirty_roots: &[VarId],
+    state_overrides: &HashMap<VarId, Value>,
+    transitions: Option<&mut TransitionStore>,
+    transition_dt_us: i64,
+) -> Result<HashSet<VarId>, CompileError> {
     if dirty_roots.is_empty() {
         return Ok(HashSet::new());
     }
+    let transitions_cell = transitions.map(RefCell::new);
     if let Some(ref factored) = schedule.factored {
         return invalidate_and_reevaluate_factored(
             graph,
@@ -360,6 +534,8 @@ pub fn invalidate_and_reevaluate(
             current_values,
             dirty_roots,
             state_overrides,
+            transitions_cell.as_ref(),
+            transition_dt_us,
         );
     }
 
@@ -393,6 +569,9 @@ pub fn invalidate_and_reevaluate(
                         map: current_values,
                         self_node: node.id.node,
                         is_initial: false,
+                        current_var: Some(node.id),
+                        transitions: transitions_cell.as_ref(),
+                        transition_dt_us,
                     },
                 )?
             };
@@ -434,6 +613,9 @@ pub fn invalidate_and_reevaluate(
                         map: current_values,
                         self_node: node.id.node,
                         is_initial: false,
+                        current_var: Some(node.id),
+                        transitions: transitions_cell.as_ref(),
+                        transition_dt_us,
                     },
                 )?
             } else {
@@ -605,6 +787,9 @@ pub fn eval_expr_for_node(
             map: env,
             self_node,
             is_initial: true,
+            current_var: None,
+            transitions: None,
+            transition_dt_us: 0,
         },
     )
 }
@@ -657,21 +842,26 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
             }),
         },
 
-        Expr::Ident(id) => match id.name {
-            Symbol::TRUE => Ok(Value::Bool(true)),
-            Symbol::FALSE => Ok(Value::Bool(false)),
-            Symbol::UNSET | Symbol::NONE => Ok(Value::Unset),
-            Symbol::PAGE => Err(CompileError::PageOutsidePagedFlow { span: id.span }),
-            sym => {
-                if let Some(node_id) = sym.node_id() {
-                    return Ok(Value::Node(node_id));
-                }
-                Err(CompileError::UnresolvedIdentifier {
-                    name: sym.as_str().to_string(),
-                    span: id.span,
-                })
+        Expr::Ident(id) => {
+            if let Some(val) = env.get_local_sym(id.name) {
+                return Ok(val.clone());
             }
-        },
+            match id.name {
+                Symbol::TRUE => Ok(Value::Bool(true)),
+                Symbol::FALSE => Ok(Value::Bool(false)),
+                Symbol::UNSET | Symbol::NONE => Ok(Value::Unset),
+                Symbol::PAGE => Err(CompileError::PageOutsidePagedFlow { span: id.span }),
+                sym => {
+                    if let Some(node_id) = sym.node_id() {
+                        return Ok(Value::Node(node_id));
+                    }
+                    Err(CompileError::UnresolvedIdentifier {
+                        name: sym.as_str().to_string(),
+                        span: id.span,
+                    })
+                }
+            }
+        }
         Expr::DomNodeRef(h, span) => Err(CompileError::Custom {
             message: format!("Unlowered DOM node handle reference #{}", h.to_u64()),
             span: *span,
@@ -1365,6 +1555,29 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                     let x = evaluated_args.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0);
                     Ok(Value::Float(y.atan2(x)))
                 }
+                "exp" => {
+                    let x = evaluated_args.first().and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    Ok(Value::Float(x.exp()))
+                }
+                "pow" => {
+                    let base = evaluated_args.first().and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let exp = evaluated_args.get(1).and_then(|v| v.as_f64()).unwrap_or(1.0);
+                    Ok(Value::Float(base.powf(exp)))
+                }
+                "cubic_bezier" => {
+                    if evaluated_args.len() != 5 {
+                        return Err(CompileError::Custom {
+                            message: "cubic_bezier() expects 5 arguments: cubic_bezier(x1, y1, x2, y2, t)".to_string(),
+                            span: c.span,
+                        });
+                    }
+                    let x1 = evaluated_args[0].as_f64().unwrap_or(0.0);
+                    let y1 = evaluated_args[1].as_f64().unwrap_or(0.0);
+                    let x2 = evaluated_args[2].as_f64().unwrap_or(1.0);
+                    let y2 = evaluated_args[3].as_f64().unwrap_or(1.0);
+                    let t = evaluated_args[4].as_f64().unwrap_or(0.0);
+                    Ok(Value::Float(eval_cubic_bezier(x1, y1, x2, y2, t)))
+                }
                 "hsl" | "hsla" => {
                     let h = evaluated_args.first().and_then(|v| v.as_f64()).unwrap_or(0.0);
                     let s = evaluated_args.get(1).and_then(|v| v.as_f64()).unwrap_or(100.0);
@@ -2005,6 +2218,192 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                     frames: 0,
                 })
             }
+            "Transition" => {
+                let mut target_val: Option<Value> = None;
+                let mut target_span = n.span;
+                let mut duration_us: Option<i64> = None;
+                let mut bounce_val: Option<f64> = None;
+                let mut easing_def: Option<&crate::ast::ExprDef> = None;
+                let mut has_easing = false;
+                let mut has_interrupt = false;
+                let mut interrupt_mode = InterruptMode::Proportional;
+
+                for port in &n.ports {
+                    match port.name.as_str() {
+                        "target" => {
+                            target_span = port.expr.span();
+                            target_val = Some(eval_expr_with_env(&port.expr, env)?);
+                        }
+                        "duration" => {
+                            let val = eval_expr_with_env(&port.expr, env)?;
+                            let us = val.as_duration().ok_or_else(|| CompileError::TypeMismatch {
+                                expected: "Duration".to_string(),
+                                actual: val.type_name().to_string(),
+                                span: port.expr.span(),
+                            })?;
+                            duration_us = Some(us);
+                        }
+                        "bounce" => {
+                            let val = eval_expr_with_env(&port.expr, env)?;
+                            let b = val.as_f64().ok_or_else(|| CompileError::TypeMismatch {
+                                expected: "Float".to_string(),
+                                actual: val.type_name().to_string(),
+                                span: port.expr.span(),
+                            })?;
+                            bounce_val = Some(b);
+                        }
+                        "easing" => {
+                            has_easing = true;
+                            match &port.expr {
+                                Expr::ExprDef(def) => {
+                                    easing_def = Some(def.as_ref());
+                                }
+                                other => {
+                                    let val = eval_expr_with_env(other, env)?;
+                                    return Err(CompileError::TypeMismatch {
+                                        expected: "Expr".to_string(),
+                                        actual: val.type_name().to_string(),
+                                        span: port.expr.span(),
+                                    });
+                                }
+                            }
+                        }
+                        "interrupt" => {
+                            has_interrupt = true;
+                            let val = eval_expr_with_env(&port.expr, env)?;
+                            match &val {
+                                Value::Enum {
+                                    enum_name,
+                                    variant,
+                                } if enum_name == "InterruptMode" => {
+                                    interrupt_mode = InterruptMode::from_variant(variant)
+                                        .ok_or_else(|| CompileError::Custom {
+                                            message: format!(
+                                                "Unknown InterruptMode variant '{}'",
+                                                variant
+                                            ),
+                                            span: port.expr.span(),
+                                        })?;
+                                }
+                                _ => {
+                                    return Err(CompileError::TypeMismatch {
+                                        expected: "InterruptMode".to_string(),
+                                        actual: val.type_name().to_string(),
+                                        span: port.expr.span(),
+                                    });
+                                }
+                            }
+                        }
+                        other => {
+                            return Err(CompileError::Custom {
+                                message: format!(
+                                    "Node 'Transition' does not accept property '{}'",
+                                    other
+                                ),
+                                span: port.name.span,
+                            });
+                        }
+                    }
+                }
+
+                if bounce_val.is_some() && (has_easing || has_interrupt) {
+                    return Err(CompileError::Custom {
+                        message: "\\Transition cannot combine 'bounce' (spring overload) with 'easing' or 'interrupt' (curve overload)".to_string(),
+                        span: n.span,
+                    });
+                }
+
+                let target_val = target_val.ok_or_else(|| CompileError::MissingPort {
+                    node: "Transition".to_string(),
+                    port: "target".to_string(),
+                    span: n.span,
+                })?;
+                let duration_us = duration_us.ok_or_else(|| CompileError::MissingPort {
+                    node: "Transition".to_string(),
+                    port: "duration".to_string(),
+                    span: n.span,
+                })?;
+                let target_vec = TransitionVec::from_value(&target_val).ok_or_else(|| {
+                    CompileError::TypeMismatch {
+                        expected: "Distance | Float | Color".to_string(),
+                        actual: target_val.type_name().to_string(),
+                        span: target_span,
+                    }
+                })?;
+
+                let is_print = env
+                    .get_var_sym(NodeId::WINDOW, Symbol::new("is_print"))
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                if is_print {
+                    return Ok(target_val);
+                }
+
+                let Some(var_id) = env.current_var_id() else {
+                    return Ok(target_val);
+                };
+
+                let key = (var_id, n.span);
+                let is_initial = env.is_initial_eval();
+                let dt_us = env.transition_dt_us();
+
+                if let Some(bounce) = bounce_val {
+                    match env.with_transition_store(|store| {
+                        store.evaluate_spring(key, is_initial, dt_us, target_vec, duration_us, bounce)
+                    }) {
+                        Some(val) => Ok(val),
+                        None => Ok(target_val),
+                    }
+                } else {
+                    let def = easing_def.ok_or_else(|| CompileError::Custom {
+                        message: "Node 'Transition' requires either 'easing' (curve overload) or 'bounce' (spring overload)".to_string(),
+                        span: n.span,
+                    })?;
+                    match env.with_transition_store(|store| {
+                        store.evaluate_curve(
+                            key,
+                            is_initial,
+                            dt_us,
+                            target_vec,
+                            duration_us,
+                            interrupt_mode,
+                            |t| {
+                                if def.params.is_empty() {
+                                    let v = eval_expr_with_env(&def.body, env)?;
+                                    return v.as_f64().ok_or_else(|| {
+                                        CompileError::TypeMismatch {
+                                            expected: "Float".to_string(),
+                                            actual: v.type_name().to_string(),
+                                            span: def.span,
+                                        }
+                                    });
+                                }
+                                let mut bindings = Vec::with_capacity(def.params.len());
+                                bindings.push((def.params[0].name.name, Value::Float(t)));
+                                for extra in &def.params[1..] {
+                                    if let Some(ref default_e) = extra.default_edge {
+                                        let dv = eval_expr_with_env(default_e, env)?;
+                                        bindings.push((extra.name.name, dv));
+                                    }
+                                }
+                                let local_env = LocalParamsEnv {
+                                    inner: env,
+                                    params: &bindings,
+                                };
+                                let v = eval_expr_with_env(&def.body, &local_env)?;
+                                v.as_f64().ok_or_else(|| CompileError::TypeMismatch {
+                                    expected: "Float".to_string(),
+                                    actual: v.type_name().to_string(),
+                                    span: def.span,
+                                })
+                            },
+                        )
+                    }) {
+                        Some(res) => res,
+                        None => Ok(target_val),
+                    }
+                }
+            }
             _ => Err(CompileError::Custom {
                 message: format!("Unexpanded node in expression: '{}'", n.name.as_str()),
                 span: n.span,
@@ -2342,17 +2741,18 @@ pub fn compute_active_guards(
     active_guards
 }
 
-struct FactoredEvalState<'a> {
+struct FactoredEvalState<'a, 't> {
     graph: &'a VariableGraph,
     factored: &'a FactoredSchedule,
     state_overrides: &'a HashMap<VarId, Value>,
+    transitions: Option<&'a RefCell<&'t mut TransitionStore>>,
     slots: Vec<Option<Value>>,
     active_arms: Vec<u16>,
     active_guards: Vec<bool>,
     active_arm_sym: Symbol,
 }
 
-impl<'a> FactoredEvalState<'a> {
+impl<'a, 't> FactoredEvalState<'a, 't> {
     fn eval_var(&mut self, var_idx: VarIndex) -> Result<(), CompileError> {
         let idx = var_idx.0 as usize;
         let guard_id = self
@@ -2381,6 +2781,9 @@ impl<'a> FactoredEvalState<'a> {
                     slots: &self.slots,
                     active_arms: &self.active_arms,
                     self_node: node.id.node,
+                    current_var: Some(node.id),
+                    transitions: self.transitions,
+                    transition_dt_us: 0,
                 },
             )?
         };
@@ -2523,10 +2926,11 @@ impl<'a> FactoredEvalState<'a> {
     }
 }
 
-fn evaluate_graph_factored(
-    graph: &VariableGraph,
-    factored: &FactoredSchedule,
-    state_overrides: &HashMap<VarId, Value>,
+fn evaluate_graph_factored<'a, 't>(
+    graph: &'a VariableGraph,
+    factored: &'a FactoredSchedule,
+    state_overrides: &'a HashMap<VarId, Value>,
+    transitions: Option<&'a RefCell<&'t mut TransitionStore>>,
 ) -> Result<HashMap<VarId, Value>, CompileError> {
     let num_vars = graph.var_nodes.len();
     let active_arms = vec![0u16; graph.match_sites.len()];
@@ -2537,6 +2941,7 @@ fn evaluate_graph_factored(
         graph,
         factored,
         state_overrides,
+        transitions,
         slots: vec![None; num_vars],
         active_arms,
         active_guards,
@@ -2556,11 +2961,13 @@ fn evaluate_graph_factored(
 
 /// In-place incremental evaluator over a `FactoredSchedule`: reads and writes directly into
 /// `current_values` for dirty variables only (zero O(V) cloning of untouched values).
-struct FactoredIncrState<'a> {
+struct FactoredIncrState<'a, 't> {
     graph: &'a VariableGraph,
     factored: &'a FactoredSchedule,
     state_overrides: &'a HashMap<VarId, Value>,
     current_values: &'a mut HashMap<VarId, Value>,
+    transitions: Option<&'a RefCell<&'t mut TransitionStore>>,
+    transition_dt_us: i64,
     active_arms: Vec<u16>,
     active_guards: Vec<bool>,
     active_arm_sym: Symbol,
@@ -2568,7 +2975,7 @@ struct FactoredIncrState<'a> {
     changed: HashSet<VarId>,
 }
 
-impl<'a> FactoredIncrState<'a> {
+impl<'a, 't> FactoredIncrState<'a, 't> {
     #[inline]
     fn eval_var(&mut self, var_idx: VarIndex) -> Result<(), CompileError> {
         let idx = var_idx.0 as usize;
@@ -2601,6 +3008,9 @@ impl<'a> FactoredIncrState<'a> {
                     values: self.current_values,
                     active_arms: &self.active_arms,
                     self_node: node.id.node,
+                    current_var: Some(node.id),
+                    transitions: self.transitions,
+                    transition_dt_us: self.transition_dt_us,
                 },
             )?
         };
@@ -2755,12 +3165,14 @@ impl<'a> FactoredIncrState<'a> {
     }
 }
 
-fn invalidate_and_reevaluate_factored(
-    graph: &VariableGraph,
-    factored: &FactoredSchedule,
-    current_values: &mut HashMap<VarId, Value>,
+fn invalidate_and_reevaluate_factored<'a, 't>(
+    graph: &'a VariableGraph,
+    factored: &'a FactoredSchedule,
+    current_values: &'a mut HashMap<VarId, Value>,
     dirty_roots: &[VarId],
-    state_overrides: &HashMap<VarId, Value>,
+    state_overrides: &'a HashMap<VarId, Value>,
+    transitions: Option<&'a RefCell<&'t mut TransitionStore>>,
+    transition_dt_us: i64,
 ) -> Result<HashSet<VarId>, CompileError> {
     let num_vars = graph.var_nodes.len();
     let mut dirty_mask = vec![false; num_vars];
@@ -2794,6 +3206,8 @@ fn invalidate_and_reevaluate_factored(
         factored,
         state_overrides,
         current_values,
+        transitions,
+        transition_dt_us,
         active_arms,
         active_guards,
         active_arm_sym: Symbol::new("__active_arm"),

@@ -275,7 +275,7 @@ fn parse_expr_param_def(cursor: &mut ParserCursor<'_>) -> Result<ParamDef, Parse
 
 fn expr_contains_non_value_node(expr: &Expr) -> bool {
     match expr {
-        Expr::Node(node) => !matches!(node.name.as_str(), "Timer" | "IndefiniteTimer"),
+        Expr::Node(node) => !matches!(node.name.as_str(), "Timer" | "IndefiniteTimer" | "Transition"),
         Expr::MemberAccess(m) => expr_contains_non_value_node(&m.target),
         Expr::Index(ix) => {
             expr_contains_non_value_node(&ix.target) || expr_contains_non_value_node(&ix.index)
@@ -581,7 +581,7 @@ fn parse_expr_def(cursor: &mut ParserCursor<'_>) -> Result<Expr, ParseError> {
                 });
             }
             Some((Token::Ident(ref n), id_span))
-                if !matches!(n.as_str(), "Expr" | "Timer" | "IndefiniteTimer") =>
+                if !matches!(n.as_str(), "Expr" | "Timer" | "IndefiniteTimer" | "Transition") =>
             {
                 return Err(ParseError::Custom {
                     message: format!(

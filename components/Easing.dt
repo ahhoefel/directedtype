@@ -1,0 +1,30 @@
+// DirectedType Standard Library: Easing Curves
+// Reusable `\Expr(t: Float) -> Float` timing functions for `\Transition(target, duration, easing)`.
+
+\let linear: Expr = \Expr(t: Float) {
+    t
+};
+
+\let ease: Expr = \Expr(t: Float) {
+    cubic_bezier(0.25, 0.1, 0.25, 1.0, t)
+};
+
+\let ease_in: Expr = \Expr(t: Float) {
+    cubic_bezier(0.42, 0.0, 1.0, 1.0, t)
+};
+
+\let ease_out: Expr = \Expr(t: Float) {
+    cubic_bezier(0.0, 0.0, 0.58, 1.0, t)
+};
+
+\let ease_in_out: Expr = \Expr(t: Float) {
+    cubic_bezier(0.42, 0.0, 0.58, 1.0, t)
+};
+
+\let smoothstep: Expr = \Expr(t: Float) {
+    t * t * (3.0 - 2.0 * t)
+};
+
+\let back_out: Expr = \Expr(t: Float) {
+    cubic_bezier(0.34, 1.56, 0.64, 1.0, t)
+};

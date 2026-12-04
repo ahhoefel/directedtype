@@ -2567,6 +2567,22 @@ fn eval_sym_on_domain(
                 _ => with_val(SymVal::NonGeometric(format!("call to {}()", callee))),
             }
         }
+        Expr::Node(n) if n.name.as_str() == "Transition" => {
+            if let Some(target_port) = n.ports.iter().find(|p| p.name.as_str() == "target") {
+                eval_sym_on_domain(
+                    &target_port.expr,
+                    self_node,
+                    domain,
+                    cone_pos,
+                    sym_slots,
+                    graph,
+                    dpi,
+                    initial_values,
+                )
+            } else {
+                with_val(SymVal::NonGeometric("Transition missing target".to_string()))
+            }
+        }
         _ => with_val(SymVal::NonGeometric(
             "non-algebraic layout expression".to_string(),
         )),

@@ -1,6 +1,8 @@
 use crate::ast::{ComponentKey, Document};
 use crate::compiler::error::CompileError;
-use crate::compiler::eval::{evaluate_graph_with_state, invalidate_and_reevaluate};
+use crate::compiler::eval::{
+    evaluate_graph_with_transitions, invalidate_and_reevaluate_with_transitions,
+};
 use crate::compiler::expand::expand_document_with_options;
 use crate::compiler::verify::{verify_layout_assertions, AssertLevel, VerifyOptions, VerifyWarning};
 use crate::compiler::expanded::{ExpandedDocument, NodeId};
@@ -32,6 +34,7 @@ pub struct CompiledDocument {
     pub layout: ResolvedLayout,
     pub state_overrides: HashMap<VarId, Value>,
     pub active_timers: HashSet<VarId>,
+    pub transition_states: crate::compiler::transition::TransitionStore,
     pub instances: crate::component::InstanceManager,
     pub focused_node: Option<NodeId>,
     pub actions: Vec<crate::component::ContextAction>,
@@ -54,6 +57,7 @@ impl CompiledDocument {
             layout,
             state_overrides,
             active_timers,
+            transition_states: crate::compiler::transition::TransitionStore::new(),
             instances: crate::component::InstanceManager::new(),
             focused_node: None,
             actions: Vec::new(),
@@ -175,7 +179,13 @@ impl CompiledDocument {
         )?);
         let schedule = sort_graph(&graph)?;
         let state_overrides = HashMap::new();
-        let values = evaluate_graph_with_state(&graph, &schedule, &state_overrides)?;
+        let mut transition_states = crate::compiler::transition::TransitionStore::new();
+        let values = evaluate_graph_with_transitions(
+            &graph,
+            &schedule,
+            &state_overrides,
+            Some(&mut transition_states),
+        )?;
         let mut warnings = expanded.expand_warnings.clone();
         warnings.extend(verify_layout_assertions(
             &expanded,
@@ -197,6 +207,7 @@ impl CompiledDocument {
             layout,
             state_overrides,
             active_timers,
+            transition_states,
             instances: crate::component::InstanceManager::new(),
             focused_node: None,
             actions: Vec::new(),
@@ -473,12 +484,14 @@ impl CompiledDocument {
         }
 
         // 4. Incrementally re-evaluate downstream variables in the DAG
-        let changed = invalidate_and_reevaluate(
+        let changed = invalidate_and_reevaluate_with_transitions(
             &self.graph,
             &self.schedule,
             &mut self.layout.values,
             dirty_roots,
             &self.state_overrides,
+            Some(&mut self.transition_states),
+            0,
         )?;
 
         if changed.is_empty() {
@@ -560,24 +573,27 @@ impl CompiledDocument {
         }
     }
 
-    /// Returns `true` if there is at least one active fixed-length or indefinite timer in the document.
+    /// Returns `true` if there is at least one active timer or `\Transition` in the document.
     pub fn has_active_timers(&self) -> bool {
-        !self.active_timers.is_empty()
+        !self.active_timers.is_empty() || self.transition_states.has_active()
     }
 
-    /// Advances all active timers in the document by `dt_micros` microseconds (`1s = 1_000_000`, `1ms = 1_000`).
+    /// Advances all active timers and `\Transition` animations in the document by `dt_micros`
+    /// microseconds (`1s = 1_000_000`, `1ms = 1_000`).
     ///
     /// Fixed-length timers whose elapsed `time` reaches or exceeds `duration` automatically transition
     /// to `Value::Unset` and are removed from `active_timers`.
     /// All downstream DAG variables and layout nodes are incrementally re-evaluated.
     pub fn advance_timers(&mut self, dt_micros: i64) -> Result<HashSet<VarId>, CompileError> {
         let dt_us = dt_micros.max(0);
-        if self.active_timers.is_empty() || dt_us == 0 {
+        let active_transition_vars = self.transition_states.active_var_ids();
+        if (self.active_timers.is_empty() && active_transition_vars.is_empty()) || dt_us == 0 {
             return Ok(HashSet::new());
         }
 
         let timer_vars: Vec<VarId> = self.active_timers.iter().cloned().collect();
-        let mut mutated_vars = Vec::with_capacity(timer_vars.len());
+        let mut mutated_vars =
+            Vec::with_capacity(timer_vars.len() + active_transition_vars.len());
 
         for var_id in timer_vars {
             let current = self
@@ -627,18 +643,25 @@ impl CompiledDocument {
             }
         }
 
+        for var_id in active_transition_vars {
+            mutated_vars.push(var_id);
+        }
+
         if mutated_vars.is_empty() {
             return Ok(HashSet::new());
         }
 
-        let changed = invalidate_and_reevaluate(
+        let changed = invalidate_and_reevaluate_with_transitions(
             &self.graph,
             &self.schedule,
             &mut self.layout.values,
             &mutated_vars,
             &self.state_overrides,
+            Some(&mut self.transition_states),
+            dt_us,
         )?;
 
+        self.sync_active_timers(&changed);
         update_resolved_layout(&mut self.layout, &self.expanded, &changed);
         Ok(changed)
     }
@@ -737,12 +760,14 @@ impl CompiledDocument {
         self.layout.graph = Some(std::sync::Arc::clone(&self.graph));
 
         let dirty_roots = [width_id, height_id, right_id, bottom_id];
-        let changed = invalidate_and_reevaluate(
+        let changed = invalidate_and_reevaluate_with_transitions(
             &self.graph,
             &self.schedule,
             &mut self.layout.values,
             &dirty_roots,
             &self.state_overrides,
+            Some(&mut self.transition_states),
+            0,
         )?;
 
         self.sync_active_timers(&changed);
@@ -794,12 +819,14 @@ impl CompiledDocument {
         self.layout.graph = Some(std::sync::Arc::clone(&self.graph));
 
         let dirty_roots = [scroll_x_id, scroll_y_id];
-        let changed = invalidate_and_reevaluate(
+        let changed = invalidate_and_reevaluate_with_transitions(
             &self.graph,
             &self.schedule,
             &mut self.layout.values,
             &dirty_roots,
             &self.state_overrides,
+            Some(&mut self.transition_states),
+            0,
         )?;
 
         self.sync_active_timers(&changed);

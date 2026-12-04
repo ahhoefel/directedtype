@@ -9,6 +9,7 @@ pub mod paragraph_style;
 pub mod rect;
 pub mod text;
 pub mod timer;
+pub mod transition;
 pub mod window;
 
 use crate::ast::{
@@ -607,6 +608,12 @@ pub const ALL_SPECIAL_BUILTINS: &[&SpecialBuiltinSpec] = &[
     &pagination::PAGE_SPEC,
     &timer::TIMER_SPEC,
     &timer::INDEFINITE_TIMER_SPEC,
+    &transition::TRANSITION_CURVE_DISTANCE_SPEC,
+    &transition::TRANSITION_CURVE_FLOAT_SPEC,
+    &transition::TRANSITION_CURVE_COLOR_SPEC,
+    &transition::TRANSITION_SPRING_DISTANCE_SPEC,
+    &transition::TRANSITION_SPRING_FLOAT_SPEC,
+    &transition::TRANSITION_SPRING_COLOR_SPEC,
 ];
 
 /// Maps a canonical type name used in `SpecialBuiltinSpec` tables to its `StaticType`.
@@ -622,6 +629,8 @@ pub(in crate::compiler::expand) fn static_type_from_canonical_name(ty: &str) -> 
         "Boolean" => StaticType::Boolean,
         "Color" => StaticType::Color,
         "Handler" => StaticType::Handler,
+        "Expr" | "Expression" => StaticType::Expr,
+        "InterruptMode" => StaticType::Enum("InterruptMode".to_string()),
         "Timer" => StaticType::Timer,
         "IndefiniteTimer" => StaticType::IndefiniteTimer,
         other => StaticType::Node(other.to_string()),
@@ -691,6 +700,7 @@ pub fn register_builtin_enums_and_components(
     for prim in ALL_BUILTINS {
         prim.register_types(enums, registry, span);
     }
+    transition::register_transition_types(enums, span);
 }
 
 /// Returns the canonical names of all compiler built-in primitives (excluding the internal
@@ -1051,21 +1061,23 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                 env_clone.insert("font".to_string(), EnvEntry::Bound(font_expr.clone()));
             }
         }
-        if self.primitive.name() != "Clip"
-            && self.primitive.scope_ports().iter().any(|p| p == "clip")
-        {
-            let env_clone = custom_env_scope.get_or_insert_with(|| self.ctx.env_scope.clone());
-            env_clone.insert(
-                "clip".to_string(),
-                EnvEntry::Bound(Expr::MemberAccess(MemberAccessExpr {
-                    target: std::sync::Arc::new(Expr::Ident(Ident::from_node(
-                        self.node_id,
-                        self.elem.span,
-                    ))),
-                    member: Ident::new("clip", self.elem.span),
-                    span: self.elem.span,
-                })),
-            );
+        if self.primitive.name() != "Clip" {
+            if let Some(clip_port) = self.elem.ports.iter().find(|p| p.name.as_str() == "clip") {
+                let lexical_borrow = self.ctx.lexical_scope.borrow();
+                let scope_ctx = ScopeContext::from_element(
+                    self.node_id,
+                    self.ctx,
+                    &self.doc.nodes,
+                    &lexical_borrow,
+                    self.node_fonts,
+                    &self.child_ids,
+                );
+                if let Ok(rewritten_clip) = rewrite_expr(&clip_port.expr, &scope_ctx) {
+                    let env_clone =
+                        custom_env_scope.get_or_insert_with(|| self.ctx.env_scope.clone());
+                    env_clone.insert("clip".to_string(), EnvEntry::Bound(rewritten_clip));
+                }
+            }
         }
         let content_env_scope: &HashMap<String, EnvEntry> =
             custom_env_scope.as_ref().unwrap_or(self.ctx.env_scope);

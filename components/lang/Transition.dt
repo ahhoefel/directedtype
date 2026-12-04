@@ -1,0 +1,50 @@
+// DirectedType Built-In Value Node: Transition
+// Declaratively animates any reactive `Distance`, `Float`, or `Color` target value using either
+// a generic `\Expr(t: Float)` timing curve (with proportional or fixed interruption) or a
+// velocity-preserving damped harmonic oscillator spring (`bounce` in `(-1.0, 1.0)`).
+
+\Enum InterruptMode {
+    Proportional,
+    Fixed,
+}
+
+// 1. Curve Overloads: generic easing via `\Expr(t: Float) -> Float`
+\BuiltIn Transition(
+    target: Distance,
+    duration: Duration,
+    easing: Expr,
+    interrupt: InterruptMode = InterruptMode.Proportional
+) {}
+
+\BuiltIn Transition(
+    target: Float,
+    duration: Duration,
+    easing: Expr,
+    interrupt: InterruptMode = InterruptMode.Proportional
+) {}
+
+\BuiltIn Transition(
+    target: Color,
+    duration: Duration,
+    easing: Expr,
+    interrupt: InterruptMode = InterruptMode.Proportional
+) {}
+
+// 2. Spring Overloads: velocity-preserving damped harmonic oscillator (SwiftUI duration + bounce model)
+\BuiltIn Transition(
+    target: Distance,
+    duration: Duration,
+    bounce: Float
+) {}
+
+\BuiltIn Transition(
+    target: Float,
+    duration: Duration,
+    bounce: Float
+) {}
+
+\BuiltIn Transition(
+    target: Color,
+    duration: Duration,
+    bounce: Float
+) {}

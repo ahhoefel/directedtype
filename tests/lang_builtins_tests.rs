@@ -325,129 +325,135 @@ fn test_components_lang_matches_compiler_builtins_without_drift() {
         BuiltinChildren::Multiple => ChildrenCardinality::Multiple,
     };
 
-    // 2. Special non-primitive built-ins (Window, Page, Timer, IndefiniteTimer):
-    //    Check exact bidirectional parity between each SpecialBuiltinSpec and components/lang/<Name>.dt.
+    // 2. Special non-primitive built-ins (Window, Page, Timer, IndefiniteTimer, Transition):
+    //    Check exact bidirectional parity between each SpecialBuiltinSpec group and components/lang/<Name>.dt.
     const IMPLICIT_SPATIAL_ALIASES: &[&str] = &["left", "top", "right", "bottom"];
+    let mut special_groups: HashMap<&str, Vec<&directedtype::compiler::expand::builtins::SpecialBuiltinSpec>> =
+        HashMap::new();
     for spec in ALL_SPECIAL_BUILTINS {
-        let overloads = lang_comps.get(spec.name).unwrap_or_else(|| {
+        special_groups.entry(spec.name).or_default().push(*spec);
+    }
+    for (spec_name, specs) in &special_groups {
+        let overloads = lang_comps.get(*spec_name).unwrap_or_else(|| {
             panic!(
                 "Special built-in '{}' is missing from components/lang/",
-                spec.name
+                spec_name
             )
         });
         assert_eq!(
             overloads.len(),
-            1,
-            "Expected single overload for special built-in '{}'",
-            spec.name
+            specs.len(),
+            "Overload count drifted for special built-in '{}'",
+            spec_name
         );
-        let ov = &overloads[0];
 
-        // Children cardinality parity for special built-ins
-        let doc_comp = catalog_comps[spec.name];
-        for (oi, doc_ov) in doc_comp.overloads.iter().enumerate() {
+        let doc_comp = catalog_comps[*spec_name];
+        for (oi, (spec, ov)) in specs.iter().zip(overloads.iter()).enumerate() {
+            // Children cardinality parity for special built-ins
             assert_eq!(
-                doc_ov.children_cardinality,
+                doc_comp.overloads[oi].children_cardinality,
                 to_doc_cardinality(spec.children),
                 "Children cardinality drifted for special built-in '{}'[{}]",
                 spec.name,
                 oi
             );
-        }
 
-        // Accepted input ports: exact 1-to-1 match (name + type)
-        let compiler_params: HashMap<&str, &str> = spec.accepted_ports.iter().copied().collect();
-        let mut doc_params: HashMap<&str, &str> = HashMap::new();
-        for p in &ov.params {
-            let ty = p
-                .type_annotation
-                .as_ref()
-                .map(|t| t.name.as_str())
-                .unwrap_or_else(|| {
-                    panic!(
-                        "components/lang/{}.dt param '{}' missing type annotation",
-                        spec.name,
-                        p.name.as_str()
-                    )
-                });
-            doc_params.insert(p.name.as_str(), ty);
-        }
-        assert_eq!(
-            doc_params, compiler_params,
-            "Accepted parameters drifted for special built-in '{}'",
-            spec.name
-        );
-
-        // Required parameters parity for special built-ins
-        let compiler_req: HashSet<&str> = spec.required_ports.iter().copied().collect();
-        let doc_req: HashSet<&str> = ov
-            .params
-            .iter()
-            .filter(|p| !p.is_env && p.default_edge.is_none())
-            .map(|p| p.name.as_str())
-            .collect();
-        assert_eq!(
-            doc_req, compiler_req,
-            "Required parameters drifted for special built-in '{}'",
-            spec.name
-        );
-
-        // Default values parity for special built-ins
-        let compiler_defaults: HashMap<&str, BuiltinDefault> =
-            spec.default_ports.iter().copied().collect();
-        let mut doc_default_names: HashSet<&str> = HashSet::new();
-        for p in &ov.params {
-            if !p.is_env {
-                if let Some(ref def_expr) = p.default_edge {
-                    let pname = p.name.as_str();
-                    doc_default_names.insert(pname);
-                    let expected = compiler_defaults.get(pname).unwrap_or_else(|| {
-                        panic!(
-                            "components/lang/{}.dt gives default '{}' for '{pname}', but {}::default_ports has no entry",
-                            spec.name, def_expr, spec.name
-                        )
-                    });
-                    assert_default_expr_matches(spec.name, pname, def_expr, *expected);
-                }
-            }
-        }
-        let expected_default_names: HashSet<&str> = compiler_defaults.keys().copied().collect();
-        assert_eq!(
-            doc_default_names, expected_default_names,
-            "Optional default parameter set drifted for special built-in '{}'",
-            spec.name
-        );
-
-        // Read-only output ports: exact 1-to-1 match against \alias declarations
-        // (excluding implicit spatial aliases left/top/right/bottom and ports already in accepted_ports).
-        let compiler_outputs: HashMap<&str, &str> = spec
-            .output_ports
-            .iter()
-            .copied()
-            .filter(|(p, _)| !IMPLICIT_SPATIAL_ALIASES.contains(p) && !compiler_params.contains_key(p))
-            .collect();
-        let mut doc_aliases: HashMap<&str, &str> = HashMap::new();
-        for item in &ov.body {
-            if let ContentItem::Alias(a) = item {
-                let ty = a
+            // Accepted input ports: exact 1-to-1 match (name + type)
+            let compiler_params: HashMap<&str, &str> = spec.accepted_ports.iter().copied().collect();
+            let mut doc_params: HashMap<&str, &str> = HashMap::new();
+            for p in &ov.params {
+                let ty = p
                     .type_annotation
                     .as_ref()
                     .map(|t| t.name.as_str())
                     .unwrap_or_else(|| {
                         panic!(
-                            "components/lang/{}.dt alias '{}' missing type annotation",
+                            "components/lang/{}.dt[{}] param '{}' missing type annotation",
                             spec.name,
-                            a.name.as_str()
+                            oi,
+                            p.name.as_str()
                         )
                     });
-                doc_aliases.insert(a.name.as_str(), ty);
+                doc_params.insert(p.name.as_str(), ty);
             }
+            assert_eq!(
+                doc_params, compiler_params,
+                "Accepted parameters drifted for special built-in '{}'[{}]",
+                spec.name, oi
+            );
+
+            // Required parameters parity for special built-ins
+            let compiler_req: HashSet<&str> = spec.required_ports.iter().copied().collect();
+            let doc_req: HashSet<&str> = ov
+                .params
+                .iter()
+                .filter(|p| !p.is_env && p.default_edge.is_none())
+                .map(|p| p.name.as_str())
+                .collect();
+            assert_eq!(
+                doc_req, compiler_req,
+                "Required parameters drifted for special built-in '{}'[{}]",
+                spec.name, oi
+            );
+
+            // Default values parity for special built-ins
+            let compiler_defaults: HashMap<&str, BuiltinDefault> =
+                spec.default_ports.iter().copied().collect();
+            let mut doc_default_names: HashSet<&str> = HashSet::new();
+            for p in &ov.params {
+                if !p.is_env {
+                    if let Some(ref def_expr) = p.default_edge {
+                        let pname = p.name.as_str();
+                        doc_default_names.insert(pname);
+                        let expected = compiler_defaults.get(pname).unwrap_or_else(|| {
+                            panic!(
+                                "components/lang/{}.dt[{}] gives default '{}' for '{pname}', but {}::default_ports has no entry",
+                                spec.name, oi, def_expr, spec.name
+                            )
+                        });
+                        assert_default_expr_matches(spec.name, pname, def_expr, *expected);
+                    }
+                }
+            }
+            let expected_default_names: HashSet<&str> = compiler_defaults.keys().copied().collect();
+            assert_eq!(
+                doc_default_names, expected_default_names,
+                "Optional default parameter set drifted for special built-in '{}'[{}]",
+                spec.name, oi
+            );
+
+            // Read-only output ports: exact 1-to-1 match against \alias declarations
+            // (excluding implicit spatial aliases left/top/right/bottom and ports already in accepted_ports).
+            let compiler_outputs: HashMap<&str, &str> = spec
+                .output_ports
+                .iter()
+                .copied()
+                .filter(|(p, _)| !IMPLICIT_SPATIAL_ALIASES.contains(p) && !compiler_params.contains_key(p))
+                .collect();
+            let mut doc_aliases: HashMap<&str, &str> = HashMap::new();
+            for item in &ov.body {
+                if let ContentItem::Alias(a) = item {
+                    let ty = a
+                        .type_annotation
+                        .as_ref()
+                        .map(|t| t.name.as_str())
+                        .unwrap_or_else(|| {
+                            panic!(
+                                "components/lang/{}.dt[{}] alias '{}' missing type annotation",
+                                spec.name,
+                                oi,
+                                a.name.as_str()
+                            )
+                        });
+                    doc_aliases.insert(a.name.as_str(), ty);
+                }
+            }
+            assert_eq!(
+                doc_aliases, compiler_outputs,
+                "Output aliases drifted for special built-in '{}'[{}]",
+                spec.name, oi
+            );
         }
-        assert_eq!(
-            doc_aliases, compiler_outputs,
-            "Output aliases drifted for special built-in '{}'",
-            spec.name
-        );
     }
 
     // Verify `populate_page_ports` populates the exact 1-to-1 key set declared in `PAGE_SPEC.output_ports`.

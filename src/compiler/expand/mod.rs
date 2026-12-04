@@ -267,18 +267,30 @@ fn validate_top_level_type_annotations(
 }
 
 pub(super) fn is_value_node_name(name: &str) -> bool {
-    matches!(name, "Timer" | "IndefiniteTimer")
+    matches!(name, "Timer" | "IndefiniteTimer" | "Transition")
 }
 
 pub(super) fn expr_contains_timer(expr: &Expr) -> bool {
     match expr {
-        Expr::Node(elem) => is_value_node_name(elem.name.as_str()),
+        Expr::Node(elem) => {
+            is_value_node_name(elem.name.as_str())
+                || elem.ports.iter().any(|p| expr_contains_timer(&p.expr))
+        }
         Expr::Paren(inner, _) => expr_contains_timer(inner),
         Expr::Unary(u) => expr_contains_timer(&u.operand),
+        Expr::Binary(b) => expr_contains_timer(&b.left) || expr_contains_timer(&b.right),
         Expr::Ternary(t) => {
             expr_contains_timer(&t.condition)
                 || expr_contains_timer(&t.then_expr)
                 || expr_contains_timer(&t.else_expr)
+        }
+        Expr::Call(c) => c.args.iter().any(expr_contains_timer),
+        Expr::MethodCall(mc) => {
+            expr_contains_timer(&mc.target) || mc.args.iter().any(expr_contains_timer)
+        }
+        Expr::Match(m) => {
+            m.scrutinee.as_deref().is_some_and(expr_contains_timer)
+                || m.arms.iter().any(|arm| expr_contains_timer(&arm.body))
         }
         _ => false,
     }

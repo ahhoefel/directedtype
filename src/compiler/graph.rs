@@ -1196,6 +1196,11 @@ fn collect_dependencies(expr: &Expr, owner_node: NodeId, out: &mut Vec<VarId>) {
         Expr::Node(n) => {
             for port in &n.ports {
                 collect_dependencies(&port.expr, owner_node, out);
+                if n.name.as_str() == "Transition" {
+                    if let Expr::ExprDef(def) = &port.expr {
+                        collect_dependencies(&def.body, owner_node, out);
+                    }
+                }
             }
         }
         Expr::SlotMux(m) => {
