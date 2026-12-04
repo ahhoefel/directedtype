@@ -128,6 +128,9 @@ pub fn build_single_page_scene(compiled: &CompiledDocument, options: &PdfOptions
         .unwrap_or(0.0);
 
     for node in &layout.nodes {
+        if !node.active {
+            continue;
+        }
         max_w = max_w.max(node.rect.x + node.rect.width);
         max_h = max_h.max(node.rect.y + node.rect.height);
     }
@@ -232,11 +235,12 @@ pub fn compile_document_to_pdf<R: FileResolver>(
     let mut dom = crate::dom::Dom::from_document_with_window(doc, win_w, win_h)?;
     dom.prepare_with_resolver(base_dir, resolver, Some(registry))?;
     let prepared_doc = dom.to_document()?;
-    let compiled = CompiledDocument::compile_with_registry_and_options(
+    let compiled = CompiledDocument::compile_with_registry_options_and_print(
         &prepared_doc,
         win_w,
         win_h,
         72.0,
+        true,
         base_dir,
         resolver,
         registry,

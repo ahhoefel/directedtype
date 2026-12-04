@@ -482,6 +482,7 @@ pub(in crate::compiler::expand) fn push_implicit_nonneg_asserts(
             )),
             span,
             is_implicit: true,
+            guard: state.doc.active_expand_guard,
         });
     }
 }
@@ -510,6 +511,7 @@ pub(in crate::compiler::expand) fn eval_or_defer_assert_directive(
             message: assert_dir.message.clone(),
             span: assert_dir.span,
             is_implicit: false,
+            guard: crate::compiler::match_graph::GuardId::UNCONDITIONAL,
         });
         return Ok(());
     }
@@ -552,6 +554,7 @@ pub(in crate::compiler::expand) fn eval_or_defer_assert_directive(
                 message: assert_dir.message.clone(),
                 span: assert_dir.span,
                 is_implicit: false,
+                guard: crate::compiler::match_graph::GuardId::UNCONDITIONAL,
             });
             Ok(())
         }
@@ -1105,6 +1108,10 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                         self.just_expanded_zero_width_deposit = false;
                         self.expand_content_children(dir, content_env_scope)?;
                     }
+                    ContentItem::Match(smatch) => {
+                        self.just_expanded_zero_width_deposit = false;
+                        self.expand_content_match(smatch, content_env_scope)?;
+                    }
                 }
             }
         }
@@ -1296,6 +1303,101 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
             &mut self.inline_boxes,
             true,
         );
+        Ok(())
+    }
+
+    fn expand_content_match(
+        &mut self,
+        smatch: &crate::ast::StructuralMatchNode,
+        content_env_scope: &HashMap<String, EnvEntry>,
+    ) -> Result<(), CompileError> {
+        let header = {
+            let scope_borrow = self.ctx.lexical_scope.borrow();
+            let scope_ctx = ScopeContext::from_element(
+                self.node_id,
+                self.ctx,
+                &self.doc.nodes,
+                &scope_borrow,
+                self.node_fonts,
+                &self.child_ids,
+            )
+            .with_env_scope(content_env_scope);
+            super::structural_match::rewrite_match_header(smatch, &scope_ctx)?
+        };
+        let analyzed = super::structural_match::analyze_match_site(
+            smatch,
+            header,
+            self.ctx.enums,
+            self.doc,
+            Some(self.node_id),
+        )?;
+
+        if let Some(single_ast_idx) = analyzed.specialized_single_arm {
+            for item in &smatch.arms[single_ast_idx].body {
+                match item {
+                    ContentItem::Node(n) => self.expand_content_node(n, content_env_scope)?,
+                    ContentItem::Let(l) => self.expand_content_let(l, content_env_scope)?,
+                    ContentItem::Children(d) => self.expand_content_children(d, content_env_scope)?,
+                    ContentItem::Match(nested) => {
+                        self.expand_content_match(nested, content_env_scope)?
+                    }
+                    _ => {}
+                }
+            }
+            return Ok(());
+        }
+
+        let prev_before = self.last_child_id;
+        let mut arm_roots = Vec::with_capacity(analyzed.reachable_arms.len());
+        for &(ast_idx, arm_id, arm_guard) in &analyzed.reachable_arms {
+            let saved_guard = self.doc.active_expand_guard;
+            self.doc.active_expand_guard = arm_guard;
+            let start_node_idx = self.doc.nodes.len();
+            let start_children_len = self.child_ids.len();
+            let saved_last = self.last_child_id;
+            self.last_child_id = prev_before;
+
+            let mut res = Ok(());
+            for item in &smatch.arms[ast_idx].body {
+                let r = match item {
+                    ContentItem::Node(n) => self.expand_content_node(n, content_env_scope),
+                    ContentItem::Let(l) => self.expand_content_let(l, content_env_scope),
+                    ContentItem::Children(d) => self.expand_content_children(d, content_env_scope),
+                    ContentItem::Match(nested) => {
+                        self.expand_content_match(nested, content_env_scope)
+                    }
+                    _ => Ok(()),
+                };
+                if let Err(e) = r {
+                    res = Err(e);
+                    break;
+                }
+            }
+            self.doc.active_expand_guard = saved_guard;
+            self.last_child_id = saved_last;
+            res?;
+
+            super::structural_match::stamp_arm_nodes_guard(
+                self.doc,
+                start_node_idx,
+                analyzed.parent_guard,
+                arm_guard,
+            );
+            let emitted: Vec<NodeId> = self.child_ids[start_children_len..].to_vec();
+            arm_roots.push((arm_id, emitted));
+        }
+
+        super::structural_match::wire_match_slot_ports(
+            self.doc,
+            analyzed.site_id,
+            analyzed.slot_node_id,
+            &arm_roots,
+            prev_before,
+            false,
+            smatch.span,
+        )?;
+        self.child_ids.push(analyzed.slot_node_id);
+        self.last_child_id = Some(analyzed.slot_node_id);
         Ok(())
     }
 

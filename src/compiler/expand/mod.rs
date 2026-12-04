@@ -5,6 +5,7 @@ pub mod component;
 pub mod context;
 pub mod rewrite;
 pub mod schema;
+pub mod structural_match;
 pub mod text_flow;
 pub mod typecheck;
 
@@ -207,6 +208,17 @@ fn validate_top_level_type_annotations(
                     Some(LetValue::Expr(e)) => {
                         typecheck::validate_expr_type_annotations(e, enums, registry)?;
                     }
+                    Some(LetValue::Match(m)) => {
+                        if let Some(s) = &m.scrutinee {
+                            typecheck::validate_expr_type_annotations(s, enums, registry)?;
+                        }
+                        for arm in &m.arms {
+                            if let MatchPattern::Condition(c) = &arm.pattern {
+                                typecheck::validate_expr_type_annotations(c, enums, registry)?;
+                            }
+                            validate_content_items_type_annotations(&arm.body, enums, registry)?;
+                        }
+                    }
                     None => {}
                 }
             }
@@ -236,6 +248,17 @@ fn validate_top_level_type_annotations(
             }
             Item::Assert(a) => {
                 typecheck::validate_expr_type_annotations(&a.condition, enums, registry)?;
+            }
+            Item::Match(m) => {
+                if let Some(s) = &m.scrutinee {
+                    typecheck::validate_expr_type_annotations(s, enums, registry)?;
+                }
+                for arm in &m.arms {
+                    if let MatchPattern::Condition(c) = &arm.pattern {
+                        typecheck::validate_expr_type_annotations(c, enums, registry)?;
+                    }
+                    validate_content_items_type_annotations(&arm.body, enums, registry)?;
+                }
             }
             _ => {}
         }
@@ -600,7 +623,35 @@ fn expand_top_level_items(
                         node_fonts.insert(root_id, root_id);
                     }
                 }
+                Some(LetValue::Match(m)) => {
+                    structural_match::expand_top_level_structural_match(
+                        m,
+                        Some((&let_binding.name, let_binding.type_annotation.as_ref())),
+                        window_scope_ports,
+                        enums,
+                        registry,
+                        global_scope,
+                        global_env_scope,
+                        expanded_doc,
+                        node_fonts,
+                        &mut last_root_id,
+                    )?;
+                }
             },
+            Item::Match(m) => {
+                structural_match::expand_top_level_structural_match(
+                    m,
+                    None,
+                    window_scope_ports,
+                    enums,
+                    registry,
+                    global_scope,
+                    global_env_scope,
+                    expanded_doc,
+                    node_fonts,
+                    &mut last_root_id,
+                )?;
+            }
             Item::Component(_)
             | Item::State(_)
             | Item::Use(_)
@@ -767,8 +818,10 @@ fn elem_has_dom_node_ref(elem: &ElementNode) -> bool {
                 ContentItem::Let(l) => match &l.value {
                     Some(LetValue::Expr(e)) => expr_has_dom_node_ref(e),
                     Some(LetValue::Node(e)) => elem_has_dom_node_ref(e),
+                    Some(LetValue::Match(m)) => structural_match_has_dom_node_ref(m),
                     None => false,
                 },
+                ContentItem::Match(m) => structural_match_has_dom_node_ref(m),
                 ContentItem::Alias(a) => a.value.as_ref().is_some_and(expr_has_dom_node_ref),
                 ContentItem::State(s) => s.default.as_ref().is_some_and(expr_has_dom_node_ref),
                 ContentItem::Env(e) => e.value.as_ref().is_some_and(expr_has_dom_node_ref),
@@ -809,8 +862,32 @@ fn expr_has_dom_node_ref(expr: &Expr) -> bool {
                         || expr_has_dom_node_ref(&arm.body)
                 })
         }
+        Expr::SlotMux(m) => m.arms.iter().any(|(_, e)| expr_has_dom_node_ref(e)),
         Expr::Literal(_) | Expr::Ident(_) => false,
     }
+}
+
+fn structural_match_has_dom_node_ref(m: &StructuralMatchNode) -> bool {
+    m.scrutinee.as_ref().is_some_and(expr_has_dom_node_ref)
+        || m.arms.iter().any(|arm| {
+            matches!(&arm.pattern, MatchPattern::Condition(c) if expr_has_dom_node_ref(c))
+                || arm.body.iter().any(|item| match item {
+                    ContentItem::Node(e) => elem_has_dom_node_ref(e),
+                    ContentItem::Children(ch) => ch.ports.iter().any(|p| expr_has_dom_node_ref(&p.expr)),
+                    ContentItem::Let(l) => match &l.value {
+                        Some(LetValue::Expr(e)) => expr_has_dom_node_ref(e),
+                        Some(LetValue::Node(e)) => elem_has_dom_node_ref(e),
+                        Some(LetValue::Match(nm)) => structural_match_has_dom_node_ref(nm),
+                        None => false,
+                    },
+                    ContentItem::Match(nm) => structural_match_has_dom_node_ref(nm),
+                    ContentItem::Alias(a) => a.value.as_ref().is_some_and(expr_has_dom_node_ref),
+                    ContentItem::State(s) => s.default.as_ref().is_some_and(expr_has_dom_node_ref),
+                    ContentItem::Env(e) => e.value.as_ref().is_some_and(expr_has_dom_node_ref),
+                    ContentItem::Assert(a) => expr_has_dom_node_ref(&a.condition),
+                    ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => false,
+                })
+        })
 }
 
 fn lower_dom_node_refs_in_owned_child(
@@ -847,8 +924,10 @@ fn lower_dom_node_refs_in_content_items(
             ContentItem::Let(l) => match &mut l.value {
                 Some(LetValue::Expr(e)) => lower_dom_node_refs_in_expr(e, handles)?,
                 Some(LetValue::Node(e)) => lower_dom_node_refs_in_element(e, handles)?,
+                Some(LetValue::Match(m)) => lower_dom_node_refs_in_structural_match(m, handles)?,
                 None => {}
             },
+            ContentItem::Match(m) => lower_dom_node_refs_in_structural_match(m, handles)?,
             ContentItem::Alias(a) => {
                 if let Some(val) = &mut a.value {
                     lower_dom_node_refs_in_expr(val, handles)?;
@@ -958,8 +1037,31 @@ fn lower_dom_node_refs_in_expr(
             }
             Ok(())
         }
+        Expr::SlotMux(m) => {
+            let m = std::sync::Arc::make_mut(m);
+            for (_, e) in &mut m.arms {
+                lower_dom_node_refs_in_expr(std::sync::Arc::make_mut(e), handles)?;
+            }
+            Ok(())
+        }
         Expr::Literal(_) | Expr::Ident(_) => Ok(()),
     }
+}
+
+fn lower_dom_node_refs_in_structural_match(
+    m: &mut StructuralMatchNode,
+    handles: &HashMap<crate::dom::NodeHandle, NodeId>,
+) -> Result<(), CompileError> {
+    if let Some(s) = &mut m.scrutinee {
+        lower_dom_node_refs_in_expr(s, handles)?;
+    }
+    for arm in &mut m.arms {
+        if let MatchPattern::Condition(c) = &mut arm.pattern {
+            lower_dom_node_refs_in_expr(c, handles)?;
+        }
+        lower_dom_node_refs_in_content_items(&mut arm.body, handles)?;
+    }
+    Ok(())
 }
 
 #[inline(never)]
@@ -973,6 +1075,7 @@ fn init_and_push_expanded_node(
     let node_id = NodeId(doc.nodes.len());
     let unmangled_elem_name = crate::compiler::graph::unmangle_component_name(elem.name.as_str());
     let mut expanded = ExpandedNode::new(node_id, unmangled_elem_name, elem.span);
+    expanded.guard = doc.active_expand_guard;
     expanded.handle = elem.handle;
     if let Some(h) = elem.handle {
         doc.dom_handles.entry(h).or_insert(node_id);
@@ -1254,6 +1357,18 @@ fn resolve_and_preload_expr_paths<R: crate::compiler::module::FileResolver>(
             }
             Ok(())
         }
+        Expr::SlotMux(m) => {
+            let m_mut = std::sync::Arc::make_mut(m);
+            for (_, e) in &mut m_mut.arms {
+                resolve_and_preload_expr_paths(
+                    std::sync::Arc::make_mut(e),
+                    store,
+                    base_dir,
+                    resolver,
+                )?;
+            }
+            Ok(())
+        }
         Expr::ExprDef(def) => {
             let def_mut = std::sync::Arc::make_mut(def);
             for param in &mut def_mut.params {
@@ -1323,6 +1438,21 @@ fn resolve_and_preload_elem_paths<R: crate::compiler::module::FileResolver>(
                         resolve_and_preload_expr_paths(e, store, base_dir, resolver)?;
                         if is_path {
                             revert_resolved_path_literals_to_string(e);
+                        }
+                    }
+                    Some(LetValue::Match(m)) => {
+                        if let Some(s) = &mut m.scrutinee {
+                            resolve_and_preload_expr_paths(s, store, base_dir, resolver)?;
+                        }
+                        for arm in &mut m.arms {
+                            if let MatchPattern::Condition(c) = &mut arm.pattern {
+                                resolve_and_preload_expr_paths(c, store, base_dir, resolver)?;
+                            }
+                            for sub in &mut arm.body {
+                                if let ContentItem::Node(n) = sub {
+                                    resolve_and_preload_elem_paths(n, registry, store, base_dir, resolver)?;
+                                }
+                            }
                         }
                     }
                     None => {}

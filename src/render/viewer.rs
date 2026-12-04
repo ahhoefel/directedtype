@@ -1329,7 +1329,7 @@ impl ViewerApp {
         let mut focusable = Vec::new();
         let layout = self.layout();
         for node in &layout.nodes {
-            if node.id.is_window() {
+            if !node.active || node.id.is_window() {
                 continue;
             }
 

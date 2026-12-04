@@ -86,6 +86,9 @@ pub fn index_anchors(pages: &[PageScene]) -> AnchorIndex {
         let layout = &page_scene.layout;
         let layout_key = Arc::as_ptr(layout) as usize;
         for node in &layout.nodes {
+            if !node.active {
+                continue;
+            }
             if let Some(included) = &page_scene.included_nodes {
                 if !included.contains(&node.id) {
                     continue;
@@ -204,6 +207,9 @@ pub fn emit_page_links(
     let scale = page_scene.dpi_scale as f64;
 
     for node in &layout.nodes {
+        if !node.active {
+            continue;
+        }
         if let Some(included) = &page_scene.included_nodes {
             if !included.contains(&node.id) {
                 continue;

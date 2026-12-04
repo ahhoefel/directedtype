@@ -5,7 +5,7 @@ use crate::compiler::expand::expand_document_with_options;
 use crate::compiler::verify::{verify_layout_assertions, AssertLevel, VerifyOptions, VerifyWarning};
 use crate::compiler::expanded::{ExpandedDocument, NodeId};
 use crate::compiler::graph::{
-    build_variable_graph_with_window_and_dpi, VarId, VariableGraph,
+    build_variable_graph_with_window_dpi_and_print, VarId, VariableGraph,
 };
 use crate::compiler::layout::{
     resolve_layout_with_graph, update_resolved_layout, ResolvedLayout, ResolvedNode,
@@ -139,19 +139,45 @@ impl CompiledDocument {
         resolver: &R,
         verify_options: &VerifyOptions,
     ) -> Result<Self, CompileError> {
+        Self::compile_with_options_and_print(
+            doc,
+            window_width,
+            window_height,
+            default_dpi,
+            false,
+            base_dir,
+            resolver,
+            verify_options,
+        )
+    }
+
+    /// Compiles an AST document with explicit window dimensions, default DPI, print flag, resolver, and verification options.
+    #[allow(clippy::too_many_arguments)]
+    pub fn compile_with_options_and_print<R: FileResolver>(
+        doc: &Document,
+        window_width: f64,
+        window_height: f64,
+        default_dpi: f64,
+        is_print: bool,
+        base_dir: &Path,
+        resolver: &R,
+        verify_options: &VerifyOptions,
+    ) -> Result<Self, CompileError> {
         let defer = verify_options.level == AssertLevel::Off || verify_options.non_fatal;
         let expanded =
             expand_document_with_options(doc, base_dir, resolver, default_dpi, defer)?;
-        let graph = std::sync::Arc::new(build_variable_graph_with_window_and_dpi(
+        let graph = std::sync::Arc::new(build_variable_graph_with_window_dpi_and_print(
             &expanded,
             window_width,
             window_height,
             default_dpi,
+            is_print,
         )?);
         let schedule = sort_graph(&graph)?;
         let state_overrides = HashMap::new();
         let values = evaluate_graph_with_state(&graph, &schedule, &state_overrides)?;
-        let warnings = verify_layout_assertions(
+        let mut warnings = expanded.expand_warnings.clone();
+        warnings.extend(verify_layout_assertions(
             &expanded,
             &graph,
             &schedule,
@@ -159,7 +185,7 @@ impl CompiledDocument {
             window_width,
             window_height,
             verify_options,
-        )?;
+        )?);
         let layout =
             resolve_layout_with_graph(&expanded, values, Some(std::sync::Arc::clone(&graph)));
         let active_timers = Self::collect_active_timers(&layout.values);
@@ -234,11 +260,38 @@ impl CompiledDocument {
         registry: &crate::component::ComponentRegistry,
         verify_options: &VerifyOptions,
     ) -> Result<Self, CompileError> {
-        let mut compiled = Self::compile_with_options(
+        Self::compile_with_registry_options_and_print(
             doc,
             window_width,
             window_height,
             default_dpi,
+            false,
+            base_dir,
+            resolver,
+            registry,
+            verify_options,
+        )
+    }
+
+    /// Compiles an AST document with explicit DPI, print flag, `ComponentRegistry`, and layout verification options.
+    #[allow(clippy::too_many_arguments)]
+    pub fn compile_with_registry_options_and_print<R: FileResolver>(
+        doc: &Document,
+        window_width: f64,
+        window_height: f64,
+        default_dpi: f64,
+        is_print: bool,
+        base_dir: &Path,
+        resolver: &R,
+        registry: &crate::component::ComponentRegistry,
+        verify_options: &VerifyOptions,
+    ) -> Result<Self, CompileError> {
+        let mut compiled = Self::compile_with_options_and_print(
+            doc,
+            window_width,
+            window_height,
+            default_dpi,
+            is_print,
             base_dir,
             resolver,
             verify_options,
@@ -258,6 +311,10 @@ impl CompiledDocument {
         let mut initial_mutations = Vec::new();
 
         for node in &self.expanded.nodes {
+            // Skip guarded branch nodes whose companion lives on a canonical App-State Host.
+            if node.state_host.is_some() || node.is_match_slot {
+                continue;
+            }
             if let Some(mut instance) =
                 registry.create_instance_for_node(&node.name, node.component_path.as_deref())
             {
@@ -310,6 +367,16 @@ impl CompiledDocument {
                     node: node_id,
                     span: Span::default(),
                 })?
+        };
+
+        // Route state mutations on guarded branch nodes to their canonical App-State Host.
+        let node_id = if !node_id.is_window() {
+            self.expanded
+                .get_node(node_id)
+                .and_then(|n| n.state_host)
+                .unwrap_or(node_id)
+        } else {
+            node_id
         };
 
         // 1. Verify that the variable is actually a declared state variable on the target
@@ -435,8 +502,27 @@ impl CompiledDocument {
 
         // 5. Update layout nodes and structured keys
         update_resolved_layout(&mut self.layout, &self.expanded, &changed);
+        self.sync_focus_across_state_host();
 
         Ok(changed)
+    }
+
+    fn sync_focus_across_state_host(&mut self) {
+        let Some(fid) = self.focused_node else {
+            return;
+        };
+        if self.layout.get_node(fid).is_some_and(|n| n.active) {
+            return;
+        }
+        let Some(host_id) = self.expanded.get_node(fid).and_then(|n| n.state_host) else {
+            return;
+        };
+        if let Some(next_active) = self.expanded.nodes.iter().find(|n| {
+            n.state_host == Some(host_id)
+                && self.layout.get_node(n.id).is_some_and(|rn| rn.active)
+        }) {
+            self.focused_node = Some(next_active.id);
+        }
     }
 
     /// Applies a batch of state mutations in a single incremental DAG re-evaluation pass.
@@ -583,9 +669,17 @@ impl CompiledDocument {
 
     /// Returns the active runtime value for a state variable (either overridden or initial).
     pub fn get_state(&self, node_id: NodeId, state_name: &str) -> Option<&Value> {
+        let canonical_id = if !node_id.is_window() {
+            self.expanded
+                .get_node(node_id)
+                .and_then(|n| n.state_host)
+                .unwrap_or(node_id)
+        } else {
+            node_id
+        };
         self.state_overrides
-            .get(&VarId::new(node_id, state_name))
-            .or_else(|| self.layout.get_value(node_id, state_name))
+            .get(&VarId::new(canonical_id, state_name))
+            .or_else(|| self.layout.get_value(canonical_id, state_name))
     }
 
     /// Updates the ambient window dimensions (`window.width`, `window.height`, `window.right`, `window.bottom`)
@@ -648,6 +742,7 @@ impl CompiledDocument {
         )?;
 
         update_resolved_layout(&mut self.layout, &self.expanded, &changed);
+        self.sync_focus_across_state_host();
 
         Ok(changed)
     }
@@ -797,7 +892,12 @@ impl CompiledDocument {
                 match &handler.target {
                     EventHandlerTarget::Component(target_id) => {
                         let target_node_id = *target_id;
-                        if let Some(component) = self.instances.get_mut(target_node_id) {
+                        let instance_node_id = self
+                            .expanded
+                            .get_node(target_node_id)
+                            .and_then(|n| n.state_host)
+                            .unwrap_or(target_node_id);
+                        if let Some(component) = self.instances.get_mut(instance_node_id) {
                             event.current_target = node_id;
 
                             let target_node = match self.layout.get_node(target_node_id) {
@@ -837,8 +937,13 @@ impl CompiledDocument {
                                         if (def_target_id, def_handler.method.as_str())
                                             != (target_node_id, handler.method.as_str())
                                         {
+                                            let def_instance_id = self
+                                                .expanded
+                                                .get_node(def_target_id)
+                                                .and_then(|n| n.state_host)
+                                                .unwrap_or(def_target_id);
                                             if let Some(def_comp) =
-                                                self.instances.get_mut(def_target_id)
+                                                self.instances.get_mut(def_instance_id)
                                             {
                                                 if let Some(def_node) =
                                                     self.layout.get_node(def_target_id)

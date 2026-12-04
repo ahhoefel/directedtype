@@ -96,6 +96,9 @@ fn assert_default_expr_matches(
                 Item::Let(l) => match l.value.as_ref().unwrap() {
                     directedtype::ast::LetValue::Expr(e) => e.clone(),
                     directedtype::ast::LetValue::Node(n) => Expr::Node(Box::new(n.clone())),
+                    directedtype::ast::LetValue::Match(m) => {
+                        panic!("Unexpected structural match for BuiltinDefault::Expr: {m:?}")
+                    }
                 },
                 other => panic!("Unexpected parsed item for BuiltinDefault::Expr: {other:?}"),
             };

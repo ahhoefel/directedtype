@@ -1,12 +1,13 @@
 use crate::ast::{
-    ChildrenDirective, ComponentKey, ContentItem, ElementNode, PortBinding,
+    ChildrenDirective, ComponentKey, ContentItem, ElementNode, PortBinding, StructuralMatchArm,
+    StructuralMatchNode,
 };
 use crate::error::ParseError;
 use crate::parser::component::{
     parse_alias_binding, parse_assert_directive, parse_env_binding, parse_let_binding, parse_state_binding,
 };
 use crate::parser::cursor::{ParserCursor, SlotMode};
-use crate::parser::expr::{parse_expr, parse_ident};
+use crate::parser::expr::{parse_expr, parse_ident, parse_match_pattern};
 use crate::span::Span;
 use crate::token::Token;
 
@@ -160,6 +161,144 @@ pub fn parse_children_directive(cursor: &mut ParserCursor<'_>) -> Result<Childre
     }
 }
 
+/// Parses a structural `\match [ scrutinee ] { pattern => body [,] ... }` directive.
+pub fn parse_structural_match(
+    cursor: &mut ParserCursor<'_>,
+    is_component_def: bool,
+    is_builtin_def: bool,
+) -> Result<StructuralMatchNode, ParseError> {
+    let slash_span = cursor.consume_token(&Token::Backslash)?;
+    let kw_ident = parse_ident(cursor)?;
+    if kw_ident.as_str() != "match" {
+        return Err(ParseError::UnexpectedToken {
+            expected: "'match' after '\\'".to_string(),
+            found: kw_ident.as_str().to_string(),
+            span: kw_ident.span,
+        });
+    }
+
+    let scrutinee = if matches!(cursor.peek_token()?, Some((Token::LBrace, _))) {
+        None
+    } else {
+        Some(parse_expr(cursor)?)
+    };
+
+    let open_brace_span = match cursor.peek_token()?.cloned() {
+        Some((Token::LBrace, _)) => cursor.consume_token(&Token::LBrace)?,
+        Some((other, span)) => {
+            return Err(ParseError::UnexpectedToken {
+                expected: "'{' to start \\match arms".to_string(),
+                found: other.to_string(),
+                span,
+            });
+        }
+        None => {
+            return Err(ParseError::UnexpectedEof {
+                expected: "'{' to start \\match arms".to_string(),
+                span: slash_span.merge(kw_ident.span),
+            });
+        }
+    };
+
+    let mut arms = Vec::new();
+    while let Some((tok, _)) = cursor.peek_token()?.cloned() {
+        if tok == Token::RBrace {
+            break;
+        }
+
+        let pattern = parse_match_pattern(cursor, scrutinee.is_some())?;
+        let pat_span = pattern.span();
+        match cursor.peek_token()?.cloned() {
+            Some((Token::FatArrow, _)) => {
+                cursor.consume_token(&Token::FatArrow)?;
+            }
+            Some((other, span)) => {
+                return Err(ParseError::UnexpectedToken {
+                    expected: "'=>' after \\match pattern".to_string(),
+                    found: other.to_string(),
+                    span,
+                });
+            }
+            None => {
+                return Err(ParseError::UnexpectedEof {
+                    expected: "'=>' after \\match pattern".to_string(),
+                    span: pat_span,
+                });
+            }
+        }
+
+        let (body, body_span) = if matches!(cursor.peek_token()?, Some((Token::LBrace, _))) {
+            let slot_mode = if is_component_def {
+                SlotMode::ComponentDef
+            } else {
+                SlotMode::ContentSlot
+            };
+            let slot = cursor.parse_content_slot_mode(slot_mode, |c| {
+                parse_content_item(c, is_component_def, is_builtin_def)
+            })?;
+            let s = slot.span;
+            (slot.items, s)
+        } else if matches!(cursor.peek_token()?, Some((Token::Backslash, _)))
+            && matches!(cursor.peek_nth(1)?, Some((Token::Ident(ref s), _)) if s == "match")
+        {
+            let nested = parse_structural_match(cursor, is_component_def, is_builtin_def)?;
+            let s = nested.span;
+            (vec![ContentItem::Match(nested)], s)
+        } else if matches!(cursor.peek_token()?, Some((Token::Backslash, _)))
+            && matches!(cursor.peek_nth(1)?, Some((Token::Children, _)))
+        {
+            let directive = parse_children_directive(cursor)?;
+            let s = directive.span;
+            (vec![ContentItem::Children(directive)], s)
+        } else {
+            let elem = parse_element_node(cursor)?;
+            let s = elem.span;
+            (vec![ContentItem::Node(elem)], s)
+        };
+
+        arms.push(StructuralMatchArm {
+            pattern,
+            body,
+            span: pat_span.merge(body_span),
+        });
+
+        // Optional comma separator between structural `\match` arms.
+        if matches!(cursor.peek_token()?, Some((Token::Comma, _))) {
+            cursor.consume_token(&Token::Comma)?;
+        }
+    }
+
+    let close_brace_span = match cursor.peek_token()?.cloned() {
+        Some((Token::RBrace, _)) => cursor.consume_token(&Token::RBrace)?,
+        Some((other, span)) => {
+            return Err(ParseError::UnexpectedToken {
+                expected: "'}' to close \\match".to_string(),
+                found: other.to_string(),
+                span,
+            });
+        }
+        None => {
+            return Err(ParseError::UnclosedDelimiter {
+                delimiter: '}',
+                open_span: open_brace_span,
+            });
+        }
+    };
+
+    if arms.is_empty() {
+        return Err(ParseError::Custom {
+            message: "\\match must have at least one arm".to_string(),
+            span: slash_span.merge(close_brace_span),
+        });
+    }
+
+    Ok(StructuralMatchNode {
+        scrutinee,
+        arms,
+        span: slash_span.merge(close_brace_span),
+    })
+}
+
 /// Parses an element node: `\Name [ ( [ key ; ] [ ports ] ) ] [ { content } ]`
 pub fn parse_element_node(cursor: &mut ParserCursor<'_>) -> Result<ElementNode, ParseError> {
     let slash_span = cursor.consume_token(&Token::Backslash)?;
@@ -246,6 +385,10 @@ pub fn parse_content_item(
                         span,
                     });
                 }
+            }
+            Some((Token::Ident(ref s), _)) if s == "match" => {
+                let m = parse_structural_match(cursor, is_component_def, is_builtin_def)?;
+                return Ok(ContentItem::Match(m));
             }
             Some((Token::Ident(_), _)) => {
                 let node = parse_element_node(cursor)?;

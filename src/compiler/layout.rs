@@ -373,6 +373,8 @@ pub struct ResolvedNode {
     pub overload_params: std::sync::Arc<Vec<String>>,
     pub unfiltered_ports: HashMap<String, Expr>,
     pub skipped_upstream: HashMap<String, Vec<VarId>>,
+    /// True if this node's enclosing structural `\match` guard is currently active (and not synthetic).
+    pub active: bool,
 }
 
 impl ResolvedNode {
@@ -426,7 +428,12 @@ impl ResolvedLayout {
     /// Primitives are sorted primarily by `z` coordinate ascending,
     /// and secondarily by original AST array declaration order.
     pub fn render_order(&self) -> Vec<&ResolvedNode> {
-        let mut indexed: Vec<(usize, &ResolvedNode)> = self.nodes.iter().enumerate().collect();
+        let mut indexed: Vec<(usize, &ResolvedNode)> = self
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.active)
+            .collect();
         indexed.sort_by(|(idx_a, node_a), (idx_b, node_b)| {
             node_a
                 .z
@@ -472,14 +479,18 @@ impl ResolvedLayout {
     }
 
     pub fn find_by_key(&self, parent: Option<NodeId>, key: &ComponentKey) -> Option<&ResolvedNode> {
-        self.nodes.iter().find(|n| {
+        let matches_key = |n: &&ResolvedNode| {
             if let Some(expected_parent) = parent {
                 if n.parent != Some(expected_parent) {
                     return false;
                 }
             }
             n.key.as_ref() == Some(key)
-        })
+        };
+        self.nodes
+            .iter()
+            .find(|n| n.active && matches_key(n))
+            .or_else(|| self.nodes.iter().find(matches_key))
     }
 
     pub fn get_value(&self, node_id: NodeId, port: &str) -> Option<&Value> {
@@ -904,6 +915,23 @@ pub fn resolve_layout_with_graph(
         }
     }
 
+    let active_guards = if !doc.match_sites.is_empty() {
+        let mut active_arms = vec![0u16; doc.match_sites.len()];
+        for (i, site) in doc.match_sites.iter().enumerate() {
+            if let Some(val) = values.get(&VarId::new(site.slot_node, "__active_arm")) {
+                if let Some(arm) = val.as_i64() {
+                    active_arms[i] = arm.max(0) as u16;
+                }
+            }
+        }
+        doc.guards
+            .iter()
+            .map(|g| g.is_active(&active_arms))
+            .collect::<Vec<bool>>()
+    } else {
+        vec![true]
+    };
+
     for (node, properties) in doc.nodes.iter().zip(props_by_node.into_iter()) {
         let get_num = |port: &str| -> f64 {
             properties
@@ -1046,6 +1074,12 @@ pub fn resolve_layout_with_graph(
             overload_params: std::sync::Arc::clone(&node.overload_params),
             unfiltered_ports: node.unfiltered_ports.clone(),
             skipped_upstream: node.skipped_upstream.clone(),
+            active: !node.is_match_slot
+                && !node.is_state_host
+                && active_guards
+                    .get(node.guard.0 as usize)
+                    .copied()
+                    .unwrap_or(true),
         });
     }
 
@@ -1151,6 +1185,44 @@ pub fn update_resolved_layout(
         }
     }
 
+    if !doc.match_sites.is_empty() {
+        let mut active_arms = vec![0u16; doc.match_sites.len()];
+        for (i, site) in doc.match_sites.iter().enumerate() {
+            if let Some(val) = layout
+                .values
+                .get(&VarId::new(site.slot_node, "__active_arm"))
+            {
+                if let Some(arm) = val.as_i64() {
+                    active_arms[i] = arm.max(0) as u16;
+                }
+            }
+        }
+        let active_guards: Vec<bool> = doc
+            .guards
+            .iter()
+            .map(|g| g.is_active(&active_arms))
+            .collect();
+        for (expanded_node, node) in doc.nodes.iter().zip(layout.nodes.iter_mut()) {
+            let next_active = !expanded_node.is_match_slot
+                && !expanded_node.is_state_host
+                && active_guards
+                    .get(expanded_node.guard.0 as usize)
+                    .copied()
+                    .unwrap_or(true);
+            if next_active != node.active {
+                node.active = next_active;
+                if next_active
+                    && (node.text_content.is_some()
+                        || !node.text_spans.is_empty()
+                        || !node.inline_boxes.is_empty()
+                        || node.is_inline_box)
+                {
+                    needs_inline_projection = true;
+                }
+            }
+        }
+    }
+
     for (expanded_node, node) in doc.nodes.iter().zip(layout.nodes.iter_mut()) {
         // Re-evaluate structured component keys if the node has a dynamic key expression
         if let Some(k) = &expanded_node.key {
@@ -1209,7 +1281,8 @@ pub fn project_inline_fragments(layout: &mut ResolvedLayout) {
         .nodes
         .iter()
         .filter(|n| {
-            n.text_content.is_some()
+            n.active
+                && n.text_content.is_some()
                 && (n.text_spans.iter().any(|s| s.node_id.is_some() || !s.node_ids.is_empty())
                     || !n.inline_boxes.is_empty())
                 && !n

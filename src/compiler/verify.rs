@@ -147,6 +147,7 @@ pub enum VerifyWarningKind {
     LayoutAssertionViolated,
     UnverifiableNonGeometricAssert,
     UnverifiableStateBound,
+    UnreachableStructuralMatchArm,
 }
 
 /// A non-fatal warning produced during layout assertion verification.
@@ -794,6 +795,14 @@ impl<'a> EvalEnv for ConeEvalEnv<'a> {
     #[inline]
     fn image_assets(&self) -> Option<&crate::compiler::image::ImageAssetStore> {
         Some(&self.graph.image_assets)
+    }
+
+    #[inline]
+    fn active_match_arm(&self, site: u32) -> Option<u16> {
+        let slot_node = self.graph.match_sites.get(site as usize)?.slot_node;
+        self.get_var(slot_node, "__active_arm")
+            .and_then(|v| v.as_i64())
+            .map(|i| i.max(0) as u16)
     }
 }
 
@@ -2188,6 +2197,76 @@ fn eval_sym_on_domain(
                 })
             }
         },
+        Expr::SlotMux(mux) => {
+            let active_pieces = graph
+                .slot_active_arm_vars
+                .get(mux.match_site as usize)
+                .and_then(|v_idx| cone_pos.get(v_idx).copied())
+                .and_then(|pos| sym_slots.get(pos))
+                .cloned();
+            let Some(arm_pieces) = active_pieces else {
+                return with_val(SymVal::NonGeometric(
+                    "structural \\match selector outside cone".to_string(),
+                ));
+            };
+            let mut out = Vec::with_capacity(arm_pieces.len());
+            for ap in arm_pieces {
+                let Some(reg) = domain
+                    .iter()
+                    .find_map(|dp| intersect_regions(&dp.region, &ap.region))
+                else {
+                    continue;
+                };
+                match ap.val {
+                    SymVal::Numeric(aff)
+                        if aff.a_w == 0.0
+                            && aff.a_h == 0.0
+                            && (aff.r_hi - aff.r_lo).abs() <= 1e-9 =>
+                    {
+                        let arm_id = (aff.c + aff.r_lo).round() as i64;
+                        let sub_dom = vec![Piece {
+                            region: reg,
+                            val: SymVal::Bool(true),
+                        }];
+                        if let Some((_, arm_expr)) =
+                            mux.arms.iter().find(|(id, _)| *id as i64 == arm_id)
+                        {
+                            out.extend(eval_sym_on_domain(
+                                arm_expr,
+                                self_node,
+                                &sub_dom,
+                                cone_pos,
+                                sym_slots,
+                                graph,
+                                dpi,
+                                initial_values,
+                            ));
+                        }
+                    }
+                    SymVal::UnboundedState(vid) => {
+                        out.push(Piece {
+                            region: reg,
+                            val: SymVal::UnboundedState(vid),
+                        });
+                    }
+                    SymVal::NonGeometric(r) => {
+                        out.push(Piece {
+                            region: reg,
+                            val: SymVal::NonGeometric(r),
+                        });
+                    }
+                    _ => {
+                        out.push(Piece {
+                            region: reg,
+                            val: SymVal::NonGeometric(
+                                "non-integer structural \\match selector".to_string(),
+                            ),
+                        });
+                    }
+                }
+            }
+            normalize_pieces(out)
+        }
         Expr::Ternary(t) => {
             let conds = eval_sym_on_domain(
                 &t.condition,
@@ -2862,6 +2941,11 @@ pub fn verify_layout_assertions(
         topo_pos[idx.0 as usize] = pos as u32;
     }
 
+    let active_guards = crate::compiler::eval::compute_active_guards(graph, initial_values);
+    let cur_is_print = initial_values
+        .get(&VarId::new(NodeId::WINDOW, "is_print"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let mut warnings = Vec::new();
 
     for la in &expanded.layout_asserts {
@@ -2871,19 +2955,46 @@ pub fn verify_layout_assertions(
             cone_pos.insert(idx, i);
         }
 
-        let vp_range = determine_viewport_range(
+        let mut vp_range = determine_viewport_range(
             expanded,
             initial_values,
             compile_w,
             compile_h,
             la.is_implicit,
         );
+        // Restrict `vp_range` to the viewport domain of this assertion's enclosing `\match` guard.
+        if !la.guard.is_unconditional() {
+            let guard_vp =
+                crate::compiler::expand::structural_match::active_viewport_domain(expanded, la.guard);
+            if guard_vp.is_empty() {
+                continue;
+            }
+            // If all regions in `guard_vp` require a different `is_print` medium, skip on this build.
+            if !guard_vp
+                .regions
+                .iter()
+                .any(|r| r.is_print.is_none_or(|p| p == cur_is_print))
+            {
+                continue;
+            }
+            if let Some((gw_lo, _, gw_hi, _)) = guard_vp.width_bounds() {
+                vp_range.w_lo = vp_range.w_lo.max(gw_lo);
+                vp_range.w_hi = vp_range.w_hi.min(gw_hi);
+            }
+            if let Some((gh_lo, _, gh_hi, _)) = guard_vp.height_bounds() {
+                vp_range.h_lo = vp_range.h_lo.max(gh_lo);
+                vp_range.h_hi = vp_range.h_hi.min(gh_hi);
+            }
+            if vp_range.w_lo > vp_range.w_hi + EPS || vp_range.h_lo > vp_range.h_hi + EPS {
+                continue;
+            }
+        }
         let (kinds, uses_w, uses_h, finite_states, unbounded_states) =
             classify_cone_nodes(&cone, &cone_pos, vp_range, expanded, graph, initial_values);
 
         let default_pt = (
-            compile_w.max(vp_range.w_lo),
-            compile_h.max(vp_range.h_lo),
+            compile_w.clamp(vp_range.w_lo, vp_range.w_hi),
+            compile_h.clamp(vp_range.h_lo, vp_range.h_hi),
         );
         let default_region = DomainRegion::Seg(Seg1D {
             lo: default_pt.0,
@@ -2894,25 +3005,31 @@ pub fn verify_layout_assertions(
             h_fix: default_pt.1,
             axis: Axis1D::None,
         });
-        if let Some((msg, details)) = check_concrete_witness(
-            la,
-            &cone,
-            &cone_pos,
-            &default_region,
-            default_pt,
-            vp_range,
-            uses_w,
-            uses_h,
-            &[],
-            expanded,
-            graph,
-            initial_values,
-        )? {
-            emit_violation(msg, details, la.span, options.non_fatal, &mut warnings)?;
-            continue;
+        let guard_active_at_default = active_guards
+            .get(la.guard.0 as usize)
+            .copied()
+            .unwrap_or(true);
+        if guard_active_at_default {
+            if let Some((msg, details)) = check_concrete_witness(
+                la,
+                &cone,
+                &cone_pos,
+                &default_region,
+                default_pt,
+                vp_range,
+                uses_w,
+                uses_h,
+                &[],
+                expanded,
+                graph,
+                initial_values,
+            )? {
+                emit_violation(msg, details, la.span, options.non_fatal, &mut warnings)?;
+                continue;
+            }
         }
 
-        let state_assignments = match build_finite_state_assignments(
+        let mut state_assignments = match build_finite_state_assignments(
             &finite_states,
             graph,
             options.max_state_combinations,
@@ -2946,6 +3063,15 @@ pub fn verify_layout_assertions(
                 continue;
             }
         };
+        // Filter discrete state assignments to those consistent with `la.guard`.
+        if !la.guard.is_unconditional() {
+            state_assignments.retain(|assignment| {
+                assignment_compatible_with_guard(assignment, la.guard, expanded)
+            });
+            if state_assignments.is_empty() {
+                continue;
+            }
+        }
 
         let base_region = if uses_w && uses_h {
             DomainRegion::Poly(Poly2D::from_bounds(
@@ -3217,4 +3343,48 @@ pub fn verify_layout_assertions(
     }
 
     Ok(warnings)
+}
+
+/// Checks whether a discrete finite-state assignment is compatible with an assertion's enclosing
+/// structural `\match` guard.
+fn assignment_compatible_with_guard(
+    assignment: &[(VarId, Value)],
+    guard_id: crate::compiler::match_graph::GuardId,
+    expanded: &ExpandedDocument,
+) -> bool {
+    if guard_id.is_unconditional() {
+        return true;
+    }
+    let Some(guard) = expanded.guards.get(guard_id.0 as usize) else {
+        return true;
+    };
+    for choice in &guard.choices {
+        let Some(site) = expanded.match_sites.get(choice.site.0 as usize) else {
+            continue;
+        };
+        let Some(arm) = site.arms.iter().find(|a| a.arm_id == choice.arm) else {
+            return false;
+        };
+        if let crate::compiler::match_graph::ScrutineeKey::StateVar(state_vid) = &site.scrutinee_key
+        {
+            if let Some((_, val)) = assignment.iter().find(|(v, _)| v == state_vid) {
+                let dval = match val {
+                    Value::Bool(b) => Some(crate::compiler::match_graph::DiscreteVal::Bool(*b)),
+                    Value::Enum { enum_name, variant } => {
+                        Some(crate::compiler::match_graph::DiscreteVal::Enum(
+                            enum_name.clone(),
+                            variant.clone(),
+                        ))
+                    }
+                    _ => None,
+                };
+                if let Some(dv) = dval {
+                    if !arm.matched_values.is_empty() && !arm.matched_values.contains(&dv) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    true
 }

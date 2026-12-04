@@ -703,6 +703,12 @@ fn remap_page_id_in_expr(expr: &mut Expr, page_ctx_id: NodeId) {
                 Arc::make_mut(m).arms = new_arms;
             }
         }
+        Expr::SlotMux(m) => {
+            let m = Arc::make_mut(m);
+            for (_, arm_expr) in &mut m.arms {
+                remap_page_id_in_expr(Arc::make_mut(arm_expr), page_ctx_id);
+            }
+        }
         Expr::Node(elem) => {
             for p in &mut elem.ports {
                 remap_page_id_in_expr(&mut p.expr, page_ctx_id);
@@ -800,6 +806,7 @@ fn expand_standalone_deposit_payload(
             forwarded_directives: Vec::new(),
             deposit_payload_idx: None,
             owned_children: oc.outer_consumer_children.clone(),
+            structural_match: None,
         })
         .collect();
 

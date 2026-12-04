@@ -40,6 +40,39 @@ pub enum CompileError {
         span: Span,
     },
 
+    #[error("Cyclic layout dependency in structural \\match combination:\n{}\n  Active match conditions: {witness}", format_cycle_path(.cycle, .node_info))]
+    ConditionalCyclicDependency {
+        cycle: Vec<VarId>,
+        node_info: HashMap<NodeId, GraphNodeInfo>,
+        witness: String,
+        span: Span,
+    },
+
+    #[error("Non-exhaustive structural \\match: {reason}{}", .span.format_location_suffix())]
+    NonExhaustiveStructuralMatch {
+        reason: String,
+        span: Span,
+    },
+
+    #[error("Incompatible port interface across structural \\match arms: {message}{}", .span.format_location_suffix())]
+    IncompatibleMatchPortInterface {
+        message: String,
+        span: Span,
+    },
+
+    #[error("Structural \\match cycle analysis exceeded per-SCC split budget ({budget} splits){}", .span.format_location_suffix())]
+    MatchCycleAnalysisBudgetExceeded {
+        budget: usize,
+        span: Span,
+    },
+
+    #[error("Duplicate component key '{key}' on '{component}' across simultaneously active structural \\match branches{}", .span.format_location_suffix())]
+    DuplicateKeyInActiveBranch {
+        component: String,
+        key: String,
+        span: Span,
+    },
+
     #[error("Attempted to use explicitly uninitialized property '{name}'{}", .span.format_location_suffix())]
     UninitializedVariableUse {
         name: String,
@@ -336,6 +369,11 @@ impl CompileError {
             | CompileError::BareEnumUse { span, .. }
             | CompileError::DuplicateEnum { span, .. }
             | CompileError::CyclicDependency { span, .. }
+            | CompileError::ConditionalCyclicDependency { span, .. }
+            | CompileError::NonExhaustiveStructuralMatch { span, .. }
+            | CompileError::IncompatibleMatchPortInterface { span, .. }
+            | CompileError::MatchCycleAnalysisBudgetExceeded { span, .. }
+            | CompileError::DuplicateKeyInActiveBranch { span, .. }
             | CompileError::UninitializedVariableUse { span, .. }
             | CompileError::UndefinedEnvVariable { span, .. }
             | CompileError::BlockedEnvVariable { span, .. }

@@ -810,7 +810,8 @@ pub(super) fn coalesce_block_content_items<'a>(
             ContentItem::Alias(_)
             | ContentItem::State(_)
             | ContentItem::Env(_)
-            | ContentItem::Assert(_) => {}
+            | ContentItem::Assert(_)
+            | ContentItem::Match(_) => {}
         }
     }
 

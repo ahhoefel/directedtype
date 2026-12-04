@@ -307,11 +307,30 @@ fn expr_contains_non_value_node(expr: &Expr) -> bool {
                     }) || expr_contains_non_value_node(&arm.body)
                 })
         }
+        Expr::SlotMux(m) => m.arms.iter().any(|(_, e)| expr_contains_non_value_node(e)),
         Expr::Literal(_) | Expr::Ident(_) | Expr::DomNodeRef(_, _) => false,
     }
 }
 
-fn parse_enum_variant_pattern(cursor: &mut ParserCursor<'_>) -> Result<EnumVariantPattern, ParseError> {
+pub(crate) fn parse_enum_variant_pattern(
+    cursor: &mut ParserCursor<'_>,
+) -> Result<EnumVariantPattern, ParseError> {
+    if let Some((Token::True, span)) = cursor.peek_token()?.cloned() {
+        cursor.consume_token(&Token::True)?;
+        return Ok(EnumVariantPattern {
+            enum_name: None,
+            variant: Ident::new("true", span),
+            span,
+        });
+    }
+    if let Some((Token::False, span)) = cursor.peek_token()?.cloned() {
+        cursor.consume_token(&Token::False)?;
+        return Ok(EnumVariantPattern {
+            enum_name: None,
+            variant: Ident::new("false", span),
+            span,
+        });
+    }
     let first = parse_ident(cursor)?;
     if first.as_str() == "_" {
         return Err(ParseError::Custom {
@@ -335,6 +354,40 @@ fn parse_enum_variant_pattern(cursor: &mut ParserCursor<'_>) -> Result<EnumVaria
             variant: first,
             span,
         })
+    }
+}
+
+pub(crate) fn parse_match_pattern(
+    cursor: &mut ParserCursor<'_>,
+    has_scrutinee: bool,
+) -> Result<MatchPattern, ParseError> {
+    if has_scrutinee {
+        if matches!(cursor.peek_token()?, Some((Token::Ident(s), _)) if s == "_") {
+            let (_, wc_span) = cursor.next_token()?.unwrap();
+            if let Some((Token::Pipe, pipe_span)) = cursor.peek_token()?.cloned() {
+                return Err(ParseError::Custom {
+                    message: "Wildcard '_' cannot be combined with '|' in a match arm"
+                        .to_string(),
+                    span: wc_span.merge(pipe_span),
+                });
+            }
+            Ok(MatchPattern::Wildcard(wc_span))
+        } else {
+            let mut variants = vec![parse_enum_variant_pattern(cursor)?];
+            while let Some((Token::Pipe, _)) = cursor.peek_token()? {
+                cursor.consume_token(&Token::Pipe)?;
+                variants.push(parse_enum_variant_pattern(cursor)?);
+            }
+            Ok(MatchPattern::Variants(variants))
+        }
+    } else if matches!(cursor.peek_token()?, Some((Token::Ident(s), _)) if s == "_")
+        && matches!(cursor.peek_nth(1)?, Some((Token::FatArrow, _)))
+    {
+        let (_, wc_span) = cursor.next_token()?.unwrap();
+        Ok(MatchPattern::Wildcard(wc_span))
+    } else {
+        let cond = parse_expr_bp(cursor, 0)?;
+        Ok(MatchPattern::Condition(cond))
     }
 }
 
@@ -371,34 +424,7 @@ fn parse_match_expr(
             break;
         }
 
-        let pattern = if scrutinee.is_some() {
-            if matches!(cursor.peek_token()?, Some((Token::Ident(s), _)) if s == "_") {
-                let (_, wc_span) = cursor.next_token()?.unwrap();
-                if let Some((Token::Pipe, pipe_span)) = cursor.peek_token()?.cloned() {
-                    return Err(ParseError::Custom {
-                        message: "Wildcard '_' cannot be combined with '|' in a match arm"
-                            .to_string(),
-                        span: wc_span.merge(pipe_span),
-                    });
-                }
-                MatchPattern::Wildcard(wc_span)
-            } else {
-                let mut variants = vec![parse_enum_variant_pattern(cursor)?];
-                while let Some((Token::Pipe, _)) = cursor.peek_token()? {
-                    cursor.consume_token(&Token::Pipe)?;
-                    variants.push(parse_enum_variant_pattern(cursor)?);
-                }
-                MatchPattern::Variants(variants)
-            }
-        } else if matches!(cursor.peek_token()?, Some((Token::Ident(s), _)) if s == "_")
-            && matches!(cursor.peek_nth(1)?, Some((Token::FatArrow, _)))
-        {
-            let (_, wc_span) = cursor.next_token()?.unwrap();
-            MatchPattern::Wildcard(wc_span)
-        } else {
-            let cond = parse_expr_bp(cursor, 0)?;
-            MatchPattern::Condition(cond)
-        };
+        let pattern = parse_match_pattern(cursor, scrutinee.is_some())?;
 
         let pat_span = pattern.span();
         match cursor.peek_token()?.cloned() {

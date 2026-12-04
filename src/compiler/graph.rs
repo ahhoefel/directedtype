@@ -1,6 +1,7 @@
 use crate::ast::*;
 use crate::compiler::error::CompileError;
 use crate::compiler::expanded::{ExpandedDocument, NodeId};
+use crate::compiler::match_graph::{ArmChoice, GuardId, MatchArmId, MatchGuard, MatchSiteId, MatchSiteMeta};
 use crate::span::Span;
 use std::collections::HashMap;
 use std::fmt;
@@ -84,6 +85,16 @@ pub struct VariableGraph {
     pub page_port_to_idx: HashMap<Symbol, VarIndex>,
     /// Preloaded image assets referenced by this document
     pub image_assets: std::sync::Arc<crate::compiler::image::ImageAssetStore>,
+    /// Structural `\match` guard table (`guards[0] = MatchGuard::unconditional()`).
+    pub guards: Vec<MatchGuard>,
+    /// Structural `\match` decision sites.
+    pub match_sites: Vec<MatchSiteMeta>,
+    /// Per-variable guard (`GuardId::UNCONDITIONAL` when no structural `\match`es).
+    pub var_guards: Vec<GuardId>,
+    /// Per-upstream-edge guard parallel to `upstream_idx` (empty when `match_sites.is_empty()`).
+    pub upstream_edge_guards: Vec<Vec<GuardId>>,
+    /// `VarIndex` of each match site's `slot_node.__active_arm` (indexed by `MatchSiteId.0`).
+    pub slot_active_arm_vars: Vec<VarIndex>,
 }
 
 impl VariableGraph {
@@ -98,6 +109,11 @@ impl VariableGraph {
             window_port_to_idx: HashMap::new(),
             page_port_to_idx: HashMap::new(),
             image_assets: std::sync::Arc::new(crate::compiler::image::ImageAssetStore::new()),
+            guards: Vec::new(),
+            match_sites: Vec::new(),
+            var_guards: Vec::new(),
+            upstream_edge_guards: Vec::new(),
+            slot_active_arm_vars: Vec::new(),
         }
     }
 
@@ -113,6 +129,11 @@ impl VariableGraph {
             window_port_to_idx: HashMap::with_capacity(16),
             page_port_to_idx: HashMap::with_capacity(16),
             image_assets: std::sync::Arc::new(crate::compiler::image::ImageAssetStore::new()),
+            guards: Vec::new(),
+            match_sites: Vec::new(),
+            var_guards: Vec::new(),
+            upstream_edge_guards: Vec::new(),
+            slot_active_arm_vars: Vec::new(),
         }
     }
 
@@ -311,6 +332,18 @@ pub fn build_variable_graph_with_window_and_dpi(
     window_height: f64,
     default_dpi: f64,
 ) -> Result<VariableGraph, CompileError> {
+    build_variable_graph_with_window_dpi_and_print(doc, window_width, window_height, default_dpi, false)
+}
+
+/// Builds a `VariableGraph` from an `ExpandedDocument` with explicit viewport dimensions, default DPI,
+/// and print-medium flag (`window.is_print`, `false` for interactive viewer, `true` for PDF/print).
+pub fn build_variable_graph_with_window_dpi_and_print(
+    doc: &ExpandedDocument,
+    window_width: f64,
+    window_height: f64,
+    default_dpi: f64,
+    is_print: bool,
+) -> Result<VariableGraph, CompileError> {
     let mut graph = VariableGraph::with_node_capacity(doc.nodes.len());
     graph.image_assets = std::sync::Arc::clone(&doc.image_assets);
 
@@ -405,6 +438,11 @@ pub fn build_variable_graph_with_window_and_dpi(
     );
     graph.add_variable(VarId::new(NodeId::WINDOW, "right"), right_expr, window_span);
     graph.add_variable(VarId::new(NodeId::WINDOW, "bottom"), bottom_expr, window_span);
+    graph.add_variable(
+        VarId::new(NodeId::WINDOW, "is_print"),
+        Expr::Literal(Literal::Bool(is_print, window_span)),
+        window_span,
+    );
 
     for (port_name, expr) in &doc.window_ports {
         if matches!(expr, Expr::ExprDef(_))
@@ -707,7 +745,266 @@ pub fn build_variable_graph_with_window_and_dpi(
         }
     }
 
+    // Populate structural `\match` guard metadata & per-edge guards when structural matches exist.
+    if !doc.match_sites.is_empty() {
+        let mut guards = doc.guards.clone();
+        let mut guard_interner: HashMap<MatchGuard, GuardId> = guards
+            .iter()
+            .enumerate()
+            .map(|(i, g)| (g.clone(), GuardId(i as u32)))
+            .collect();
+        fn intern_guard_in(
+            guards: &mut Vec<MatchGuard>,
+            guard_interner: &mut HashMap<MatchGuard, GuardId>,
+            g: MatchGuard,
+        ) -> GuardId {
+            if g.is_unconditional() {
+                return GuardId::UNCONDITIONAL;
+            }
+            if let Some(&id) = guard_interner.get(&g) {
+                return id;
+            }
+            let id = GuardId(guards.len() as u32);
+            guards.push(g.clone());
+            guard_interner.insert(g, id);
+            id
+        }
+
+        graph.match_sites = doc.match_sites.clone();
+        graph.slot_active_arm_vars = graph
+            .match_sites
+            .iter()
+            .map(|site| {
+                graph
+                    .lookup_var_index(site.slot_node, "__active_arm")
+                    .unwrap_or(VarIndex(0))
+            })
+            .collect();
+
+        // Populate per-variable guard from its owning ExpandedNode.
+        let mut var_guards = Vec::with_capacity(num_vars);
+        for vnode in &graph.var_nodes {
+            let g = if vnode.id.node.is_window() || vnode.id.node.is_page() {
+                GuardId::UNCONDITIONAL
+            } else {
+                doc.get_node(vnode.id.node)
+                    .map(|n| n.guard)
+                    .unwrap_or(GuardId::UNCONDITIONAL)
+            };
+            var_guards.push(g);
+        }
+
+        // Populate per-edge guards (and ensure every SlotMux depends on its site's `__active_arm`).
+        let mut upstream_edge_guards = vec![Vec::new(); num_vars];
+        for var_idx in 0..num_vars {
+            let u_idx = VarIndex(var_idx as u32);
+            let u_guard_id = var_guards[var_idx];
+            let u_guard = guards[u_guard_id.0 as usize].clone();
+            let owner_node = graph.var_nodes[var_idx].id.node;
+
+            // If equation is (or contains) a SlotMux, collect arm-specific edge guards.
+            let mut mux_arm_deps: Vec<(VarIndex, GuardId)> = Vec::new();
+            let mut extra_active_arms: Vec<VarIndex> = Vec::new();
+            {
+                let mut intern_fn =
+                    |g: MatchGuard| intern_guard_in(&mut guards, &mut guard_interner, g);
+                collect_slot_mux_edge_guards(
+                    &graph.var_nodes[var_idx].equation,
+                    owner_node,
+                    &u_guard,
+                    &graph,
+                    &mut intern_fn,
+                    &mut mux_arm_deps,
+                    &mut extra_active_arms,
+                );
+            }
+
+            // Ensure every variable inside a guarded arm depends on its enclosing match site(s)'
+            // `__active_arm` so `__active_arm` always evaluates before the arm and invalidates
+            // newly activated arm variables automatically on branch switch.
+            for choice in &u_guard.choices {
+                if let Some(&active_var) = graph.slot_active_arm_vars.get(choice.site.0 as usize) {
+                    if active_var != u_idx && !extra_active_arms.contains(&active_var) {
+                        extra_active_arms.push(active_var);
+                    }
+                }
+            }
+
+            // Add `__active_arm` edges to `upstream_idx` / `downstream_idx` if not already present.
+            for active_var_idx in extra_active_arms {
+                if !graph.upstream_idx[var_idx].contains(&active_var_idx) {
+                    graph.upstream_idx[var_idx].push(active_var_idx);
+                    graph.downstream_idx[active_var_idx.0 as usize].push(u_idx);
+                }
+            }
+
+            let mut edge_guards = Vec::with_capacity(graph.upstream_idx[var_idx].len());
+            for &d_idx in &graph.upstream_idx[var_idx] {
+                if let Some(&(_, mux_g)) = mux_arm_deps.iter().find(|(v, _)| *v == d_idx) {
+                    edge_guards.push(mux_g);
+                } else {
+                    let d_guard = guards[var_guards[d_idx.0 as usize].0 as usize].clone();
+                    let merged = u_guard.conjoin(&d_guard).unwrap_or_else(|| u_guard.clone());
+                    edge_guards.push(intern_guard_in(&mut guards, &mut guard_interner, merged));
+                }
+            }
+            upstream_edge_guards[var_idx] = edge_guards;
+        }
+
+        graph.guards = guards;
+        graph.var_guards = var_guards;
+        graph.upstream_edge_guards = upstream_edge_guards;
+    }
+
     Ok(graph)
+}
+
+fn collect_slot_mux_edge_guards<F>(
+    expr: &Expr,
+    owner_node: NodeId,
+    base_guard: &MatchGuard,
+    graph: &VariableGraph,
+    intern_guard: &mut F,
+    out_arm_deps: &mut Vec<(VarIndex, GuardId)>,
+    out_active_arms: &mut Vec<VarIndex>,
+) where
+    F: FnMut(MatchGuard) -> GuardId,
+{
+    match expr {
+        Expr::SlotMux(mux) => {
+            if let Some(&active_var) = graph.slot_active_arm_vars.get(mux.match_site as usize) {
+                if !out_active_arms.contains(&active_var) {
+                    out_active_arms.push(active_var);
+                }
+            }
+            for (arm_id, arm_expr) in &mux.arms {
+                let choice = ArmChoice {
+                    site: MatchSiteId(mux.match_site),
+                    arm: MatchArmId(*arm_id),
+                };
+                if let Some(arm_guard) = base_guard.with_choice(choice) {
+                    let g_id = intern_guard(arm_guard.clone());
+                    for dep in extract_var_dependencies_for_node(arm_expr, owner_node) {
+                        if let Some(d_idx) = graph.lookup_var_index_sym(dep.node, dep.port) {
+                            out_arm_deps.push((d_idx, g_id));
+                        }
+                    }
+                    collect_slot_mux_edge_guards(
+                        arm_expr,
+                        owner_node,
+                        &arm_guard,
+                        graph,
+                        intern_guard,
+                        out_arm_deps,
+                        out_active_arms,
+                    );
+                }
+            }
+        }
+        Expr::Paren(inner, _) => collect_slot_mux_edge_guards(
+            inner,
+            owner_node,
+            base_guard,
+            graph,
+            intern_guard,
+            out_arm_deps,
+            out_active_arms,
+        ),
+        Expr::Binary(b) => {
+            collect_slot_mux_edge_guards(
+                &b.left,
+                owner_node,
+                base_guard,
+                graph,
+                intern_guard,
+                out_arm_deps,
+                out_active_arms,
+            );
+            collect_slot_mux_edge_guards(
+                &b.right,
+                owner_node,
+                base_guard,
+                graph,
+                intern_guard,
+                out_arm_deps,
+                out_active_arms,
+            );
+        }
+        Expr::Unary(u) => collect_slot_mux_edge_guards(
+            &u.operand,
+            owner_node,
+            base_guard,
+            graph,
+            intern_guard,
+            out_arm_deps,
+            out_active_arms,
+        ),
+        Expr::Ternary(t) => {
+            collect_slot_mux_edge_guards(
+                &t.condition,
+                owner_node,
+                base_guard,
+                graph,
+                intern_guard,
+                out_arm_deps,
+                out_active_arms,
+            );
+            collect_slot_mux_edge_guards(
+                &t.then_expr,
+                owner_node,
+                base_guard,
+                graph,
+                intern_guard,
+                out_arm_deps,
+                out_active_arms,
+            );
+            collect_slot_mux_edge_guards(
+                &t.else_expr,
+                owner_node,
+                base_guard,
+                graph,
+                intern_guard,
+                out_arm_deps,
+                out_active_arms,
+            );
+        }
+        Expr::Call(c) => {
+            for a in &c.args {
+                collect_slot_mux_edge_guards(
+                    a,
+                    owner_node,
+                    base_guard,
+                    graph,
+                    intern_guard,
+                    out_arm_deps,
+                    out_active_arms,
+                );
+            }
+        }
+        Expr::MethodCall(mc) => {
+            collect_slot_mux_edge_guards(
+                &mc.target,
+                owner_node,
+                base_guard,
+                graph,
+                intern_guard,
+                out_arm_deps,
+                out_active_arms,
+            );
+            for a in &mc.args {
+                collect_slot_mux_edge_guards(
+                    a,
+                    owner_node,
+                    base_guard,
+                    graph,
+                    intern_guard,
+                    out_arm_deps,
+                    out_active_arms,
+                );
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Extracts all referenced variables (`VarId`) from an expression.
@@ -839,6 +1136,11 @@ fn collect_dependencies(expr: &Expr, owner_node: NodeId, out: &mut Vec<VarId>) {
         Expr::Node(n) => {
             for port in &n.ports {
                 collect_dependencies(&port.expr, owner_node, out);
+            }
+        }
+        Expr::SlotMux(m) => {
+            for (_, arm_expr) in &m.arms {
+                collect_dependencies(arm_expr, owner_node, out);
             }
         }
         Expr::Ident(_) | Expr::Literal(_) | Expr::ExprDef(_) | Expr::Match(_) | Expr::DomNodeRef(_, _) => {}
@@ -1056,6 +1358,11 @@ fn collect_bucket_deps_in_expr(
                 collect_bucket_deps_in_expr(&arm.body, doc, out);
             }
         }
+        Expr::SlotMux(m) => {
+            for (_, arm_expr) in &m.arms {
+                collect_bucket_deps_in_expr(arm_expr, doc, out);
+            }
+        }
         Expr::Ident(_) | Expr::Literal(_) | Expr::ExprDef(_) | Expr::DomNodeRef(_, _) => {}
     }
 }
@@ -1138,6 +1445,11 @@ fn collect_indirect_node_deps_in_expr(
                     collect_indirect_node_deps_in_expr(cond, doc, out);
                 }
                 collect_indirect_node_deps_in_expr(&arm.body, doc, out);
+            }
+        }
+        Expr::SlotMux(m) => {
+            for (_, arm_expr) in &m.arms {
+                collect_indirect_node_deps_in_expr(arm_expr, doc, out);
             }
         }
         Expr::Ident(_) | Expr::Literal(_) | Expr::ExprDef(_) | Expr::DomNodeRef(_, _) => {}

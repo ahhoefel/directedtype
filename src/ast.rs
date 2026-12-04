@@ -116,6 +116,7 @@ pub enum Item {
     Use(UseDeclaration),
     Enum(EnumDef),
     Assert(AssertDirective),
+    Match(StructuralMatchNode),
 }
 
 impl Item {
@@ -129,6 +130,7 @@ impl Item {
             Item::Use(u) => u.span,
             Item::Enum(e) => e.span,
             Item::Assert(a) => a.span,
+            Item::Match(m) => m.span,
         }
     }
 }
@@ -460,6 +462,15 @@ pub fn expr_eq_ignore_span(a: &Expr, b: &Expr) -> bool {
                     pat_eq && expr_eq_ignore_span(&a1.body, &a2.body)
                 })
         }
+        (Expr::SlotMux(s1), Expr::SlotMux(s2)) => {
+            s1.match_site == s2.match_site
+                && s1.arms.len() == s2.arms.len()
+                && s1
+                    .arms
+                    .iter()
+                    .zip(&s2.arms)
+                    .all(|((id1, e1), (id2, e2))| id1 == id2 && expr_eq_ignore_span(e1, e2))
+        }
         (Expr::DomNodeRef(h1, _), Expr::DomNodeRef(h2, _)) => h1 == h2,
         _ => false,
     }
@@ -488,6 +499,7 @@ pub struct LetBinding {
 pub enum LetValue {
     Expr(Expr),
     Node(ElementNode),
+    Match(StructuralMatchNode),
 }
 
 impl LetValue {
@@ -495,6 +507,7 @@ impl LetValue {
         match self {
             LetValue::Expr(e) => e.span(),
             LetValue::Node(n) => n.span,
+            LetValue::Match(m) => m.span,
         }
     }
 }
@@ -571,6 +584,7 @@ pub enum ContentItem {
     State(StateBinding),
     Env(EnvBinding),
     Assert(AssertDirective),
+    Match(StructuralMatchNode),
 }
 
 impl ContentItem {
@@ -585,8 +599,25 @@ impl ContentItem {
             ContentItem::State(s) => s.span,
             ContentItem::Env(e) => e.span,
             ContentItem::Assert(a) => a.span,
+            ContentItem::Match(m) => m.span,
         }
     }
+}
+
+/// Structural `\match` node performing DOM subtree substitution across finite branches.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StructuralMatchNode {
+    pub scrutinee: Option<Expr>,
+    pub arms: Vec<StructuralMatchArm>,
+    pub span: Span,
+}
+
+/// A single arm inside a structural `\match` (`pattern => \Elem` or `pattern => { ... }`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StructuralMatchArm {
+    pub pattern: MatchPattern,
+    pub body: Vec<ContentItem>,
+    pub span: Span,
 }
 
 /// An assertion directive: `\assert condition as "message";` or `\assert condition;`
@@ -620,7 +651,17 @@ pub enum Expr {
     Node(Box<ElementNode>),
     ExprDef(std::sync::Arc<ExprDef>),
     Match(std::sync::Arc<MatchExpr>),
+    SlotMux(std::sync::Arc<SlotMuxExpr>),
     DomNodeRef(crate::dom::NodeHandle, Span),
+}
+
+/// Compiler-internal multiplexer selecting the value from whichever arm of a
+/// structural `\match` site is currently active.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlotMuxExpr {
+    pub match_site: u32,
+    pub arms: Vec<(u16, std::sync::Arc<Expr>)>,
+    pub span: Span,
 }
 
 /// Reusable expression literal: `\Expr(param1: Type1, ...) { <body_expr> }` or `\Expr { <body_expr> }`.
@@ -700,6 +741,7 @@ impl Expr {
             Expr::Node(n) => n.span,
             Expr::ExprDef(e) => e.span,
             Expr::Match(m) => m.span,
+            Expr::SlotMux(m) => m.span,
             Expr::DomNodeRef(_, span) => *span,
         }
     }
@@ -1227,6 +1269,16 @@ impl fmt::Display for Expr {
                     }
                 }
                 write!(f, " }}")
+            }
+            Expr::SlotMux(m) => {
+                write!(f, "__slot_mux(S_{} {{ ", m.match_site)?;
+                for (i, (arm_id, expr)) in m.arms.iter().enumerate() {
+                    if i > 0 {
+                        write!(f, ", ")?;
+                    }
+                    write!(f, "{} => {}", arm_id, expr)?;
+                }
+                write!(f, " }})")
             }
             Expr::DomNodeRef(h, _) => write!(f, "__dom_node({}:{})", h.index(), h.generation()),
         }

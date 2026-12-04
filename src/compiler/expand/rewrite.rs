@@ -151,6 +151,15 @@ pub(super) fn resolve_forward_scope_refs(
                 .collect(),
             span: m.span,
         })),
+        Expr::SlotMux(m) => Expr::SlotMux(std::sync::Arc::new(SlotMuxExpr {
+            match_site: m.match_site,
+            arms: m
+                .arms
+                .iter()
+                .map(|(id, e)| (*id, std::sync::Arc::new(resolve_forward_scope_refs(e, scope))))
+                .collect(),
+            span: m.span,
+        })),
         _ => expr.clone(),
     }
 }
@@ -619,7 +628,11 @@ pub(super) fn expr_vars_in_env_for_node(
                     .iter()
                     .all(|a| expr_vars_in_env_for_node(a, self_node, env))
         }
-        Expr::Node(_) | Expr::ExprDef(_) | Expr::Match(_) | Expr::DomNodeRef(_, _) => false,
+        Expr::Node(_)
+        | Expr::ExprDef(_)
+        | Expr::Match(_)
+        | Expr::SlotMux(_)
+        | Expr::DomNodeRef(_, _) => false,
     }
 }
 
@@ -767,7 +780,11 @@ fn eval_sibling_condition(expr: &Expr, ctx: &ScopeContext<'_>) -> Option<bool> {
     match expr {
         Expr::Paren(inner, _) => eval_sibling_condition(inner, ctx),
         Expr::Ident(id) => match id.as_str() {
-            "prev" => Some(ctx.prev_sibling.is_some()),
+            "prev" => match ctx.prev_sibling {
+                None => Some(false),
+                Some(pid) if ctx.nodes.get(pid.0).is_some_and(|n| n.is_nullable_match_slot) => None,
+                Some(_) => Some(true),
+            },
             "next" => Some(ctx.has_next_sibling),
             _ => None,
         },
@@ -790,7 +807,15 @@ fn eval_sibling_condition(expr: &Expr, ctx: &ScopeContext<'_>) -> Option<bool> {
                 let sib_exists = if (l_sym == Some(Symbol::PREV) && is_unset_sym(r_sym))
                     || (r_sym == Some(Symbol::PREV) && is_unset_sym(l_sym))
                 {
-                    Some(ctx.prev_sibling.is_some())
+                    match ctx.prev_sibling {
+                        None => Some(false),
+                        Some(pid)
+                            if ctx.nodes.get(pid.0).is_some_and(|n| n.is_nullable_match_slot) =>
+                        {
+                            None
+                        }
+                        Some(_) => Some(true),
+                    }
                 } else if (l_sym == Some(Symbol::NEXT) && is_unset_sym(r_sym))
                     || (r_sym == Some(Symbol::NEXT) && is_unset_sym(l_sym))
                 {
@@ -1007,6 +1032,10 @@ fn first_unresolved_lexical_ident(expr: &Expr) -> Option<Ident> {
                     .or_else(|| first_unresolved_lexical_ident(&arm.body))
                 })
             }),
+        Expr::SlotMux(m) => m
+            .arms
+            .iter()
+            .find_map(|(_, e)| first_unresolved_lexical_ident(e)),
         Expr::Node(_) | Expr::ExprDef(_) | Expr::Literal(_) | Expr::DomNodeRef(_, _) => None,
     }
 }
@@ -1257,6 +1286,20 @@ fn rewrite_outer_in_expr(
             }
             Ok(Expr::Match(std::sync::Arc::new(MatchExpr {
                 scrutinee,
+                arms,
+                span: m.span,
+            })))
+        }
+        Expr::SlotMux(m) => {
+            let mut arms = Vec::with_capacity(m.arms.len());
+            for (arm_id, arm_expr) in &m.arms {
+                arms.push((
+                    *arm_id,
+                    std::sync::Arc::new(rewrite_outer_in_expr(arm_expr, depth, creation_ctx)?),
+                ));
+            }
+            Ok(Expr::SlotMux(std::sync::Arc::new(SlotMuxExpr {
+                match_site: m.match_site,
                 arms,
                 span: m.span,
             })))
@@ -1632,6 +1675,13 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
             }
             if id.name == Symbol::PREV {
                 if let Some(prev) = ctx.prev_sibling {
+                    if ctx.nodes.get(prev.0).is_some_and(|n| n.is_nullable_match_slot) {
+                        return Ok(Expr::MemberAccess(MemberAccessExpr {
+                            target: std::sync::Arc::new(Expr::Ident(Ident::from_node(prev, id.span))),
+                            member: Ident::new("__has_child", id.span),
+                            span: id.span,
+                        }));
+                    }
                     return Ok(Expr::Ident(Ident::from_node(prev, id.span)));
                 }
             }
@@ -1770,6 +1820,45 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
             if let Some(target_id) = target_ident {
                 if target_id.name == Symbol::CHILDREN {
                     if m.member.name == Symbol::LEN {
+                        let var_slots: Vec<NodeId> = ctx
+                            .child_ids
+                            .iter()
+                            .copied()
+                            .filter(|cid| {
+                                ctx.nodes
+                                    .get(cid.0)
+                                    .is_some_and(|n| n.is_variable_arity_match_slot)
+                            })
+                            .collect();
+                        if !var_slots.is_empty() {
+                            let fixed_count = ctx.child_ids.len().saturating_sub(var_slots.len()) as i64;
+                            let mut acc: Option<Expr> = if fixed_count > 0 {
+                                Some(Expr::Literal(Literal::Integer(fixed_count, m.span)))
+                            } else {
+                                None
+                            };
+                            for sid in var_slots {
+                                let slot_cnt = Expr::MemberAccess(MemberAccessExpr {
+                                    target: std::sync::Arc::new(Expr::Ident(Ident::from_node(
+                                        sid, m.span,
+                                    ))),
+                                    member: Ident::new("__child_count", m.span),
+                                    span: m.span,
+                                });
+                                acc = Some(match acc {
+                                    None => slot_cnt,
+                                    Some(prev) => Expr::Binary(BinaryExpr {
+                                        op: BinaryOp::Add,
+                                        left: std::sync::Arc::new(prev),
+                                        right: std::sync::Arc::new(slot_cnt),
+                                        span: m.span,
+                                    }),
+                                });
+                            }
+                            return Ok(acc.unwrap_or_else(|| {
+                                Expr::Literal(Literal::Integer(0, m.span))
+                            }));
+                        }
                         return Ok(Expr::Literal(Literal::Integer(
                             ctx.num_children as i64,
                             m.span,
@@ -2437,6 +2526,17 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
         }
         Expr::ExprDef(def) => rewrite_expr_def_at_creation(def, ctx),
         Expr::Match(m) => rewrite_match_expr(m, ctx),
+        Expr::SlotMux(m) => {
+            let mut arms = Vec::with_capacity(m.arms.len());
+            for (arm_id, arm_expr) in &m.arms {
+                arms.push((*arm_id, std::sync::Arc::new(rewrite_expr(arm_expr, ctx)?)));
+            }
+            Ok(Expr::SlotMux(std::sync::Arc::new(SlotMuxExpr {
+                match_site: m.match_site,
+                arms,
+                span: m.span,
+            })))
+        }
     }
 }
 
@@ -3246,6 +3346,10 @@ pub(in crate::compiler::expand) fn expr_has_template_self_ref(expr: &Expr) -> bo
                         || expr_has_template_self_ref(&arm.body)
                 })
         }
+        Expr::SlotMux(m) => m
+            .arms
+            .iter()
+            .any(|(_, e)| expr_has_template_self_ref(e)),
     }
 }
 
@@ -3327,6 +3431,15 @@ pub(super) fn instantiate_template_expr(expr: &Expr, comp_node_id: NodeId) -> Ex
         Expr::Node(n) => Expr::Node(n.clone()),
         Expr::ExprDef(def) => Expr::ExprDef(def.clone()),
         Expr::Match(m) => Expr::Match(m.clone()),
+        Expr::SlotMux(m) => Expr::SlotMux(std::sync::Arc::new(SlotMuxExpr {
+            match_site: m.match_site,
+            arms: m
+                .arms
+                .iter()
+                .map(|(id, e)| (*id, std::sync::Arc::new(instantiate_template_expr(e, comp_node_id))))
+                .collect(),
+            span: m.span,
+        })),
         Expr::DomNodeRef(h, s) => Expr::DomNodeRef(*h, *s),
     }
 }

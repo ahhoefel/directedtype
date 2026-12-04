@@ -254,6 +254,11 @@ pub(super) fn validate_expr_type_annotations(
                 validate_expr_type_annotations(&arm.body, enums, registry)?;
             }
         }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                validate_expr_type_annotations(e, enums, registry)?;
+            }
+        }
         Expr::Literal(_) | Expr::Ident(_) | Expr::DomNodeRef(_, _) => {}
     }
     Ok(())
@@ -281,6 +286,17 @@ pub(super) fn validate_content_items_type_annotations(
                     }
                     Some(LetValue::Expr(e)) => {
                         validate_expr_type_annotations(e, enums, registry)?;
+                    }
+                    Some(LetValue::Match(m)) => {
+                        if let Some(s) = &m.scrutinee {
+                            validate_expr_type_annotations(s, enums, registry)?;
+                        }
+                        for arm in &m.arms {
+                            if let MatchPattern::Condition(c) = &arm.pattern {
+                                validate_expr_type_annotations(c, enums, registry)?;
+                            }
+                            validate_content_items_type_annotations(&arm.body, enums, registry)?;
+                        }
                     }
                     None => {}
                 }
@@ -321,6 +337,17 @@ pub(super) fn validate_content_items_type_annotations(
                 for port in &dir.ports {
                     validate_expr_type_annotations(&port.expr, enums, registry)?;
                     validate_children_sibling_guards(&port.expr, false, false)?;
+                }
+            }
+            ContentItem::Match(m) => {
+                if let Some(s) = &m.scrutinee {
+                    validate_expr_type_annotations(s, enums, registry)?;
+                }
+                for arm in &m.arms {
+                    if let MatchPattern::Condition(c) = &arm.pattern {
+                        validate_expr_type_annotations(c, enums, registry)?;
+                    }
+                    validate_content_items_type_annotations(&arm.body, enums, registry)?;
                 }
             }
             ContentItem::Text(_)
@@ -535,6 +562,12 @@ pub(super) fn validate_children_sibling_guards(
         Expr::Index(idx) => {
             validate_children_sibling_guards(&idx.target, prev_guarded, next_guarded)?;
             validate_children_sibling_guards(&idx.index, prev_guarded, next_guarded)
+        }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                validate_children_sibling_guards(e, prev_guarded, next_guarded)?;
+            }
+            Ok(())
         }
         Expr::DomNodeRef(_, _) => Ok(()),
     }
@@ -2355,6 +2388,28 @@ fn infer_expr_type(
         Expr::Node(elem) => infer_node_expr_type(elem, doc, enums, registry, cache),
         Expr::ExprDef(_) => Ok(StaticType::Expr),
         Expr::Match(m) => infer_match_type(m, doc, enums, registry, cache),
+        Expr::SlotMux(m) => {
+            let mut acc_ty: Option<StaticType> = None;
+            for (_, arm_expr) in &m.arms {
+                let arm_ty = infer_expr_type(arm_expr, doc, enums, registry, cache)?;
+                if let Some(prev_ty) = &acc_ty {
+                    if arm_ty == *prev_ty || arm_ty.matches(prev_ty) {
+                        // keep prev_ty
+                    } else if prev_ty.matches(&arm_ty) {
+                        acc_ty = Some(arm_ty.decay());
+                    } else {
+                        return Err(CompileError::TypeMismatch {
+                            expected: prev_ty.type_name(),
+                            actual: arm_ty.type_name(),
+                            span: arm_expr.span(),
+                        });
+                    }
+                } else {
+                    acc_ty = Some(arm_ty);
+                }
+            }
+            Ok(acc_ty.unwrap_or(StaticType::Unset).decay())
+        }
         Expr::Index(idx) => {
             let target_ty = infer_expr_type(&idx.target, doc, enums, registry, cache)?;
             let index_ty = infer_expr_type(&idx.index, doc, enums, registry, cache)?;
@@ -3678,6 +3733,12 @@ pub(super) fn validate_page_prev_guards(
             }
             Ok(())
         }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                validate_page_prev_guards(e, prev_guarded)?;
+            }
+            Ok(())
+        }
         Expr::Node(elem) => {
             for p in &elem.ports {
                 validate_page_prev_guards(&p.expr, prev_guarded)?;
@@ -4145,6 +4206,12 @@ fn validate_bucket_guards(
                     arm_guarded.extend(pos_g);
                 }
                 validate_bucket_guards(&arm.body, doc, &arm_guarded)?;
+            }
+            Ok(())
+        }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                validate_bucket_guards(e, doc, guarded)?;
             }
             Ok(())
         }

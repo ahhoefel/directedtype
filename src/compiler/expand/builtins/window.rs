@@ -44,6 +44,7 @@ pub const WINDOW_SPEC: SpecialBuiltinSpec = SpecialBuiltinSpec {
         ("clip", "Clip"),
         ("scroll_x", "Distance"),
         ("scroll_y", "Distance"),
+        ("is_print", "Boolean"),
     ],
     children: BuiltinChildren::None,
 };
@@ -94,6 +95,7 @@ pub(in crate::compiler::expand) fn init_window_and_top_level_declarations(
         "dpi".to_string(),
         "min_width".to_string(),
         "min_height".to_string(),
+        "is_print".to_string(),
     ];
 
     // Pre-register top-level Window declaration

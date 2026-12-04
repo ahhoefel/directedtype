@@ -220,6 +220,10 @@ fn expr_references_any_name(expr: &Expr, names: &HashSet<String>) -> bool {
                     }) || expr_references_any_name(&arm.body, names)
                 })
         }
+        Expr::SlotMux(m) => m
+            .arms
+            .iter()
+            .any(|(_, e)| expr_references_any_name(e, names)),
         Expr::Literal(_) | Expr::DomNodeRef(_, _) => false,
     }
 }
@@ -1184,6 +1188,11 @@ pub(super) fn collect_expr_lets<'a>(expr: &'a Expr, out: &mut Vec<&'a LetBinding
                 collect_expr_lets(&arm.body, out);
             }
         }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                collect_expr_lets(e, out);
+            }
+        }
         Expr::Literal(_) | Expr::Ident(_) | Expr::DomNodeRef(_, _) => {}
     }
 }
@@ -1205,6 +1214,17 @@ pub(super) fn collect_nested_lets<'a>(items: &'a [ContentItem], out: &mut Vec<&'
                 match &l.value {
                     Some(LetValue::Node(n)) => collect_element_lets(n, out),
                     Some(LetValue::Expr(e)) => collect_expr_lets(e, out),
+                    Some(LetValue::Match(m)) => {
+                        if let Some(s) = &m.scrutinee {
+                            collect_expr_lets(s, out);
+                        }
+                        for arm in &m.arms {
+                            if let MatchPattern::Condition(c) = &arm.pattern {
+                                collect_expr_lets(c, out);
+                            }
+                            collect_nested_lets(&arm.body, out);
+                        }
+                    }
                     None => {}
                 }
             }
@@ -1230,6 +1250,17 @@ pub(super) fn collect_nested_lets<'a>(items: &'a [ContentItem], out: &mut Vec<&'
                 }
             }
             ContentItem::Assert(a) => collect_expr_lets(&a.condition, out),
+            ContentItem::Match(m) => {
+                if let Some(s) = &m.scrutinee {
+                    collect_expr_lets(s, out);
+                }
+                for arm in &m.arms {
+                    if let MatchPattern::Condition(c) = &arm.pattern {
+                        collect_expr_lets(c, out);
+                    }
+                    collect_nested_lets(&arm.body, out);
+                }
+            }
             ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => {}
         }
     }
@@ -1250,6 +1281,17 @@ pub fn collect_all_document_lets(doc: &Document) -> Vec<&LetBinding> {
                 match &l.value {
                     Some(LetValue::Node(n)) => collect_element_lets(n, &mut lets),
                     Some(LetValue::Expr(e)) => collect_expr_lets(e, &mut lets),
+                    Some(LetValue::Match(m)) => {
+                        if let Some(s) = &m.scrutinee {
+                            collect_expr_lets(s, &mut lets);
+                        }
+                        for arm in &m.arms {
+                            if let MatchPattern::Condition(c) = &arm.pattern {
+                                collect_expr_lets(c, &mut lets);
+                            }
+                            collect_nested_lets(&arm.body, &mut lets);
+                        }
+                    }
                     None => {}
                 }
             }
@@ -1265,6 +1307,17 @@ pub fn collect_all_document_lets(doc: &Document) -> Vec<&LetBinding> {
                 }
             }
             Item::Assert(a) => collect_expr_lets(&a.condition, &mut lets),
+            Item::Match(m) => {
+                if let Some(s) = &m.scrutinee {
+                    collect_expr_lets(s, &mut lets);
+                }
+                for arm in &m.arms {
+                    if let MatchPattern::Condition(c) = &arm.pattern {
+                        collect_expr_lets(c, &mut lets);
+                    }
+                    collect_nested_lets(&arm.body, &mut lets);
+                }
+            }
             Item::Component(_) | Item::Use(_) | Item::Enum(_) => {}
         }
     }
@@ -1509,6 +1562,12 @@ fn validate_key_expr(
             }
             Ok(())
         }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                validate_key_expr(node_name, e, lexical_scope)?;
+            }
+            Ok(())
+        }
         Expr::DomNodeRef(_, _) => Ok(()),
     }
 }
@@ -1534,6 +1593,7 @@ fn expr_has_template_self(expr: &Expr) -> bool {
             expr_has_template_self(&mc.target) || mc.args.iter().any(expr_has_template_self)
         }
         Expr::Node(_) | Expr::ExprDef(_) | Expr::DomNodeRef(_, _) => false,
+        Expr::SlotMux(m) => m.arms.iter().any(|(_, e)| expr_has_template_self(e)),
         Expr::Match(m) => {
             m.scrutinee.as_ref().is_some_and(|s| expr_has_template_self(s))
                 || m.arms.iter().any(|arm| {
@@ -1592,6 +1652,11 @@ fn collect_template_self_deps(expr: &Expr, deps: &mut Vec<Symbol>) {
                     collect_template_self_deps(c, deps);
                 }
                 collect_template_self_deps(&arm.body, deps);
+            }
+        }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                collect_template_self_deps(e, deps);
             }
         }
         Expr::Literal(_) | Expr::Ident(_) | Expr::Node(_) | Expr::ExprDef(_) | Expr::DomNodeRef(_, _) => {}
@@ -2154,6 +2219,7 @@ fn try_compile_self_template(
         | Expr::Index(_)
         | Expr::Node(_)
         | Expr::ExprDef(_)
+        | Expr::SlotMux(_)
         | Expr::DomNodeRef(_, _) => None,
     }
 }

@@ -104,7 +104,12 @@ pub(super) fn count_consumer_children(
                 ContentItem::Node(_) => 1,
                 ContentItem::Text(chunk) if !chunk.text.is_empty() => 1,
                 ContentItem::Children(_) => outer_children_len,
-                ContentItem::Let(l) if matches!(l.value, Some(LetValue::Node(_))) => 1,
+                ContentItem::Let(l)
+                    if matches!(l.value, Some(LetValue::Node(_)) | Some(LetValue::Match(_))) =>
+                {
+                    1
+                }
+                ContentItem::Match(_) => 1,
                 _ => 0,
             })
             .sum();
@@ -208,7 +213,22 @@ pub(super) fn count_consumer_children(
                         );
                         count += 1;
                     }
+                } else if matches!(&l.value, Some(LetValue::Match(_))) {
+                    flush(
+                        &mut count,
+                        &mut pending_has_text_or_span,
+                        &mut pending_inline_boxes,
+                    );
+                    count += 1;
                 }
+            }
+            ContentItem::Match(_) => {
+                flush(
+                    &mut count,
+                    &mut pending_has_text_or_span,
+                    &mut pending_inline_boxes,
+                );
+                count += 1;
             }
             ContentItem::ParagraphBreak(_) => {
                 flush(
@@ -292,6 +312,7 @@ pub(super) fn collect_consumer_children<'a>(
                         forwarded_directives: Vec::new(),
                         deposit_payload_idx: None,
                         owned_children: Vec::new(),
+                        structural_match: None,
                     });
                 }
                 ContentItem::Text(chunk) => {
@@ -324,6 +345,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        structural_match: None,
                         });
                     }
                 }
@@ -398,6 +420,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        structural_match: None,
                         });
                     }
                 }
@@ -414,6 +437,34 @@ pub(super) fn collect_consumer_children<'a>(
                             comp_def.name.as_str()
                         ),
                         span: *span,
+                    });
+                }
+                ContentItem::Match(m) => {
+                    consumer_child_entries.push(ConsumerChildEntry {
+                        elem: ElementNode {
+                            name: Ident::new("__MatchSlot", m.span),
+                            key: None,
+                            ports: Vec::new(),
+                            content: None,
+                            span: m.span,
+                            handle: None,
+                        },
+                        var_name: None,
+                        raw_text: None,
+                        caller_lexical_scope: lexical_scope,
+                        owned_caller_lexical_scope: None,
+                        caller_env_scope: caller_env_scope.clone(),
+                        caller_enclosing_component_id: ctx.enclosing_component_id,
+                        caller_enclosing_num_children: ctx.enclosing_num_children,
+                        caller_enclosing_instantiated_children: ctx
+                            .enclosing_instantiated_children,
+                        caller_shadowed_ports: ctx.shadowed_ports,
+                        owned_shadowed_ports: None,
+                        instantiated_ids: vec![instantiated_children_ids],
+                        forwarded_directives: Vec::new(),
+                        deposit_payload_idx: None,
+                        owned_children: Vec::new(),
+                        structural_match: Some(m.clone()),
                     });
                 }
                 ContentItem::Alias(_)
@@ -547,6 +598,7 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: None,
                                 owned_children: Vec::new(),
+                        structural_match: None,
                             });
                         }
                         let dep_indices = resolve_collect_deposit_indices(
@@ -582,6 +634,7 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: Some(dep_idx),
                                 owned_children: payload.outer_consumer_children.clone(),
+                                structural_match: None,
                             });
                         }
                     } else {
@@ -605,6 +658,7 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: None,
                                 owned_children: Vec::new(),
+                        structural_match: None,
                             });
                         }
                         consumer_child_entries.push(ConsumerChildEntry {
@@ -624,6 +678,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        structural_match: None,
                         });
                     }
                 }
@@ -663,6 +718,7 @@ pub(super) fn collect_consumer_children<'a>(
                                     forwarded_directives: Vec::new(),
                                     deposit_payload_idx: None,
                                     owned_children: Vec::new(),
+                        structural_match: None,
                                 });
                             }
                             let dep_indices = resolve_collect_deposit_indices(
@@ -698,6 +754,7 @@ pub(super) fn collect_consumer_children<'a>(
                                     forwarded_directives: Vec::new(),
                                     deposit_payload_idx: Some(dep_idx),
                                     owned_children: payload.outer_consumer_children.clone(),
+                                structural_match: None,
                                 });
                             }
                         } else {
@@ -721,6 +778,7 @@ pub(super) fn collect_consumer_children<'a>(
                                     forwarded_directives: Vec::new(),
                                     deposit_payload_idx: None,
                                     owned_children: Vec::new(),
+                        structural_match: None,
                                 });
                             }
                             consumer_child_entries.push(ConsumerChildEntry {
@@ -740,9 +798,111 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: None,
                                 owned_children: Vec::new(),
+                        structural_match: None,
                             });
                         }
+                    } else if let Some(LetValue::Match(m)) = &l.value {
+                        for (elem, var_name, raw_text) in
+                            drain_flushed_inline_items(&mut pending_inline_items)
+                        {
+                            consumer_child_entries.push(ConsumerChildEntry {
+                                elem,
+                                var_name,
+                                raw_text,
+                                caller_lexical_scope: lexical_scope,
+                                owned_caller_lexical_scope: None,
+                                caller_env_scope: caller_env_scope.clone(),
+                                caller_enclosing_component_id: ctx.enclosing_component_id,
+                                caller_enclosing_num_children: ctx.enclosing_num_children,
+                                caller_enclosing_instantiated_children: ctx
+                                    .enclosing_instantiated_children,
+                                caller_shadowed_ports: ctx.shadowed_ports,
+                                owned_shadowed_ports: None,
+                                instantiated_ids: vec![instantiated_children_ids],
+                                forwarded_directives: Vec::new(),
+                                deposit_payload_idx: None,
+                                owned_children: Vec::new(),
+                                structural_match: None,
+                            });
+                        }
+                        consumer_child_entries.push(ConsumerChildEntry {
+                            elem: ElementNode {
+                                name: Ident::new("__MatchSlot", m.span),
+                                key: None,
+                                ports: Vec::new(),
+                                content: None,
+                                span: m.span,
+                                handle: None,
+                            },
+                            var_name: Some(l.name.as_str().to_string()),
+                            raw_text: None,
+                            caller_lexical_scope: lexical_scope,
+                            owned_caller_lexical_scope: None,
+                            caller_env_scope: caller_env_scope.clone(),
+                            caller_enclosing_component_id: ctx.enclosing_component_id,
+                            caller_enclosing_num_children: ctx.enclosing_num_children,
+                            caller_enclosing_instantiated_children: ctx
+                                .enclosing_instantiated_children,
+                            caller_shadowed_ports: ctx.shadowed_ports,
+                            owned_shadowed_ports: None,
+                            instantiated_ids: vec![instantiated_children_ids],
+                            forwarded_directives: Vec::new(),
+                            deposit_payload_idx: None,
+                            owned_children: Vec::new(),
+                            structural_match: Some(m.clone()),
+                        });
                     }
+                }
+                ContentItem::Match(m) => {
+                    for (elem, var_name, raw_text) in
+                        drain_flushed_inline_items(&mut pending_inline_items)
+                    {
+                        consumer_child_entries.push(ConsumerChildEntry {
+                            elem,
+                            var_name,
+                            raw_text,
+                            caller_lexical_scope: lexical_scope,
+                            owned_caller_lexical_scope: None,
+                            caller_env_scope: caller_env_scope.clone(),
+                            caller_enclosing_component_id: ctx.enclosing_component_id,
+                            caller_enclosing_num_children: ctx.enclosing_num_children,
+                            caller_enclosing_instantiated_children: ctx
+                                .enclosing_instantiated_children,
+                            caller_shadowed_ports: ctx.shadowed_ports,
+                            owned_shadowed_ports: None,
+                            instantiated_ids: vec![instantiated_children_ids],
+                            forwarded_directives: Vec::new(),
+                            deposit_payload_idx: None,
+                            owned_children: Vec::new(),
+                            structural_match: None,
+                        });
+                    }
+                    consumer_child_entries.push(ConsumerChildEntry {
+                        elem: ElementNode {
+                            name: Ident::new("__MatchSlot", m.span),
+                            key: None,
+                            ports: Vec::new(),
+                            content: None,
+                            span: m.span,
+                            handle: None,
+                        },
+                        var_name: None,
+                        raw_text: None,
+                        caller_lexical_scope: lexical_scope,
+                        owned_caller_lexical_scope: None,
+                        caller_env_scope: caller_env_scope.clone(),
+                        caller_enclosing_component_id: ctx.enclosing_component_id,
+                        caller_enclosing_num_children: ctx.enclosing_num_children,
+                        caller_enclosing_instantiated_children: ctx
+                            .enclosing_instantiated_children,
+                        caller_shadowed_ports: ctx.shadowed_ports,
+                        owned_shadowed_ports: None,
+                        instantiated_ids: vec![instantiated_children_ids],
+                        forwarded_directives: Vec::new(),
+                        deposit_payload_idx: None,
+                        owned_children: Vec::new(),
+                        structural_match: Some(m.clone()),
+                    });
                 }
                 ContentItem::ParagraphBreak(_) => {
                     for (elem, var_name, raw_text) in
@@ -765,6 +925,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        structural_match: None,
                         });
                     }
                 }
@@ -789,6 +950,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        structural_match: None,
                         });
                     }
                     for port in &forward_dir.ports {
@@ -851,6 +1013,7 @@ pub(super) fn collect_consumer_children<'a>(
                 forwarded_directives: Vec::new(),
                 deposit_payload_idx: None,
                 owned_children: Vec::new(),
+                        structural_match: None,
             });
         }
     }
@@ -1172,6 +1335,37 @@ pub(super) fn expand_block_consumer_children(
             entry_env_scope.insert(k.clone(), v.clone());
         }
 
+        if let Some(ref smatch) = entry.structural_match {
+            let slot_or_last = expand_structural_match_in_block_container(
+                smatch,
+                var_name.as_deref(),
+                ctx,
+                comp_def,
+                dir,
+                comp_scope_ports,
+                internal_scope_ports,
+                comp_shadowed_ports,
+                comp_ports,
+                declared_state_names,
+                num_consumer_children,
+                instantiated_children_ids,
+                local_scope,
+                entry,
+                &entry_env_scope,
+                last_consumer_child_id,
+                has_next_consumer_child,
+                registry,
+                doc,
+                node_fonts,
+                all_children_ids,
+                &mut dir_children_ids,
+            )?;
+            if let Some(last_id) = slot_or_last {
+                last_consumer_child_id = Some(last_id);
+            }
+            continue;
+        }
+
         if is_directive {
             let elem_ctx = ElementContext {
                 parent_id: Some(ctx.comp_node_id),
@@ -1300,6 +1494,7 @@ pub(super) fn expand_block_consumer_children(
                 forwarded_directives: Vec::new(),
                 deposit_payload_idx: None,
                 owned_children: oc.outer_consumer_children.clone(),
+                structural_match: None,
             })
             .collect();
 
@@ -1515,4 +1710,622 @@ pub(super) fn expand_span_consumer_children(
     }
 
     Ok((full_text, span_text_spans, span_inline_boxes))
+}
+
+/// Expands a structural `\match` (or `\let x = \match ...`) appearing as a consumer child
+/// inside a block container's `\Children(...)` directive.
+#[allow(clippy::too_many_arguments)]
+fn expand_structural_match_in_block_container<'a>(
+    smatch: &StructuralMatchNode,
+    var_name: Option<&str>,
+    ctx: &InstanceContext<'a>,
+    comp_def: &ComponentDef,
+    dir: &ChildrenDirective,
+    comp_scope_ports: &[String],
+    internal_scope_ports: &[String],
+    comp_shadowed_ports: &HashSet<String>,
+    comp_ports: &HashMap<String, Expr>,
+    declared_state_names: &HashSet<String>,
+    num_consumer_children: usize,
+    instantiated_children_ids: &RefCell<Vec<NodeId>>,
+    local_scope: &RefCell<HashMap<Symbol, LexicalBinding>>,
+    entry: &ConsumerChildEntry<'a>,
+    entry_env_scope: &HashMap<String, EnvEntry>,
+    prev_before: Option<NodeId>,
+    has_next_consumer_child: bool,
+    registry: &HashMap<String, Vec<ComponentDef>>,
+    doc: &mut ExpandedDocument,
+    node_fonts: &mut HashMap<NodeId, NodeId>,
+    all_children_ids: &mut Vec<NodeId>,
+    dir_children_ids: &mut Vec<NodeId>,
+) -> Result<Option<NodeId>, CompileError> {
+    let header = {
+        let scope_borrow = entry.effective_lexical_scope().borrow();
+        let caller_inst = entry
+            .caller_enclosing_instantiated_children
+            .map(|r| r.borrow().clone())
+            .unwrap_or_default();
+        let scope_ctx = ScopeContext::from_instance(
+            ctx,
+            &doc.nodes,
+            &scope_borrow,
+            entry_env_scope,
+            node_fonts,
+            &caller_inst,
+        )
+        .with_parent(
+            Some(ctx.comp_node_id),
+            Some(comp_def.name.as_str()),
+            comp_scope_ports,
+        )
+        .with_enclosing_component(entry.caller_enclosing_component_id)
+        .with_shadowed_ports(entry.effective_shadowed_ports());
+        super::structural_match::rewrite_match_header(smatch, &scope_ctx)?
+    };
+    let analyzed = super::structural_match::analyze_match_site(
+        smatch,
+        header,
+        ctx.enums,
+        doc,
+        Some(ctx.comp_node_id),
+    )?;
+
+    if let Some(single_ast_idx) = analyzed.specialized_single_arm {
+        let mut arm_scope = entry.effective_lexical_scope().borrow().clone();
+        let mut arm_env = entry_env_scope.clone();
+        let roots = expand_block_container_match_arm(
+            &smatch.arms[single_ast_idx].body,
+            ctx,
+            comp_def,
+            dir,
+            comp_scope_ports,
+            internal_scope_ports,
+            comp_shadowed_ports,
+            comp_ports,
+            declared_state_names,
+            num_consumer_children,
+            instantiated_children_ids,
+            local_scope,
+            entry,
+            &mut arm_scope,
+            &mut arm_env,
+            prev_before,
+            has_next_consumer_child,
+            registry,
+            doc,
+            node_fonts,
+            all_children_ids,
+            dir_children_ids,
+        )?;
+        if let Some(v_name) = var_name {
+            if roots.len() != 1 {
+                return Err(CompileError::IncompatibleMatchPortInterface {
+                    message: format!(
+                        "\\let-bound structural \\match requires every arm to evaluate to 1 element, found {}",
+                        roots.len()
+                    ),
+                    span: smatch.arms[single_ast_idx].span,
+                });
+            }
+            doc.get_node_mut(roots[0]).unwrap().var_name = Some(v_name.to_string());
+            entry
+                .effective_lexical_scope()
+                .borrow_mut()
+                .insert(Symbol::new(v_name), LexicalBinding::Node(roots[0]));
+        }
+        for &r in &roots {
+            for inst_list in &entry.instantiated_ids {
+                inst_list.borrow_mut().push(r);
+            }
+            dir_children_ids.push(r);
+        }
+        return Ok(roots.last().copied().or(prev_before));
+    }
+
+    let mut arm_roots = Vec::with_capacity(analyzed.reachable_arms.len());
+    for &(ast_idx, arm_id, arm_guard) in &analyzed.reachable_arms {
+        let saved_guard = doc.active_expand_guard;
+        doc.active_expand_guard = arm_guard;
+        let start_node_idx = doc.nodes.len();
+
+        let mut arm_scope = entry.effective_lexical_scope().borrow().clone();
+        let mut arm_env = entry_env_scope.clone();
+        let mut dummy_dir_ids = Vec::new();
+        let res = expand_block_container_match_arm(
+            &smatch.arms[ast_idx].body,
+            ctx,
+            comp_def,
+            dir,
+            comp_scope_ports,
+            internal_scope_ports,
+            comp_shadowed_ports,
+            comp_ports,
+            declared_state_names,
+            num_consumer_children,
+            instantiated_children_ids,
+            local_scope,
+            entry,
+            &mut arm_scope,
+            &mut arm_env,
+            prev_before,
+            has_next_consumer_child,
+            registry,
+            doc,
+            node_fonts,
+            all_children_ids,
+            &mut dummy_dir_ids,
+        );
+        doc.active_expand_guard = saved_guard;
+        let roots = res?;
+        super::structural_match::stamp_arm_nodes_guard(
+            doc,
+            start_node_idx,
+            analyzed.parent_guard,
+            arm_guard,
+        );
+        arm_roots.push((arm_id, roots));
+    }
+
+    super::structural_match::wire_match_slot_ports(
+        doc,
+        analyzed.site_id,
+        analyzed.slot_node_id,
+        &arm_roots,
+        prev_before,
+        var_name.is_some(),
+        smatch.span,
+    )?;
+
+    if let Some(v_name) = var_name {
+        doc.get_node_mut(analyzed.slot_node_id).unwrap().var_name = Some(v_name.to_string());
+        entry
+            .effective_lexical_scope()
+            .borrow_mut()
+            .insert(Symbol::new(v_name), LexicalBinding::Node(analyzed.slot_node_id));
+    }
+    for inst_list in &entry.instantiated_ids {
+        inst_list.borrow_mut().push(analyzed.slot_node_id);
+    }
+    all_children_ids.push(analyzed.slot_node_id);
+    dir_children_ids.push(analyzed.slot_node_id);
+    Ok(Some(analyzed.slot_node_id))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn expand_block_container_match_arm<'a>(
+    items: &[ContentItem],
+    ctx: &InstanceContext<'a>,
+    comp_def: &ComponentDef,
+    dir: &ChildrenDirective,
+    comp_scope_ports: &[String],
+    internal_scope_ports: &[String],
+    comp_shadowed_ports: &HashSet<String>,
+    comp_ports: &HashMap<String, Expr>,
+    declared_state_names: &HashSet<String>,
+    num_consumer_children: usize,
+    instantiated_children_ids: &RefCell<Vec<NodeId>>,
+    local_scope: &RefCell<HashMap<Symbol, LexicalBinding>>,
+    entry: &ConsumerChildEntry<'a>,
+    arm_scope: &mut HashMap<Symbol, LexicalBinding>,
+    arm_env: &mut HashMap<String, EnvEntry>,
+    mut prev_id: Option<NodeId>,
+    has_next_after_match: bool,
+    registry: &HashMap<String, Vec<ComponentDef>>,
+    doc: &mut ExpandedDocument,
+    node_fonts: &mut HashMap<NodeId, NodeId>,
+    all_children_ids: &mut Vec<NodeId>,
+    dir_children_ids: &mut Vec<NodeId>,
+) -> Result<Vec<NodeId>, CompileError> {
+    let mut roots = Vec::new();
+    let scope_cell = RefCell::new(arm_scope.clone());
+
+    let visual_indices: Vec<usize> = items
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, it)| match it {
+            ContentItem::Node(_) | ContentItem::Match(_) => Some(idx),
+            ContentItem::Let(l)
+                if matches!(l.value, Some(LetValue::Node(_)) | Some(LetValue::Match(_))) =>
+            {
+                Some(idx)
+            }
+            _ => None,
+        })
+        .collect();
+
+    for (idx, item) in items.iter().enumerate() {
+        let has_next_in_arm = visual_indices.iter().any(|&vi| vi > idx) || has_next_after_match;
+        match item {
+            ContentItem::Node(child_elem) => {
+                let cid = expand_single_wired_child_in_arm(
+                    child_elem,
+                    None,
+                    ctx,
+                    comp_def,
+                    dir,
+                    comp_scope_ports,
+                    internal_scope_ports,
+                    comp_shadowed_ports,
+                    comp_ports,
+                    declared_state_names,
+                    num_consumer_children,
+                    instantiated_children_ids,
+                    local_scope,
+                    entry,
+                    &scope_cell,
+                    arm_env,
+                    prev_id,
+                    has_next_in_arm,
+                    registry,
+                    doc,
+                    node_fonts,
+                )?;
+                all_children_ids.push(cid);
+                roots.push(cid);
+                prev_id = Some(cid);
+            }
+            ContentItem::Let(l) => match &l.value {
+                None => {
+                    scope_cell
+                        .borrow_mut()
+                        .insert(l.name.name, LexicalBinding::Uninitialized);
+                }
+                Some(LetValue::Expr(raw_expr)) => {
+                    let rewritten = {
+                        let sb = scope_cell.borrow();
+                        let scope_ctx = ScopeContext::from_instance(
+                            ctx,
+                            &doc.nodes,
+                            &sb,
+                            arm_env,
+                            node_fonts,
+                            &[],
+                        )
+                        .with_parent(
+                            Some(ctx.comp_node_id),
+                            Some(comp_def.name.as_str()),
+                            comp_scope_ports,
+                        );
+                        let pre = super::typecheck::pre_coerce_ast_for_type(
+                            raw_expr,
+                            l.type_annotation.as_ref(),
+                        );
+                        rewrite_expr(&pre, &scope_ctx)?
+                    };
+                    let rewritten =
+                        coerce_typed_binding_expr(rewritten, l.type_annotation.as_ref());
+                    doc.push_local_binding(
+                        rewritten.clone(),
+                        l.type_annotation.as_ref().map(|t| t.name.as_str().to_string()),
+                        raw_expr.span(),
+                    );
+                    scope_cell
+                        .borrow_mut()
+                        .insert(l.name.name, LexicalBinding::Expr(rewritten));
+                }
+                Some(LetValue::Node(child_elem)) => {
+                    validate_node_type_annotation(
+                        child_elem.name.as_str(),
+                        child_elem.span,
+                        l.type_annotation.as_ref(),
+                        ctx.enums,
+                        registry,
+                    )?;
+                    let cid = expand_single_wired_child_in_arm(
+                        child_elem,
+                        Some(l.name.as_str()),
+                        ctx,
+                        comp_def,
+                        dir,
+                        comp_scope_ports,
+                        internal_scope_ports,
+                        comp_shadowed_ports,
+                        comp_ports,
+                        declared_state_names,
+                        num_consumer_children,
+                        instantiated_children_ids,
+                        local_scope,
+                        entry,
+                        &scope_cell,
+                        arm_env,
+                        prev_id,
+                        has_next_in_arm,
+                        registry,
+                        doc,
+                        node_fonts,
+                    )?;
+                    doc.get_node_mut(cid).unwrap().var_name = Some(l.name.as_str().to_string());
+                    scope_cell
+                        .borrow_mut()
+                        .insert(l.name.name, LexicalBinding::Node(cid));
+                    all_children_ids.push(cid);
+                    roots.push(cid);
+                    prev_id = Some(cid);
+                }
+                Some(LetValue::Match(nested)) => {
+                    let mut nested_entry = entry.clone();
+                    nested_entry.owned_caller_lexical_scope =
+                        Some(std::rc::Rc::new(RefCell::new(scope_cell.borrow().clone())));
+                    nested_entry.instantiated_ids.clear();
+                    let slot = expand_structural_match_in_block_container(
+                        nested,
+                        Some(l.name.as_str()),
+                        ctx,
+                        comp_def,
+                        dir,
+                        comp_scope_ports,
+                        internal_scope_ports,
+                        comp_shadowed_ports,
+                        comp_ports,
+                        declared_state_names,
+                        num_consumer_children,
+                        instantiated_children_ids,
+                        local_scope,
+                        &nested_entry,
+                        arm_env,
+                        prev_id,
+                        has_next_in_arm,
+                        registry,
+                        doc,
+                        node_fonts,
+                        all_children_ids,
+                        dir_children_ids,
+                    )?;
+                    if let Some(sid) = slot {
+                        scope_cell
+                            .borrow_mut()
+                            .insert(l.name.name, LexicalBinding::Node(sid));
+                        roots.push(sid);
+                        prev_id = Some(sid);
+                    }
+                }
+            },
+            ContentItem::Env(env_binding) => {
+                if let Some(raw_expr) = &env_binding.value {
+                    let rewritten = {
+                        let sb = scope_cell.borrow();
+                        let scope_ctx = ScopeContext::from_instance(
+                            ctx,
+                            &doc.nodes,
+                            &sb,
+                            arm_env,
+                            node_fonts,
+                            &[],
+                        )
+                        .with_parent(
+                            Some(ctx.comp_node_id),
+                            Some(comp_def.name.as_str()),
+                            comp_scope_ports,
+                        );
+                        let pre = super::typecheck::pre_coerce_ast_for_type(
+                            raw_expr,
+                            env_binding.type_annotation.as_ref(),
+                        );
+                        rewrite_expr(&pre, &scope_ctx)?
+                    };
+                    let rewritten =
+                        coerce_typed_binding_expr(rewritten, env_binding.type_annotation.as_ref());
+                    arm_env.insert(
+                        env_binding.name.as_str().to_string(),
+                        EnvEntry::Bound(rewritten.clone()),
+                    );
+                    scope_cell
+                        .borrow_mut()
+                        .insert(env_binding.name.name, LexicalBinding::Expr(rewritten));
+                }
+            }
+            ContentItem::Assert(assert_dir) => {
+                let mut deferred = Vec::new();
+                let sb = scope_cell.borrow();
+                let scope_ctx = ScopeContext::from_instance(
+                    ctx,
+                    &doc.nodes,
+                    &sb,
+                    arm_env,
+                    node_fonts,
+                    &[],
+                )
+                .with_parent(
+                    Some(ctx.comp_node_id),
+                    Some(comp_def.name.as_str()),
+                    comp_scope_ports,
+                );
+                let const_env = HashMap::new();
+                super::builtins::eval_or_defer_assert_directive(
+                    ctx.comp_node_id,
+                    assert_dir,
+                    &scope_ctx,
+                    &const_env,
+                    Some(&sb),
+                    doc.defer_non_structural_asserts,
+                    &mut deferred,
+                )?;
+                for la in deferred {
+                    doc.push_layout_assert(la);
+                }
+            }
+            ContentItem::Match(nested) => {
+                let mut nested_entry = entry.clone();
+                nested_entry.owned_caller_lexical_scope =
+                    Some(std::rc::Rc::new(RefCell::new(scope_cell.borrow().clone())));
+                nested_entry.instantiated_ids.clear();
+                let slot = expand_structural_match_in_block_container(
+                    nested,
+                    None,
+                    ctx,
+                    comp_def,
+                    dir,
+                    comp_scope_ports,
+                    internal_scope_ports,
+                    comp_shadowed_ports,
+                    comp_ports,
+                    declared_state_names,
+                    num_consumer_children,
+                    instantiated_children_ids,
+                    local_scope,
+                    &nested_entry,
+                    arm_env,
+                    prev_id,
+                    has_next_in_arm,
+                    registry,
+                    doc,
+                    node_fonts,
+                    all_children_ids,
+                    dir_children_ids,
+                )?;
+                if let Some(sid) = slot {
+                    roots.push(sid);
+                    prev_id = Some(sid);
+                }
+            }
+            ContentItem::Text(chunk) => {
+                if !chunk.text.trim().is_empty() {
+                    let synthetic_text = ElementNode {
+                        name: Ident::new("Text", chunk.span),
+                        key: None,
+                        ports: Vec::new(),
+                        content: Some(ContentSlot {
+                            items: vec![ContentItem::Text(chunk.clone())],
+                            span: chunk.span,
+                        }),
+                        span: chunk.span,
+                        handle: None,
+                    };
+                    let cid = expand_single_wired_child_in_arm(
+                        &synthetic_text,
+                        None,
+                        ctx,
+                        comp_def,
+                        dir,
+                        comp_scope_ports,
+                        internal_scope_ports,
+                        comp_shadowed_ports,
+                        comp_ports,
+                        declared_state_names,
+                        num_consumer_children,
+                        instantiated_children_ids,
+                        local_scope,
+                        entry,
+                        &scope_cell,
+                        arm_env,
+                        prev_id,
+                        has_next_in_arm,
+                        registry,
+                        doc,
+                        node_fonts,
+                    )?;
+                    all_children_ids.push(cid);
+                    roots.push(cid);
+                    prev_id = Some(cid);
+                }
+            }
+            ContentItem::ParagraphBreak(_)
+            | ContentItem::Children(_)
+            | ContentItem::Alias(_)
+            | ContentItem::State(_) => {}
+        }
+    }
+
+    *arm_scope = scope_cell.into_inner();
+    Ok(roots)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn expand_single_wired_child_in_arm<'a>(
+    child_elem: &ElementNode,
+    var_name: Option<&str>,
+    ctx: &InstanceContext<'a>,
+    comp_def: &ComponentDef,
+    dir: &ChildrenDirective,
+    comp_scope_ports: &[String],
+    internal_scope_ports: &[String],
+    comp_shadowed_ports: &HashSet<String>,
+    comp_ports: &HashMap<String, Expr>,
+    declared_state_names: &HashSet<String>,
+    num_consumer_children: usize,
+    instantiated_children_ids: &RefCell<Vec<NodeId>>,
+    local_scope: &RefCell<HashMap<Symbol, LexicalBinding>>,
+    entry: &ConsumerChildEntry<'a>,
+    arm_scope: &RefCell<HashMap<Symbol, LexicalBinding>>,
+    arm_env: &HashMap<String, EnvEntry>,
+    prev_id: Option<NodeId>,
+    has_next: bool,
+    registry: &HashMap<String, Vec<ComponentDef>>,
+    doc: &mut ExpandedDocument,
+    node_fonts: &mut HashMap<NodeId, NodeId>,
+) -> Result<NodeId, CompileError> {
+    let mut merged_ports = HashMap::new();
+    let mut authored_ambient_ports = HashMap::new();
+    let child_node_id = NodeId(doc.nodes.len());
+
+    {
+        let local_borrow = local_scope.borrow();
+        let inst_borrow = instantiated_children_ids.borrow();
+        let mut ambient_scope_ctx = ScopeContext::from_instance(
+            ctx,
+            &doc.nodes,
+            &local_borrow,
+            arm_env,
+            node_fonts,
+            &inst_borrow,
+        )
+        .with_parent(
+            Some(ctx.comp_node_id),
+            Some(comp_def.name.as_str()),
+            internal_scope_ports,
+        )
+        .with_siblings(prev_id, has_next)
+        .with_children(&inst_borrow, num_consumer_children)
+        .with_child_node(Some(child_node_id))
+        .with_shadowed_ports(Some(comp_shadowed_ports))
+        .with_enclosing_component(Some(ctx.comp_node_id))
+        .with_comp_state(Some(comp_ports), Some(declared_state_names));
+        ambient_scope_ctx.current_node = child_node_id;
+
+        for ambient in &dir.ports {
+            ambient_scope_ctx.is_event_port = ambient.name.as_str().starts_with("on_");
+            let rewritten = rewrite_expr(&ambient.expr, &ambient_scope_ctx)?;
+            merged_ports.insert(ambient.name.as_str().to_string(), rewritten);
+            authored_ambient_ports.insert(ambient.name.as_str().to_string(), ambient.expr.clone());
+        }
+    }
+
+    for explicit in &child_elem.ports {
+        merged_ports.insert(explicit.name.as_str().to_string(), explicit.expr.clone());
+        authored_ambient_ports.remove(explicit.name.as_str());
+    }
+
+    let mut wired_elem = child_elem.clone();
+    wired_elem.ports = merged_ports
+        .into_iter()
+        .map(|(name, expr)| PortBinding {
+            name: Ident::new(name, child_elem.span),
+            expr,
+            span: child_elem.span,
+        })
+        .collect();
+
+    let elem_ctx = ElementContext {
+        parent_id: Some(ctx.comp_node_id),
+        parent_name: Some(comp_def.name.as_str()),
+        prev_sibling_id: prev_id,
+        has_next_sibling: has_next,
+        parent_ports: comp_scope_ports,
+        lexical_scope: arm_scope,
+        env_scope: arm_env,
+        enclosing_component_id: entry.caller_enclosing_component_id,
+        enclosing_num_children: entry.caller_enclosing_num_children,
+        enclosing_instantiated_children: entry.caller_enclosing_instantiated_children,
+        shadowed_ports: entry.effective_shadowed_ports(),
+        is_let: var_name.is_some(),
+        ambient_authored_ports: Some(&authored_ambient_ports),
+        enums: ctx.enums,
+        active_scope_id: ctx.active_scope_id,
+        consumer_children: None,
+        in_paged_flow: ctx.in_paged_flow,
+        in_page_template: ctx.in_page_template,
+        in_unbreakable_flow_container: ctx.in_unbreakable_flow_container,
+        enclosing_comp_ports: None,
+    };
+    expand_element(&wired_elem, &elem_ctx, registry, doc, node_fonts)
 }

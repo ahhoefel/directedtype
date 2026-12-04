@@ -131,6 +131,14 @@ impl<'a> ComponentExpander<'a> {
         } else {
             templates.preverified_template_mask.clone()
         };
+        // Populate `state_vars` on the component node upfront so structural `\match`es in the body
+        // can recognize component-local `\state` scrutinees and their declared types immediately.
+        if !schema.state_var_types.is_empty() {
+            if let Some(comp_node) = doc.get_node_mut(ctx.comp_node_id) {
+                comp_node.state_vars = std::sync::Arc::clone(&schema.state_var_types);
+            }
+        }
+
         let comp_ports = HashMap::with_capacity(schema.port_table.len());
         let already_rewritten_ports = PortMask::default();
 
@@ -1289,6 +1297,11 @@ impl<'a> ComponentExpander<'a> {
             if elem.name.as_str() == "Font" {
                 self.node_fonts.insert(node_id, node_id);
             }
+        } else if let Some(LetValue::Match(smatch)) = &let_binding.value {
+            self.expand_body_match(
+                smatch,
+                Some((&let_binding.name, let_binding.type_annotation.as_ref())),
+            )?;
         } else if let Some(LetValue::Expr(raw_expr)) = &let_binding.value {
             let is_param_shadow = self
                 .schema
@@ -1659,6 +1672,7 @@ impl<'a> ComponentExpander<'a> {
                 ComponentBodyItem::Env(env_binding) => self.expand_body_env(env_binding)?,
                 ComponentBodyItem::Node(body_node) => self.expand_body_node(body_node)?,
                 ComponentBodyItem::Children(dir) => self.expand_body_children(dir)?,
+                ComponentBodyItem::Match(smatch) => self.expand_body_match(smatch, None)?,
                 ComponentBodyItem::Alias(alias_binding) => {
                     let Some(alias_val) = &alias_binding.value else {
                         continue;
@@ -2407,7 +2421,200 @@ impl<'a> ComponentExpander<'a> {
             .get_node_mut(self.ctx.comp_node_id)
             .unwrap()
             .pagination = pagination_spec;
+        super::structural_match::attach_keyed_state_host_if_needed(
+            self.doc,
+            self.ctx.comp_node_id,
+            self.instance.span,
+        )?;
         Ok(())
+    }
+
+    fn expand_body_match(
+        &mut self,
+        smatch: &crate::ast::StructuralMatchNode,
+        let_name: Option<(&Ident, Option<&crate::ast::TypeRef>)>,
+    ) -> Result<(), CompileError> {
+        let header = {
+            let scope_borrow = self.local_scope.borrow();
+            let inst_borrow = self.instantiated_children_ids.borrow();
+            let scope_ctx = ScopeContext::from_instance(
+                self.ctx,
+                &self.doc.nodes,
+                &scope_borrow,
+                &self.internal_body_env_scope,
+                self.node_fonts,
+                &inst_borrow,
+            )
+            .with_children(&inst_borrow, self.num_consumer_children)
+            .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
+            .with_enclosing_component(Some(self.ctx.comp_node_id))
+            .with_comp_state(Some(&self.comp_ports), Some(&self.schema.declared_state_names));
+            super::structural_match::rewrite_match_header(smatch, &scope_ctx)?
+        };
+        let analyzed = super::structural_match::analyze_match_site(
+            smatch,
+            header,
+            self.ctx.enums,
+            self.doc,
+            Some(self.ctx.comp_node_id),
+        )?;
+
+        if let Some(single_ast_idx) = analyzed.specialized_single_arm {
+            let saved_scope = self.local_scope.borrow().clone();
+            let saved_env = self.internal_body_env_scope.clone();
+            let saved_children_env = self.children_env_scope.clone();
+            let saved_children_dirty = self.children_env_scope_dirty;
+            let start_all_len = self.all_children_ids.len();
+
+            for item in &smatch.arms[single_ast_idx].body {
+                self.expand_body_match_item(item)?;
+            }
+
+            let emitted: Vec<NodeId> = self.all_children_ids[start_all_len..].to_vec();
+            *self.local_scope.borrow_mut() = saved_scope;
+            self.internal_body_env_scope = saved_env;
+            self.children_env_scope = saved_children_env;
+            self.children_env_scope_dirty = saved_children_dirty;
+
+            if let Some((lname, type_ann)) = let_name {
+                if emitted.len() != 1 {
+                    return Err(CompileError::IncompatibleMatchPortInterface {
+                        message: format!(
+                            "\\let-bound structural \\match requires every arm to evaluate to 1 element, found {}",
+                            emitted.len()
+                        ),
+                        span: smatch.arms[single_ast_idx].span,
+                    });
+                }
+                if let Some(ty) = type_ann {
+                    let n = &self.doc.nodes[emitted[0].0];
+                    validate_node_type_annotation(
+                        n.name.as_str(),
+                        n.span,
+                        Some(ty),
+                        self.ctx.enums,
+                        self.registry,
+                    )?;
+                }
+                self.doc.get_node_mut(emitted[0]).unwrap().var_name =
+                    Some(lname.as_str().to_string());
+                self.local_scope
+                    .borrow_mut()
+                    .insert(lname.name, LexicalBinding::Node(emitted[0]));
+                self.scope_mutated_in_body = true;
+            }
+            return Ok(());
+        }
+
+        let prev_before = self.last_child_id;
+        let mut arm_roots = Vec::with_capacity(analyzed.reachable_arms.len());
+
+        for &(ast_idx, arm_id, arm_guard) in &analyzed.reachable_arms {
+            let saved_guard = self.doc.active_expand_guard;
+            self.doc.active_expand_guard = arm_guard;
+            let start_node_idx = self.doc.nodes.len();
+            let start_all_len = self.all_children_ids.len();
+            let saved_last = self.last_child_id;
+            let saved_scope = self.local_scope.borrow().clone();
+            let saved_env = self.internal_body_env_scope.clone();
+            let saved_children_env = self.children_env_scope.clone();
+            let saved_children_dirty = self.children_env_scope_dirty;
+
+            self.last_child_id = prev_before;
+            let mut res = Ok(());
+            for item in &smatch.arms[ast_idx].body {
+                if let Err(e) = self.expand_body_match_item(item) {
+                    res = Err(e);
+                    break;
+                }
+            }
+
+            self.doc.active_expand_guard = saved_guard;
+            *self.local_scope.borrow_mut() = saved_scope;
+            self.internal_body_env_scope = saved_env;
+            self.children_env_scope = saved_children_env;
+            self.children_env_scope_dirty = saved_children_dirty;
+            self.last_child_id = saved_last;
+            res?;
+
+            super::structural_match::stamp_arm_nodes_guard(
+                self.doc,
+                start_node_idx,
+                analyzed.parent_guard,
+                arm_guard,
+            );
+            let emitted: Vec<NodeId> = self.all_children_ids[start_all_len..].to_vec();
+            arm_roots.push((arm_id, emitted));
+        }
+
+        super::structural_match::wire_match_slot_ports(
+            self.doc,
+            analyzed.site_id,
+            analyzed.slot_node_id,
+            &arm_roots,
+            prev_before,
+            let_name.is_some(),
+            smatch.span,
+        )?;
+
+        if let Some((lname, _type_ann)) = let_name {
+            self.doc.get_node_mut(analyzed.slot_node_id).unwrap().var_name =
+                Some(lname.as_str().to_string());
+            self.local_scope
+                .borrow_mut()
+                .insert(lname.name, LexicalBinding::Node(analyzed.slot_node_id));
+            self.scope_mutated_in_body = true;
+        }
+        self.all_children_ids.push(analyzed.slot_node_id);
+        self.last_child_id = Some(analyzed.slot_node_id);
+        Ok(())
+    }
+
+    fn expand_body_match_item(&mut self, item: &ComponentBodyItem) -> Result<(), CompileError> {
+        match item {
+            ComponentBodyItem::Let(l) => self.expand_body_let(l),
+            ComponentBodyItem::Env(e) => self.expand_body_env(e),
+            ComponentBodyItem::Node(n) => self.expand_body_node(n),
+            ComponentBodyItem::Children(d) => self.expand_body_children(d),
+            ComponentBodyItem::Match(nested) => self.expand_body_match(nested, None),
+            ComponentBodyItem::Assert(assert_dir) => {
+                let mut deferred = Vec::new();
+                let scope_borrow = self.local_scope.borrow();
+                let inst_borrow = self.instantiated_children_ids.borrow();
+                let scope_ctx = ScopeContext::from_instance(
+                    self.ctx,
+                    &self.doc.nodes,
+                    &scope_borrow,
+                    &self.internal_body_env_scope,
+                    self.node_fonts,
+                    &inst_borrow,
+                )
+                .with_children(&inst_borrow, self.num_consumer_children)
+                .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
+                .with_enclosing_component(Some(self.ctx.comp_node_id))
+                .with_comp_state(Some(&self.comp_ports), Some(&self.schema.declared_state_names));
+                let const_env = HashMap::new();
+                eval_or_defer_assert_directive(
+                    self.ctx.comp_node_id,
+                    assert_dir,
+                    &scope_ctx,
+                    &const_env,
+                    Some(&scope_borrow),
+                    self.doc.defer_non_structural_asserts,
+                    &mut deferred,
+                )?;
+                drop(scope_borrow);
+                drop(inst_borrow);
+                for la in deferred {
+                    self.doc.push_layout_assert(la);
+                }
+                Ok(())
+            }
+            ComponentBodyItem::Alias(_)
+            | ComponentBodyItem::State(_)
+            | ComponentBodyItem::Text(_)
+            | ComponentBodyItem::ParagraphBreak(_) => Ok(()),
+        }
     }
 }
 

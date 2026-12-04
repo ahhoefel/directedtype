@@ -648,8 +648,14 @@ const FORCED_BREAK_SENTINEL: char = '\u{E001}';
 
 fn is_visual_content_item(item: &ContentItem) -> bool {
     match item {
-        ContentItem::Text(_) | ContentItem::Node(_) | ContentItem::Children(_) => true,
-        ContentItem::Let(l) => matches!(l.value, Some(crate::ast::LetValue::Node(_))),
+        ContentItem::Text(_)
+        | ContentItem::Node(_)
+        | ContentItem::Children(_)
+        | ContentItem::Match(_) => true,
+        ContentItem::Let(l) => matches!(
+            l.value,
+            Some(crate::ast::LetValue::Node(_)) | Some(crate::ast::LetValue::Match(_))
+        ),
         ContentItem::ParagraphBreak(_)
         | ContentItem::Alias(_)
         | ContentItem::State(_)

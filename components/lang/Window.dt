@@ -17,4 +17,5 @@
     \alias clip: Clip;
     \alias scroll_x: Distance;
     \alias scroll_y: Distance;
+    \alias is_print: Boolean;
 }

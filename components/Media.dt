@@ -1,0 +1,13 @@
+// DirectedType Standard Component Library: Media
+// Standard responsive viewport classification enums for `\Enum` + `match` + `\match`.
+
+\Enum WindowClass {
+    Compact,
+    Medium,
+    Expanded,
+}
+
+\Enum Orientation {
+    Portrait,
+    Landscape,
+}

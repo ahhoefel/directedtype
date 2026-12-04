@@ -1561,6 +1561,7 @@ fn resolve_text_dimensions(
                     message: Some("Text width is below min_width".to_string()),
                     span: elem.span,
                     is_implicit: !has_explicit_min_width,
+                    guard: state.doc.active_expand_guard,
                 });
             if has_explicit_min_width {
                 crate::compiler::expand::builtins::push_implicit_nonneg_asserts(state, true, false);

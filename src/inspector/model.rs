@@ -386,7 +386,7 @@ fn format_dag_expr_into_spans(
         Expr::Node(node) => {
             push_equation_span(spans, format!("\\{}(...)", node.name), false, false);
         }
-        Expr::ExprDef(_) | Expr::Match(_) | Expr::DomNodeRef(_, _) => {
+        Expr::ExprDef(_) | Expr::Match(_) | Expr::SlotMux(_) | Expr::DomNodeRef(_, _) => {
             push_equation_span(spans, format!("{expr}"), false, false);
         }
     }
@@ -482,7 +482,9 @@ fn format_dag_expr_for_node(
         Expr::Node(node) => {
             format!("\\{}(...)", node.name)
         }
-        Expr::ExprDef(_) | Expr::Match(_) | Expr::DomNodeRef(_, _) => format!("{expr}"),
+        Expr::ExprDef(_) | Expr::Match(_) | Expr::SlotMux(_) | Expr::DomNodeRef(_, _) => {
+            format!("{expr}")
+        }
     }
 }
 

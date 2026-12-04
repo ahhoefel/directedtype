@@ -53,6 +53,7 @@ struct DomStructuralSnapshot {
     let_bindings: Vec<LetBinding>,
     env_bindings: Vec<EnvBinding>,
     state_bindings: Vec<StateBinding>,
+    structural_matches: Vec<crate::ast::StructuralMatchNode>,
     uses: Vec<UseDeclaration>,
     enums: Vec<EnumDef>,
     window_width: f64,
@@ -72,6 +73,7 @@ pub struct Dom {
     env_bindings: Vec<EnvBinding>,
     state_bindings: Vec<StateBinding>,
     assert_directives: Vec<crate::ast::AssertDirective>,
+    structural_matches: Vec<crate::ast::StructuralMatchNode>,
     pub uses: Vec<UseDeclaration>,
     pub enums: Vec<EnumDef>,
     window_width: f64,
@@ -101,6 +103,7 @@ impl Dom {
             env_bindings: Vec::new(),
             state_bindings: Vec::new(),
             assert_directives: Vec::new(),
+            structural_matches: Vec::new(),
             uses: Vec::new(),
             enums: Vec::new(),
             window_width: width,
@@ -169,6 +172,9 @@ impl Dom {
                 }
                 Item::Assert(a) => {
                     dom.assert_directives.push(a.clone());
+                }
+                Item::Match(m) => {
+                    dom.structural_matches.push(m.clone());
                 }
             }
         }
@@ -1539,6 +1545,7 @@ impl Dom {
             let_bindings: self.let_bindings.clone(),
             env_bindings: self.env_bindings.clone(),
             state_bindings: self.state_bindings.clone(),
+            structural_matches: self.structural_matches.clone(),
             uses: self.uses.clone(),
             enums: self.enums.clone(),
             window_width: self.window_width,
@@ -1554,6 +1561,7 @@ impl Dom {
         self.let_bindings = snapshot.let_bindings;
         self.env_bindings = snapshot.env_bindings;
         self.state_bindings = snapshot.state_bindings;
+        self.structural_matches = snapshot.structural_matches;
         self.uses = snapshot.uses;
         self.enums = snapshot.enums;
         self.window_width = snapshot.window_width;
@@ -1630,7 +1638,8 @@ impl Dom {
                     | ContentItem::Alias(_)
                     | ContentItem::State(_)
                     | ContentItem::Env(_)
-                    | ContentItem::Assert(_) => {
+                    | ContentItem::Assert(_)
+                    | ContentItem::Match(_) => {
                         pending.push(PendingContent::Directive(item.clone()));
                     }
                 }
@@ -1798,6 +1807,10 @@ impl Dom {
             } else {
                 items.push(Item::Node(elem));
             }
+        }
+
+        for m in &self.structural_matches {
+            items.push(Item::Match(m.clone()));
         }
 
         for a in &self.assert_directives {

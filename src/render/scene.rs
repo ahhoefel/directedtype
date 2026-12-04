@@ -169,6 +169,9 @@ pub fn compute_clip_content_hash(clip_id: NodeId, layout: &ResolvedLayout) -> u6
 
     // Hash all primitives belonging to this clip
     for node in &layout.nodes {
+        if !node.active {
+            continue;
+        }
         if node.clip == Some(clip_id) {
             node.id.hash(&mut hasher);
             node.rect.x.to_bits().hash(&mut hasher);
@@ -335,6 +338,9 @@ pub fn build_scene(
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0);
             for node in &layout.nodes {
+                if !node.active {
+                    continue;
+                }
                 max_w = max_w.max(node.rect.x + node.rect.width);
                 max_h = max_h.max(node.rect.y + node.rect.height);
             }
@@ -1335,6 +1341,7 @@ mod tests {
             overload_params: Default::default(),
             unfiltered_ports: HashMap::new(),
             skipped_upstream: HashMap::new(),
+            active: true,
         };
 
         let mut layout = ResolvedLayout {
@@ -1409,6 +1416,7 @@ mod tests {
             overload_params: Default::default(),
             unfiltered_ports: HashMap::new(),
             skipped_upstream: HashMap::new(),
+            active: true,
         };
 
         let clip_node = ResolvedNode {
@@ -1443,6 +1451,7 @@ mod tests {
             overload_params: Default::default(),
             unfiltered_ports: HashMap::new(),
             skipped_upstream: HashMap::new(),
+            active: true,
         };
 
         let child_node = ResolvedNode {
@@ -1476,6 +1485,7 @@ mod tests {
             overload_params: Default::default(),
             unfiltered_ports: HashMap::new(),
             skipped_upstream: HashMap::new(),
+            active: true,
         };
 
         let mut values = HashMap::new();

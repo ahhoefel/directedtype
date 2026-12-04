@@ -179,11 +179,18 @@ pub fn parse_let_binding(cursor: &mut ParserCursor<'_>) -> Result<LetBinding, Pa
 
     let (value, end_span) = if let Some((Token::Eq, _)) = cursor.peek_token()? {
         cursor.consume_token(&Token::Eq)?;
+        let is_structural_match = matches!(
+            cursor.peek_nth(1)?,
+            Some((Token::Ident(ref n), _)) if n == "match"
+        );
         let is_value_node = matches!(
             cursor.peek_nth(1)?,
             Some((Token::Ident(ref n), _)) if matches!(n.as_str(), "Timer" | "IndefiniteTimer" | "Expr")
         );
-        let val = if matches!(cursor.peek_token()?, Some((Token::Backslash, _))) && !is_value_node {
+        let val = if matches!(cursor.peek_token()?, Some((Token::Backslash, _))) && is_structural_match {
+            let m = crate::parser::node::parse_structural_match(cursor, false, false)?;
+            LetValue::Match(m)
+        } else if matches!(cursor.peek_token()?, Some((Token::Backslash, _))) && !is_value_node {
             let node = parse_element_node(cursor)?;
             LetValue::Node(node)
         } else {

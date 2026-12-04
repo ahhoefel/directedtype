@@ -321,6 +321,7 @@ pub struct DepositRecord {
 }
 
 /// An expanded layout element with concrete node identity, hierarchy, and port equations.
+use crate::compiler::match_graph::{ArmChoice, GuardId, MatchGuard, MatchSiteMeta};
 use crate::compiler::scope::{ScopeId, ScopeTree};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -363,6 +364,18 @@ pub struct ExpandedNode {
     pub skipped_upstream: HashMap<String, Vec<crate::compiler::graph::VarId>>,
     pub pagination: PaginationSpec,
     pub inline_deposits: Vec<(NodeId, usize)>,
+    /// Conjunctive structural `\match` guard under which this node is active (`GuardId::UNCONDITIONAL` = always).
+    pub guard: GuardId,
+    /// True for compiler-synthesized structural `\match` slot/relay nodes (not visually rendered).
+    pub is_match_slot: bool,
+    /// True if this match slot can expand to 0 children in at least one arm (nullable `prev` relay).
+    pub is_nullable_match_slot: bool,
+    /// True if this match slot expands to different child counts across arms (e.g. 0 vs 1 vs m).
+    pub is_variable_arity_match_slot: bool,
+    /// True for compiler-synthesized App-State Host nodes owning shared keyed `\state` across match arms.
+    pub is_state_host: bool,
+    /// If this branch node shares its `\state` & companion with a canonical App-State Host, points to that host.
+    pub state_host: Option<NodeId>,
 }
 
 impl ExpandedNode {
@@ -406,6 +419,12 @@ impl ExpandedNode {
             skipped_upstream: HashMap::new(),
             pagination: PaginationSpec::default(),
             inline_deposits: Vec::new(),
+            guard: GuardId::UNCONDITIONAL,
+            is_match_slot: false,
+            is_nullable_match_slot: false,
+            is_variable_arity_match_slot: false,
+            is_state_host: false,
+            state_host: None,
         }
     }
 
@@ -447,6 +466,8 @@ pub struct LayoutAssert {
     /// True for compiler-synthesized primitive non-negativity (`width >= 0px`, `height >= 0px`),
     /// false for author-written `\assert` and explicit `Text.min_width` / `ParagraphStyle.min_width`.
     pub is_implicit: bool,
+    /// Structural `\match` guard under which this assertion applies.
+    pub guard: GuardId,
 }
 
 /// The collection of all expanded nodes in the document.
@@ -474,6 +495,19 @@ pub struct ExpandedDocument {
     pub scope_tree: ScopeTree,
     pub default_dpi: f64,
     pub image_assets: Arc<crate::compiler::image::ImageAssetStore>,
+    /// Interned structural `\match` guards (`guards[0] = MatchGuard::unconditional()`).
+    pub guards: Vec<MatchGuard>,
+    pub guard_interner: HashMap<MatchGuard, GuardId>,
+    /// Structural `\match` decision sites in the expanded document.
+    pub match_sites: Vec<MatchSiteMeta>,
+    /// Non-fatal warnings emitted during expansion (e.g. unreachable structural `\match` arms).
+    pub expand_warnings: Vec<crate::compiler::verify::VerifyWarning>,
+    /// Active expansion guard while expanding inside structural `\match` arms.
+    pub active_expand_guard: GuardId,
+    /// Canonical App-State Host nodes for keyed components shared across mutually exclusive `\match` arms:
+    /// maps `(enclosing_root_match_site, component_name, formatted_key)` -> `(host_node_id, branch_guards)`.
+    pub keyed_state_hosts:
+        HashMap<(Option<crate::compiler::match_graph::MatchSiteId>, String, String), (NodeId, Vec<(GuardId, Span)>)>,
 }
 
 impl ExpandedDocument {
@@ -501,7 +535,78 @@ impl ExpandedDocument {
             scope_tree: ScopeTree::new(),
             default_dpi: crate::compiler::expand::builtins::DEFAULT_WINDOW_DPI,
             image_assets: Arc::new(crate::compiler::image::ImageAssetStore::new()),
+            guards: vec![MatchGuard::unconditional()],
+            guard_interner: {
+                let mut m = HashMap::new();
+                m.insert(MatchGuard::unconditional(), GuardId::UNCONDITIONAL);
+                m
+            },
+            match_sites: Vec::new(),
+            expand_warnings: Vec::new(),
+            active_expand_guard: GuardId::UNCONDITIONAL,
+            keyed_state_hosts: HashMap::new(),
         }
+    }
+
+    /// Checks whether two guards can be simultaneously active (no conflicting arm choice on the
+    /// same match site, and compatible viewport domains / discrete values across sites).
+    pub fn guards_compatible(&self, a: GuardId, b: GuardId) -> bool {
+        let Some(merged) = self.guards[a.0 as usize].conjoin(&self.guards[b.0 as usize]) else {
+            return false;
+        };
+        // Check cross-site compatibility on shared scrutinees & viewport domains.
+        let mut state_vals: HashMap<crate::compiler::match_graph::ScrutineeKey, Vec<crate::compiler::match_graph::DiscreteVal>> =
+            HashMap::new();
+        let mut vp_dom: Option<crate::compiler::match_graph::ViewportDomain> = None;
+        for choice in &merged.choices {
+            let Some(site) = self.match_sites.get(choice.site.0 as usize) else {
+                continue;
+            };
+            let Some(arm) = site.arms.iter().find(|am| am.arm_id == choice.arm) else {
+                continue;
+            };
+            if let Some(ref arm_dom) = arm.viewport_domain {
+                vp_dom = Some(match vp_dom {
+                    None => arm_dom.clone(),
+                    Some(prev) => prev.intersect(arm_dom),
+                });
+                if vp_dom.as_ref().is_some_and(|d| d.is_empty()) {
+                    return false;
+                }
+            }
+            if !arm.matched_values.is_empty()
+                && matches!(site.scrutinee_key, crate::compiler::match_graph::ScrutineeKey::StateVar(_))
+            {
+                let entry = state_vals
+                    .entry(site.scrutinee_key.clone())
+                    .or_insert_with(|| arm.matched_values.clone());
+                entry.retain(|v| arm.matched_values.contains(v));
+                if entry.is_empty() {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Interns a `MatchGuard` into `self.guards` and returns its compact `GuardId`.
+    pub fn intern_guard(&mut self, guard: MatchGuard) -> GuardId {
+        if guard.is_unconditional() {
+            return GuardId::UNCONDITIONAL;
+        }
+        if let Some(&id) = self.guard_interner.get(&guard) {
+            return id;
+        }
+        let id = GuardId(self.guards.len() as u32);
+        self.guards.push(guard.clone());
+        self.guard_interner.insert(guard, id);
+        id
+    }
+
+    /// Conjoins an existing `GuardId` with an additional `ArmChoice`, returning `None` if contradictory.
+    pub fn extend_guard(&mut self, base: GuardId, choice: ArmChoice) -> Option<GuardId> {
+        let next = self.guards[base.0 as usize].with_choice(choice)?;
+        Some(self.intern_guard(next))
     }
 
     pub fn get_node(&self, id: NodeId) -> Option<&ExpandedNode> {
@@ -520,7 +625,10 @@ impl ExpandedDocument {
     }
 
     #[inline]
-    pub fn push_layout_assert(&mut self, layout_assert: LayoutAssert) {
+    pub fn push_layout_assert(&mut self, mut layout_assert: LayoutAssert) {
+        if layout_assert.guard.is_unconditional() && !self.active_expand_guard.is_unconditional() {
+            layout_assert.guard = self.active_expand_guard;
+        }
         let idx = self.layout_asserts.len();
         crate::compiler::expand::rewrite::check_and_record_pending_fwd_assert(
             idx,

@@ -7,6 +7,7 @@ pub mod graph;
 pub mod image;
 pub mod knuth_plass;
 pub mod layout;
+pub mod match_graph;
 pub mod module;
 pub mod paginate;
 pub mod scope;
@@ -28,7 +29,13 @@ pub use expand::{expand_document, expand_document_with_base_dir, expand_document
 pub use expanded::{ExpandedDocument, ExpandedNode, NodeId};
 pub use graph::{
     build_variable_graph, build_variable_graph_with_window,
-    build_variable_graph_with_window_and_dpi, GraphNodeInfo, VarId, VariableGraph, VariableNode,
+    build_variable_graph_with_window_and_dpi, build_variable_graph_with_window_dpi_and_print,
+    GraphNodeInfo, VarId, VariableGraph, VariableNode,
+};
+pub use match_graph::{
+    ArmChoice, BranchArmKey, DiscreteVal, FactoredSchedule, GuardId, MatchArmId, MatchArmMeta,
+    MatchGuard, MatchSiteId, MatchSiteMeta, SccRegionId, SccRegionSchedule, ScheduleStep,
+    ScrutineeKey, ViewportDomain, ViewportRegion,
 };
 pub use layout::{
     project_inline_fragments, resolve_layout, update_resolved_layout, Rect, ResolvedLayout,

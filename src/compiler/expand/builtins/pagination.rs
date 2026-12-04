@@ -1354,6 +1354,12 @@ fn resolve_probe_enclosing_port_refs(
                 resolve_probe_enclosing_port_refs(&mut p.expr, enc_id, enc_parent, enc_ports);
             }
         }
+        Expr::SlotMux(m) => {
+            let m = Arc::make_mut(m);
+            for (_, arm_expr) in &mut m.arms {
+                resolve_probe_enclosing_port_refs(Arc::make_mut(arm_expr), enc_id, enc_parent, enc_ports);
+            }
+        }
         Expr::Literal(_) | Expr::DomNodeRef(_, _) => {}
     }
 }

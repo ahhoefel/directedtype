@@ -570,6 +570,9 @@ fn resolve_use_decl<R: FileResolver>(
                                 crate::ast::LetValue::Expr(e) => {
                                     resolve_expr_enum_literals(e, &module_scope_enums)
                                 }
+                                crate::ast::LetValue::Match(m) => {
+                                    resolve_structural_match_enum_literals(m, &module_scope_enums)
+                                }
                             }
                         }
                         if let Some(alias) = &use_item.alias {
@@ -678,6 +681,9 @@ fn resolve_use_decl<R: FileResolver>(
                             crate::ast::LetValue::Expr(e) => {
                                 resolve_expr_enum_literals(e, &module_scope_enums)
                             }
+                            crate::ast::LetValue::Match(m) => {
+                                resolve_structural_match_enum_literals(m, &module_scope_enums)
+                            }
                         }
                     }
                     exported_top_items.push(Item::Let(target_let));
@@ -712,6 +718,7 @@ fn resolve_use_decl<R: FileResolver>(
                     match val {
                         LetValue::Node(n) => collect_from_element_node(n, &mut refs),
                         LetValue::Expr(e) => collect_from_expr(e, &mut refs),
+                        LetValue::Match(m) => collect_from_structural_match(m, &mut refs),
                     }
                 }
             }
@@ -846,6 +853,7 @@ fn resolve_use_decl<R: FileResolver>(
                     match val {
                         LetValue::Node(n) => rewrite_element_node(n, &renames),
                         LetValue::Expr(e) => rewrite_expr(e, &renames),
+                        LetValue::Match(m) => rewrite_structural_match(m, &renames),
                     }
                 }
                 if !imported_items.iter().any(|existing| {
@@ -928,6 +936,7 @@ fn collect_from_content_item(item: &ContentItem, out: &mut HashSet<String>) {
                 match val {
                     LetValue::Node(n) => collect_from_element_node(n, out),
                     LetValue::Expr(e) => collect_from_expr(e, out),
+                    LetValue::Match(m) => collect_from_structural_match(m, out),
                 }
             }
         }
@@ -945,6 +954,7 @@ fn collect_from_content_item(item: &ContentItem, out: &mut HashSet<String>) {
             }
         }
         ContentItem::Assert(a) => collect_from_expr(&a.condition, out),
+        ContentItem::Match(m) => collect_from_structural_match(m, out),
         ContentItem::State(s) => {
             if let Some(ty) = &s.type_annotation {
                 out.insert(ty.name.as_str().to_string());
@@ -1034,7 +1044,26 @@ fn collect_from_expr(expr: &Expr, out: &mut HashSet<String>) {
                 collect_from_expr(&arm.body, out);
             }
         }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                collect_from_expr(e, out);
+            }
+        }
         Expr::Literal(_) | Expr::Ident(_) | Expr::DomNodeRef(_, _) => {}
+    }
+}
+
+fn collect_from_structural_match(m: &crate::ast::StructuralMatchNode, out: &mut HashSet<String>) {
+    if let Some(s) = &m.scrutinee {
+        collect_from_expr(s, out);
+    }
+    for arm in &m.arms {
+        if let crate::ast::MatchPattern::Condition(c) = &arm.pattern {
+            collect_from_expr(c, out);
+        }
+        for item in &arm.body {
+            collect_from_content_item(item, out);
+        }
     }
 }
 
@@ -1072,6 +1101,7 @@ fn rewrite_content_item(item: &mut ContentItem, renames: &HashMap<String, String
                 match val {
                     LetValue::Node(n) => rewrite_element_node(n, renames),
                     LetValue::Expr(e) => rewrite_expr(e, renames),
+                    LetValue::Match(m) => rewrite_structural_match(m, renames),
                 }
             }
         }
@@ -1093,6 +1123,7 @@ fn rewrite_content_item(item: &mut ContentItem, renames: &HashMap<String, String
             }
         }
         ContentItem::Assert(a) => rewrite_expr(&mut a.condition, renames),
+        ContentItem::Match(m) => rewrite_structural_match(m, renames),
         ContentItem::State(s) => {
             if let Some(ty) = &mut s.type_annotation {
                 if let Some(new_name) = renames.get(ty.name.as_str()) {
@@ -1198,7 +1229,30 @@ fn rewrite_expr(expr: &mut Expr, renames: &HashMap<String, String>) {
                 rewrite_expr(&mut arm.body, renames);
             }
         }
+        Expr::SlotMux(m) => {
+            let m = std::sync::Arc::make_mut(m);
+            for (_, e) in &mut m.arms {
+                rewrite_expr(std::sync::Arc::make_mut(e), renames);
+            }
+        }
         Expr::Literal(_) | Expr::Ident(_) | Expr::DomNodeRef(_, _) => {}
+    }
+}
+
+fn rewrite_structural_match(
+    m: &mut crate::ast::StructuralMatchNode,
+    renames: &HashMap<String, String>,
+) {
+    if let Some(s) = &mut m.scrutinee {
+        rewrite_expr(s, renames);
+    }
+    for arm in &mut m.arms {
+        if let crate::ast::MatchPattern::Condition(c) = &mut arm.pattern {
+            rewrite_expr(c, renames);
+        }
+        for item in &mut arm.body {
+            rewrite_content_item(item, renames);
+        }
     }
 }
 
@@ -1228,6 +1282,7 @@ fn resolve_content_item_enum_literals(
                 match val {
                     LetValue::Node(n) => resolve_element_node_enum_literals(n, enums),
                     LetValue::Expr(e) => resolve_expr_enum_literals(e, enums),
+                    LetValue::Match(m) => resolve_structural_match_enum_literals(m, enums),
                 }
             }
         }
@@ -1242,6 +1297,7 @@ fn resolve_content_item_enum_literals(
             }
         }
         ContentItem::Assert(a) => resolve_expr_enum_literals(&mut a.condition, enums),
+        ContentItem::Match(m) => resolve_structural_match_enum_literals(m, enums),
         ContentItem::State(s) => {
             if let Some(e) = &mut s.default {
                 resolve_expr_enum_literals(e, enums);
@@ -1339,10 +1395,33 @@ fn resolve_expr_enum_literals(
                 resolve_expr_enum_literals(&mut arm.body, enums);
             }
         }
+        Expr::SlotMux(m) => {
+            let m = std::sync::Arc::make_mut(m);
+            for (_, e) in &mut m.arms {
+                resolve_expr_enum_literals(std::sync::Arc::make_mut(e), enums);
+            }
+        }
         Expr::Literal(_) | Expr::Ident(_) | Expr::DomNodeRef(_, _) => {}
         Expr::Index(idx) => {
             resolve_expr_enum_literals(std::sync::Arc::make_mut(&mut idx.target), enums);
             resolve_expr_enum_literals(std::sync::Arc::make_mut(&mut idx.index), enums);
+        }
+    }
+}
+
+fn resolve_structural_match_enum_literals(
+    m: &mut crate::ast::StructuralMatchNode,
+    enums: &HashMap<String, crate::ast::EnumDef>,
+) {
+    if let Some(s) = &mut m.scrutinee {
+        resolve_expr_enum_literals(s, enums);
+    }
+    for arm in &mut m.arms {
+        if let crate::ast::MatchPattern::Condition(c) = &mut arm.pattern {
+            resolve_expr_enum_literals(c, enums);
+        }
+        for item in &mut arm.body {
+            resolve_content_item_enum_literals(item, enums);
         }
     }
 }

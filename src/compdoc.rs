@@ -465,7 +465,7 @@ fn extract_module(
             Item::Let(l) => bindings.push(extract_let_binding(l, &mod_slug, used_anchors)),
             Item::Env(e) => bindings.push(extract_env_top_binding(e, &mod_slug, used_anchors)),
             Item::State(s) => bindings.push(extract_state_top_binding(s, &mod_slug, used_anchors)),
-            Item::Node(_) | Item::Assert(_) => {}
+            Item::Node(_) | Item::Assert(_) | Item::Match(_) => {}
         }
     }
 
@@ -693,6 +693,7 @@ fn expr_uses_only_children(expr: &Expr) -> bool {
             m.scrutinee.as_deref().is_some_and(expr_uses_only_children)
                 || m.arms.iter().any(|a| expr_uses_only_children(&a.body))
         }
+        Expr::SlotMux(m) => m.arms.iter().any(|(_, e)| expr_uses_only_children(e)),
         Expr::Literal(_) | Expr::Ident(_) | Expr::DomNodeRef(_, _) => false,
     }
 }
@@ -709,6 +710,10 @@ fn content_uses_only_children(items: &[ContentItem]) -> bool {
                             .as_ref()
                             .is_some_and(|s| content_uses_only_children(&s.items))
                 }
+                Some(LetValue::Match(m)) => {
+                    m.scrutinee.as_ref().is_some_and(expr_uses_only_children)
+                        || m.arms.iter().any(|a| content_uses_only_children(&a.body))
+                }
                 None => false,
             },
             ContentItem::Env(e) => e.value.as_ref().is_some_and(expr_uses_only_children),
@@ -720,6 +725,10 @@ fn content_uses_only_children(items: &[ContentItem]) -> bool {
                     || n.content
                         .as_ref()
                         .is_some_and(|s| content_uses_only_children(&s.items))
+            }
+            ContentItem::Match(m) => {
+                m.scrutinee.as_ref().is_some_and(expr_uses_only_children)
+                    || m.arms.iter().any(|a| content_uses_only_children(&a.body))
             }
             ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => false,
         };
@@ -913,6 +922,7 @@ fn infer_let_value_type(val: &LetValue) -> Option<String> {
     match val {
         LetValue::Node(n) => Some(n.name.as_str().to_string()),
         LetValue::Expr(e) => infer_expr_type(e),
+        LetValue::Match(_) => None,
     }
 }
 
@@ -921,6 +931,7 @@ fn infer_expr_type(expr: &Expr) -> Option<String> {
         Expr::Literal(lit) => Some(lit.type_name().to_string()),
         Expr::Node(n) => Some(n.name.as_str().to_string()),
         Expr::ExprDef(_) => Some("Expr".to_string()),
+        Expr::SlotMux(_) => None,
         _ => None,
     }
 }
@@ -1344,6 +1355,7 @@ fn infer_expr_in_scope(
         Expr::Literal(lit) => Some(lit.type_name().to_string()),
         Expr::Node(n) => Some(n.name.as_str().to_string()),
         Expr::ExprDef(_) => Some("Expr".to_string()),
+        Expr::SlotMux(_) => None,
         Expr::Paren(inner, _) => {
             infer_expr_in_scope(inner, scope, expr_returns, comp_members, enum_names, self_comp)
         }
@@ -1883,6 +1895,7 @@ fn format_let_value(val: &LetValue) -> String {
     match val {
         LetValue::Expr(e) => format_expr(e),
         LetValue::Node(n) => format_element_node(n),
+        LetValue::Match(_) => "\\match { ... }".to_string(),
     }
 }
 
@@ -2025,6 +2038,7 @@ pub fn format_expr(expr: &Expr) -> String {
             out.push_str(" }");
             out
         }
+        Expr::SlotMux(m) => format!("{m:?}"),
         Expr::DomNodeRef(h, _) => format!("__dom_node({}:{})", h.index(), h.generation()),
     }
 }

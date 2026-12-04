@@ -254,6 +254,7 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
                     message: Some("ParagraphStyle min_width must be non-negative".to_string()),
                     span,
                     is_implicit: false,
+                    guard: state.doc.active_expand_guard,
                 });
         }
 

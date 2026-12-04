@@ -21,6 +21,9 @@ pub fn build_document_outline(pages: &[PageScene], anchors: &AnchorIndex) -> Opt
     for page_scene in pages {
         let layout = &page_scene.layout;
         for node in &layout.nodes {
+            if !node.active {
+                continue;
+            }
             if let Some(included) = &page_scene.included_nodes {
                 if !included.contains(&node.id) {
                     continue;

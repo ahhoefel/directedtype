@@ -10,7 +10,7 @@ use crate::parser::component::{
     parse_use_declaration,
 };
 use crate::parser::cursor::ParserCursor;
-use crate::parser::node::{parse_element_node};
+use crate::parser::node::{parse_element_node, parse_structural_match};
 use crate::parser::component::parse_assert_directive;
 use crate::token::Token;
 
@@ -72,6 +72,10 @@ fn parse_with_cursor(mut cursor: ParserCursor<'_>) -> Result<Document, ParseErro
                     Some((Token::Use, _)) => {
                         let use_decl = parse_use_declaration(&mut cursor)?;
                         items.push(Item::Use(use_decl));
+                    }
+                    Some((Token::Ident(ref s), _)) if s == "match" => {
+                        let m = parse_structural_match(&mut cursor, false, false)?;
+                        items.push(Item::Match(m));
                     }
                     Some((Token::Ident(_), _)) | Some((Token::Children, _)) => {
                         let node = parse_element_node(&mut cursor)?;

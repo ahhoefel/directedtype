@@ -83,6 +83,11 @@ fn collect_agg_members_and_parent_refs(
             collect_agg_members_and_parent_refs(&idx.target, parent_id, agg_members, parent_refs);
             collect_agg_members_and_parent_refs(&idx.index, parent_id, agg_members, parent_refs);
         }
+        Expr::SlotMux(m) => {
+            for (_, a) in &m.arms {
+                collect_agg_members_and_parent_refs(a, parent_id, agg_members, parent_refs);
+            }
+        }
         Expr::Literal(_)
         | Expr::Ident(_)
         | Expr::Node(_)
@@ -248,6 +253,17 @@ fn scan_expr_for_parent_or_local_deps<'a>(
                 stack,
             )
         }
+        Expr::SlotMux(m) => m.arms.iter().any(|(_, a)| {
+            scan_expr_for_parent_or_local_deps(
+                a,
+                curr_id,
+                parent_id,
+                target_member,
+                parent_ports_for_member,
+                child_id,
+                stack,
+            )
+        }),
         Expr::Literal(_)
         | Expr::Ident(_)
         | Expr::Node(_)
@@ -333,12 +349,31 @@ fn resolve_and_filter_agg_expr(
                             if agg_parent == comp_id {
                                 if let Some(&child_id) = instantiated_children_ids.get(idx) {
                                     let member = m.member.as_str();
+                                    let resolved_member = if nodes
+                                        .get(child_id.0)
+                                        .is_some_and(|n| n.is_variable_arity_match_slot)
+                                    {
+                                        let candidate = match call.callee.as_str() {
+                                            "sum" => Some(format!("__sum_{member}")),
+                                            "max" => Some(format!("__max_{member}")),
+                                            _ => None,
+                                        };
+                                        if let Some(cand) = candidate.filter(|c| {
+                                            nodes[child_id.0].ports.contains_key(c)
+                                        }) {
+                                            Ident::new(&cand, m.member.span)
+                                        } else {
+                                            m.member
+                                        }
+                                    } else {
+                                        m.member
+                                    };
                                     let resolved_arg = Expr::MemberAccess(MemberAccessExpr {
                                         target: std::sync::Arc::new(Expr::Ident(Ident::from_node(
                                             child_id,
                                             id.span,
                                         ))),
-                                        member: m.member,
+                                        member: resolved_member,
                                         span: m.span,
                                     });
                                     unfiltered_args.push(resolved_arg.clone());
@@ -637,6 +672,35 @@ fn resolve_and_filter_agg_expr(
                 }),
             ))
         }
+        Expr::SlotMux(m) => {
+            let mut filt_arms = Vec::with_capacity(m.arms.len());
+            let mut unfilt_arms = Vec::with_capacity(m.arms.len());
+            for (arm_id, arm_expr) in &m.arms {
+                let (f, u) = resolve_and_filter_agg_expr(
+                    arm_expr,
+                    comp_id,
+                    comp_name,
+                    instantiated_children_ids,
+                    parent_ports_by_member,
+                    nodes,
+                    skipped_out,
+                )?;
+                filt_arms.push((*arm_id, std::sync::Arc::new(f)));
+                unfilt_arms.push((*arm_id, std::sync::Arc::new(u)));
+            }
+            Ok((
+                Expr::SlotMux(std::sync::Arc::new(SlotMuxExpr {
+                    match_site: m.match_site,
+                    arms: filt_arms,
+                    span: m.span,
+                })),
+                Expr::SlotMux(std::sync::Arc::new(SlotMuxExpr {
+                    match_site: m.match_site,
+                    arms: unfilt_arms,
+                    span: m.span,
+                })),
+            ))
+        }
         Expr::Literal(_)
         | Expr::Ident(_)
         | Expr::Node(_)
@@ -678,6 +742,10 @@ fn expr_contains_agg_child_of(expr: &Expr, comp_id: NodeId) -> bool {
             expr_contains_agg_child_of(&idx.target, comp_id)
                 || expr_contains_agg_child_of(&idx.index, comp_id)
         }
+        Expr::SlotMux(m) => m
+            .arms
+            .iter()
+            .any(|(_, a)| expr_contains_agg_child_of(a, comp_id)),
         Expr::Literal(_)
         | Expr::Node(_)
         | Expr::ExprDef(_)
