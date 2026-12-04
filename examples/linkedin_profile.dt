@@ -130,6 +130,7 @@
     border_width: Distance = 1.5px,
     padding_x: Distance = 14px,
     height: Distance = 32px,
+    z: Integer = 0,
     x: Distance = parent.left,
     y: Distance = parent.top
 ) {
@@ -145,6 +146,7 @@
         radius: height / 2,
         border_width: border_width,
         border_color: border_color,
+        z: z,
         cursor: "Pointer"
     )
 
@@ -152,6 +154,7 @@
         x: x + padding_x,
         y: y + (height - txt.height) / 2,
         font: btn_font,
+        z: z,
         text: label
     )
 }
@@ -431,6 +434,98 @@
 
     // Compile-time geometric guarantee across all 4 viewport tiers
     \assert left_nav.right + 8px <= right_nav.left as "TopNavBar search collides with navigation icons";
+}
+
+// Secondary sticky identity bar: slides out from beneath TopNavBar as the user
+// scrolls past ProfileCard, clipped cleanly by a \Clip region starting at nav.bottom.
+\Component StickyIdentityBar(
+    progress: Float,
+    env tier: ViewportTier,
+    env font: Font,
+    x: Distance = 0px,
+    y: Distance = 0px
+) {
+    \alias width = window.width;
+    \alias height = 52px;
+
+    \let inner_w = match tier {
+        ViewportTier.Mobile => window.width - 24px,
+        ViewportTier.Tablet => min(window.width - 48px, 720px),
+        ViewportTier.CompactDesktop => min(window.width - 32px, 960px),
+        ViewportTier.Desktop => min(window.width - 48px, 1128px),
+    };
+    \let inner_x = (window.width - inner_w) / 2;
+
+    // White surface + bottom border + subtle shadow once visible
+    \Rect(
+        x: x,
+        y: y,
+        width: window.width,
+        height: 52px,
+        color: #ffffff,
+        shadow: \Shadow(
+            offset_y: 2px,
+            blur: progress > 0.01 ? 6px : 0px,
+            color: progress > 0.01 ? #00000018 : #00000000
+        ),
+        z: 15
+    )
+    \Rect(x: x, y: y + 51px, width: window.width, height: 1px, color: #e0dfdc, z: 16)
+
+    // Left cluster: mini avatar + name & headline
+    \HStack(x: inner_x, y: y, min_height: 52px, gap: 10px, align: Align.Center) {
+        \Image(
+            src: "linkedin_assets/avatar_andrew.svg",
+            width: 34px,
+            radius: 17px,
+            z: 16
+        )
+        \VStack(gap: 4px) {
+            \Text(
+                font: \Font(font: font, size: 14px, weight: 700, line_height: 16px, color: #191919),
+                z: 16,
+                text: "Andrew Hoefel"
+            )
+            \Text(
+                font: \Font(font: font, size: 12px, line_height: 14px, color: #666666),
+                z: 16,
+                text: "Founder, Software Engineer"
+            )
+        }
+    }
+
+    // Right cluster: action pills (Resources, Add section, Open to — condensed on Mobile)
+    \let bar_actions = \HStack(
+        x: inner_x + inner_w - bar_actions.width,
+        y: y,
+        min_height: 52px,
+        gap: 8px,
+        align: Align.Center
+    ) {
+        \match tier {
+            ViewportTier.Mobile => {},
+            ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
+                \PillButton(
+                    label: "Resources",
+                    text_color: #404040,
+                    border_color: #5e5e5e,
+                    height: 30px,
+                    z: 16
+                )
+            },
+        }
+        \PillButton(label: "Add section", height: 30px, padding_x: 12px, z: 16)
+        \PillButton(
+            label: "Open to",
+            bg: #0a66c2,
+            text_color: #ffffff,
+            border_color: #0a66c2,
+            border_width: 0px,
+            height: 30px,
+            padding_x: 14px,
+            z: 16
+        )
+    }
 }
 
 // ============================================================================
@@ -776,6 +871,138 @@
     }
 }
 
+\Component ActivityCard(
+    width: Distance,
+    env tier: ViewportTier,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = card.height;
+
+    \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 24px, padding_y: 20px, gap: 14px) {
+        \Box(height: max(act_hdr.height, act_cta.height)) {
+            \let act_hdr = \VStack(x: parent.left, y: parent.top, gap: 5px) {
+                \Text(
+                    font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919),
+                    text: "Activity"
+                )
+                \Text(
+                    font: \Font(font: font, size: 13.5px, weight: 600, line_height: 17px, color: #0a66c2),
+                    text: "474 followers"
+                )
+            }
+            \let act_cta = \HStack(
+                x: parent.left + parent.width - act_cta.width,
+                y: parent.top + 2px,
+                gap: 14px,
+                align: Align.Center
+            ) {
+                \PillButton(label: "Create a post", height: 30px)
+                \Image(src: "linkedin_assets/icon_pencil.svg", width: 18px, cursor: "Pointer")
+            }
+        }
+
+        \Box(height: post_body.height + 28px) {
+            \Rect(
+                x: parent.left,
+                y: parent.top,
+                width: parent.width,
+                height: parent.height,
+                color: #ffffff,
+                radius: 8px,
+                border_width: 1px,
+                border_color: #e0dfdc
+            )
+            \let post_body = \VStackStretch(
+                x: parent.left + 16px,
+                y: parent.top + 14px,
+                width: parent.width - 32px,
+                gap: 8px
+            ) {
+                \HStack(gap: 10px, align: Align.Center) {
+                    \Image(src: "linkedin_assets/avatar_andrew.svg", width: 32px, radius: 16px)
+                    \VStack(gap: 3px) {
+                        \Text(
+                            font: \Font(font: font, size: 13.5px, weight: 700, line_height: 16px, color: #191919),
+                            text: "Andrew Hoefel"
+                        )
+                        \Text(
+                            font: \Font(font: font, size: 12px, line_height: 14px, color: #666666),
+                            text: "Founder, Software Engineer · 1w"
+                        )
+                    }
+                }
+                \Text(font: \Font(font: font, size: 13.5px, line_height: 18px, color: #191919)) {
+                    Building DirectedType — a deterministic, DAG-driven markup language and GPU-accelerated layout engine in Rust.
+                }
+            }
+        }
+    }
+}
+
+\Component ExperienceRow(
+    logo: Path,
+    role: String,
+    org: String,
+    meta: String,
+    width: Distance,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = max(44px, details.height);
+
+    \Image(src: logo, x: x, y: y + 2px, width: 44px, radius: 4px)
+    \let details = \VStackStretch(x: x + 56px, y: y, width: width - 56px, gap: 4px) {
+        \Text(
+            font: \Font(font: font, size: 15px, weight: 700, line_height: 18px, color: #191919),
+            text: role
+        )
+        \Text(
+            font: \Font(font: font, size: 13.5px, line_height: 17px, color: #191919),
+            text: org
+        )
+        \Text(
+            font: \Font(font: font, size: 12.5px, line_height: 15px, color: #666666),
+            text: meta
+        )
+    }
+}
+
+\Component ExperienceCard(
+    width: Distance,
+    env tier: ViewportTier,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = card.height;
+
+    \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 24px, padding_y: 20px, gap: 14px) {
+        \Text(
+            font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919),
+            text: "Experience"
+        )
+        \ExperienceRow(
+            logo: "linkedin_assets/logo_byte64.svg",
+            role: "Founder, Software Engineer",
+            org: "Byte64 · Full-time",
+            meta: "Mexico City, Mexico"
+        )
+        \CardDivider
+        \ExperienceRow(
+            logo: "linkedin_assets/logo_dalhousie.svg",
+            role: "Research & Teaching",
+            org: "Dalhousie University",
+            meta: "Halifax, Nova Scotia, Canada"
+        )
+    }
+}
+
 // ============================================================================
 // 6. Sidebar Cards (Settings, Promoted Ad, Viewers Also Viewed)
 // ============================================================================
@@ -1068,7 +1295,7 @@
 // Scrollable page body beneath the fixed top navigation bar.
 // Uses hardware-clipped ScrollView so TopNavBar stays sticky at the top and
 // FloatingMessagingBar stays anchored at the bottom-right without DAG reflow on scroll.
-\ScrollView(
+\let feed = \ScrollView(
     "feed";
     x: 0px,
     y: nav.bottom,
@@ -1114,6 +1341,8 @@
                     \ProfileCard
                     \SuggestedCard
                     \AnalyticsCard
+                    \ActivityCard
+                    \ExperienceCard
                 }
                 \let side_col = \VStackStretch(x: main_col.right + col_gap, y: parent.top, width: sidebar_w, gap: 8px) {
                     \ProfileSettingsCard
@@ -1131,6 +1360,8 @@
                 \ProfileCard
                 \SuggestedCard
                 \AnalyticsCard
+                \ActivityCard
+                \ExperienceCard
                 \ProfileSettingsCard
                 \AdCard
                 \ViewersAlsoViewedCard
@@ -1141,6 +1372,8 @@
                 \ProfileCard
                 \SuggestedCard
                 \AnalyticsCard
+                \ActivityCard
+                \ExperienceCard
                 \ProfileSettingsCard
                 \AdCard
                 \ViewersAlsoViewedCard
@@ -1150,6 +1383,33 @@
 
     \Box(width: 1px, height: 56px) {}
 }
+
+// Scroll-scrubbed secondary sticky identity bar:
+// Clipped cleanly below TopNavBar so it slides down out from underneath as
+// feed.scroll_y passes the ProfileCard, and slides back up when scrolling up.
+\let sticky_threshold = match tier {
+    ViewportTier.Mobile => 310px,
+    _ => 360px,
+};
+\let sticky_raw = min(1.0, max(0.0, (feed.scroll_y - sticky_threshold) / 72px));
+\let sticky_progress = sticky_raw * sticky_raw * (3.0 - 2.0 * sticky_raw);
+
+\let sticky_clip = \Clip(
+    up: window.clip,
+    box: \Box(
+        x: 0px,
+        y: nav.bottom,
+        width: window.width,
+        height: 60px
+    )
+);
+
+\StickyIdentityBar(
+    clip: sticky_clip,
+    progress: sticky_progress,
+    x: 0px,
+    y: nav.bottom - 52px + sticky_progress * 52px
+)
 
 // Floating Messaging bar: anchored to bottom-right of window outside ScrollView,
 // cleanly omitted on Mobile via `{}`
