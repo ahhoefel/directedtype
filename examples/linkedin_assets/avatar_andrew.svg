@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#3a4248"/>
+      <stop offset="100%" stop-color="#1d2226"/>
+    </radialGradient>
+    <linearGradient id="sweater" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9ca3a8"/>
+      <stop offset="100%" stop-color="#767d82"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ecc0a2"/>
+      <stop offset="100%" stop-color="#dca684"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" fill="url(#bg)"/>
+  <!-- Shoulders / gray crew-neck sweater -->
+  <path d="M24 200 C28 154 56 138 100 138 C144 138 172 154 176 200 Z" fill="url(#sweater)"/>
+  <!-- Sweater collar -->
+  <path d="M74 140 Q100 158 126 140" fill="none" stroke="#62696e" stroke-width="5" stroke-linecap="round"/>
+  <!-- Neck -->
+  <rect x="85" y="116" width="30" height="30" rx="12" fill="#d59d7a"/>
+  <!-- Ears -->
+  <ellipse cx="64" cy="84" rx="7" ry="12" fill="#dfa988"/>
+  <ellipse cx="136" cy="84" rx="7" ry="12" fill="#dfa988"/>
+  <!-- Head -->
+  <ellipse cx="100" cy="82" rx="35" ry="43" fill="url(#skin)"/>
+  <!-- Short hair -->
+  <path d="M66 74 C65 44 82 36 100 36 C118 36 135 44 134 74 C130 58 118 50 100 50 C82 50 70 58 66 74 Z" fill="#4f433b"/>
+  <!-- Eyebrows -->
+  <path d="M77 70 Q85 66 93 69" fill="none" stroke="#4f433b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M107 69 Q115 66 123 70" fill="none" stroke="#4f433b" stroke-width="3" stroke-linecap="round"/>
+  <!-- Eyes -->
+  <circle cx="85" cy="78" r="3.4" fill="#232629"/>
+  <circle cx="115" cy="78" r="3.4" fill="#232629"/>
+  <circle cx="86.2" cy="76.8" r="1.1" fill="#ffffff"/>
+  <circle cx="116.2" cy="76.8" r="1.1" fill="#ffffff"/>
+  <!-- Nose -->
+  <path d="M100 79 L97 93 Q100 96 104 93" fill="none" stroke="#c38767" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Short trimmed beard -->
+  <path d="M67 88 C68 116 82 128 100 128 C118 128 132 116 133 88 C128 100 119 106 100 106 C81 106 72 100 67 88 Z" fill="#5e524a" fill-opacity="0.72"/>
+  <path d="M84 101 Q100 96 116 101 Q113 114 100 115 Q87 114 84 101 Z" fill="#5e524a" fill-opacity="0.58"/>
+  <!-- Friendly smile -->
+  <path d="M87 103 Q100 112 113 103" fill="#ffffff" stroke="#b3745b" stroke-width="1.4" stroke-linejoin="round"/>
+</svg>

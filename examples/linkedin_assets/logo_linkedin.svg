@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36">
+  <rect width="36" height="36" rx="4" fill="#0a66c2"/>
+  <!-- Crisp 'in' glyph paths -->
+  <circle cx="9.8" cy="10.2" r="2.4" fill="#ffffff"/>
+  <rect x="7.6" y="14.5" width="4.4" height="14.2" rx="0.5" fill="#ffffff"/>
+  <path d="M15.2 14.5 H19.4 V16.6 C20.3 15.1 22.1 14.1 24.4 14.1 C28.1 14.1 29.8 16.4 29.8 20.5 V28.7 H25.4 V21.4 C25.4 19.3 24.6 18.0 22.7 18.0 C20.8 18.0 19.6 19.3 19.6 21.4 V28.7 H15.2 Z" fill="#ffffff"/>
+</svg>

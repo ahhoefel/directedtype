@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="800" height="200">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6fa2d8"/>
+      <stop offset="55%" stop-color="#9ec2e6"/>
+      <stop offset="100%" stop-color="#cfe0ef"/>
+    </linearGradient>
+    <linearGradient id="roofLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c9d3dc"/>
+      <stop offset="50%" stop-color="#8b9aa8"/>
+      <stop offset="100%" stop-color="#586775"/>
+    </linearGradient>
+    <linearGradient id="roofDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7c8b99"/>
+      <stop offset="100%" stop-color="#3c4854"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#223542"/>
+      <stop offset="100%" stop-color="#405b66"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a79f8b"/>
+      <stop offset="100%" stop-color="#6f6e5c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="800" height="200" fill="url(#sky)"/>
+  <!-- Soft clouds -->
+  <ellipse cx="160" cy="42" rx="130" ry="22" fill="#ffffff" fill-opacity="0.35"/>
+  <ellipse cx="380" cy="30" rx="170" ry="26" fill="#ffffff" fill-opacity="0.3"/>
+  <ellipse cx="640" cy="48" rx="140" ry="20" fill="#ffffff" fill-opacity="0.32"/>
+
+  <!-- Distant hills -->
+  <path d="M0 160 Q140 138 300 154 T620 148 T800 156 L800 200 L0 200 Z" fill="#899890" fill-opacity="0.5"/>
+
+  <!-- Secondary far right canopy pavilion -->
+  <path d="M510 175 L590 112 L710 104 L795 148 L795 182 L510 182 Z" fill="url(#roofDark)"/>
+  <path d="M510 175 Q600 120 710 104 Q750 132 795 148" fill="none" stroke="#dce4ec" stroke-width="2"/>
+  <path d="M590 112 Q650 142 740 174 L545 178 Z" fill="url(#glass)"/>
+
+  <!-- Main sweeping geometric canopy (Bay View style) -->
+  <!-- Under-facade glass wall -->
+  <path d="M22 182 L130 132 L265 92 L415 112 L592 178 L22 182 Z" fill="url(#glass)"/>
+  <!-- Vertical structural mullions -->
+  <g stroke="#78929e" stroke-width="1.2" stroke-opacity="0.55">
+    <line x1="160" y1="126" x2="160" y2="180"/>
+    <line x1="200" y1="115" x2="200" y2="180"/>
+    <line x1="240" y1="104" x2="240" y2="180"/>
+    <line x1="280" y1="98" x2="280" y2="180"/>
+    <line x1="320" y1="105" x2="320" y2="180"/>
+    <line x1="360" y1="116" x2="360" y2="180"/>
+    <line x1="400" y1="126" x2="400" y2="180"/>
+    <line x1="440" y1="138" x2="440" y2="180"/>
+    <line x1="480" y1="148" x2="480" y2="180"/>
+    <line x1="520" y1="158" x2="520" y2="180"/>
+  </g>
+
+  <!-- Left roof wing -->
+  <path d="M0 132 Q120 110 258 56 Q205 115 142 152 Q68 158 0 162 Z" fill="url(#roofDark)"/>
+  <!-- Center-left sculpted dragonscale roof peak -->
+  <path d="M258 56 Q330 84 422 162 Q335 138 242 154 Q205 116 258 56 Z" fill="url(#roofLight)"/>
+  <!-- Center-right sweeping roof wing -->
+  <path d="M258 56 Q390 76 520 100 Q555 134 598 168 Q490 156 422 162 Q342 108 258 56 Z" fill="url(#roofDark)"/>
+  <!-- Secondary ridge -->
+  <path d="M362 72 Q462 94 558 148 Q510 134 428 144 Q395 104 362 72 Z" fill="url(#roofLight)" fill-opacity="0.72"/>
+
+  <!-- Geometric dragonscale grid lines on main canopy -->
+  <g stroke="#e6eef5" stroke-width="0.9" stroke-opacity="0.45" fill="none">
+    <path d="M258 56 L220 148"/>
+    <path d="M258 56 L262 150"/>
+    <path d="M258 56 L306 146"/>
+    <path d="M258 56 L352 148"/>
+    <path d="M258 56 L396 156"/>
+    <path d="M236 86 Q296 98 364 114"/>
+    <path d="M222 110 Q300 120 390 136"/>
+    <path d="M210 132 Q305 138 412 154"/>
+    <path d="M362 72 L456 140"/>
+    <path d="M362 72 L500 144"/>
+    <path d="M412 86 Q478 104 544 134"/>
+  </g>
+
+  <!-- Crisp roofline highlights -->
+  <path d="M0 132 Q125 110 258 56 Q392 78 520 100 L598 168" fill="none" stroke="#f0f5fa" stroke-width="2.2" stroke-opacity="0.85"/>
+  <path d="M258 56 Q336 96 422 162" fill="none" stroke="#dbe5ef" stroke-width="1.6" stroke-opacity="0.8"/>
+
+  <!-- Foreground meadow & trees -->
+  <rect x="0" y="178" width="800" height="22" fill="url(#ground)"/>
+  <path d="M0 184 Q120 172 260 180 T540 178 T800 182 L800 200 L0 200 Z" fill="#4f5f46" fill-opacity="0.72"/>
+  <circle cx="52" cy="176" r="14" fill="#3a4c36"/>
+  <circle cx="72" cy="178" r="11" fill="#4a5f42"/>
+  <circle cx="628" cy="178" r="12" fill="#3e5138"/>
+  <circle cx="652" cy="180" r="10" fill="#4e6345"/>
+</svg>

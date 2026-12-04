@@ -1,0 +1,1145 @@
+// DirectedType Responsive Layout Showcase: LinkedIn Profile Page
+//
+// Demonstrates structural `\match` across four viewport breakpoints derived
+// from `window.width` via a standard `\Enum` + `\env` + `match`:
+//
+//   1. Desktop        (>= 1140px) : 2-column body (main + sidebar), search pill + labeled nav icons,
+//                                   2-column profile header with org logos, floating Messaging bar.
+//   2. CompactDesktop (992..1140) : 2-column body, search pill + icon-only nav (labels hidden),
+//                                   2-column profile header with org logos, floating Messaging bar.
+//   3. Tablet         (768..992)  : 1-column centered body (sidebar stacks below main),
+//                                   search collapses to icon + icon-only nav, 2-column profile header,
+//                                   floating Messaging bar.
+//   4. Mobile         (480..768)  : Full-bleed 1-column body (edge-to-edge square cards),
+//                                   1-column profile header (org logos replaced by inline text),
+//                                   stacked analytics, floating Messaging bar omitted via `{}`.
+//
+// Run interactively and resize horizontally to watch the DAG switch layouts instantaneously:
+//   cargo run --bin viewer -- examples/linkedin_profile.dt -w 1360 -h 860
+
+\use "components/Align.dt"
+\use "components/layout/HStack.dt"
+\use "components/layout/VStack.dt"
+\use "components/layout/VStackStretch.dt"
+\use "components/layout/Spacer.dt"
+
+\Window(
+    title: "Andrew Hoefel | LinkedIn — Responsive Structural Match Showcase",
+    min_width: 480px,
+    min_height: 600px,
+    vscroll: true,
+    hscroll: false
+)
+
+// ============================================================================
+// 1. Responsive Breakpoints & Typography Environment
+// ============================================================================
+
+\Enum ViewportTier {
+    Mobile,
+    Tablet,
+    CompactDesktop,
+    Desktop,
+}
+
+\env tier: ViewportTier = match {
+    window.width < 768px => ViewportTier.Mobile,
+    window.width < 992px => ViewportTier.Tablet,
+    window.width < 1140px => ViewportTier.CompactDesktop,
+    _ => ViewportTier.Desktop,
+};
+
+\env font = \Font(family: "sans-serif", size: 14px, line_height: 20px, color: #191919);
+\env paragraph_style = \ParagraphStyle(
+    min_width: 120px,
+    hyphens: Hyphens.None,
+    overflow_wrap: OverflowWrap.BreakWord
+);
+
+// Inline rich-text spans
+\Span LinkSpan(env font: Font) {
+    \env font = \Font(font: self.font, weight: 600, color: #0a66c2);
+    \Children
+}
+
+\Span MutedSpan(env font: Font) {
+    \env font = \Font(font: self.font, weight: 400, color: #666666);
+    \Children
+}
+
+\Span BoldSpan(env font: Font) {
+    \env font = \Font(font: self.font, weight: 700, color: #191919);
+    \Children
+}
+
+// ============================================================================
+// 2. Reusable UI Primitives
+// ============================================================================
+
+// Standard LinkedIn card surface: rounded with border on Tablet/Desktop,
+// edge-to-edge full-bleed on Mobile.
+\Component LinkedInCard(
+    width: Distance,
+    env tier: ViewportTier,
+    padding_x: Distance = 24px,
+    padding_y: Distance = 20px,
+    gap: Distance = 12px,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \let card_radius = match tier {
+        ViewportTier.Mobile => 0px,
+        _ => 8px,
+    };
+    \let card_border = match tier {
+        ViewportTier.Mobile => 0px,
+        _ => 1px,
+    };
+
+    \alias height = inner.height + 2 * padding_y;
+
+    \Rect(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        color: #ffffff,
+        radius: card_radius,
+        border_width: card_border,
+        border_color: #e0dfdc
+    )
+
+    \let inner = \VStackStretch(
+        x: x + padding_x,
+        y: y + padding_y,
+        width: width - 2 * padding_x,
+        gap: gap
+    ) {
+        \Children
+    }
+}
+
+// Pill button (filled primary or outlined secondary/neutral, optional leading icon)
+\Component PillButton(
+    label: String,
+    env font: Font,
+    bg: Color = #ffffff,
+    text_color: Color = #0a66c2,
+    border_color: Color = #0a66c2,
+    border_width: Distance = 1.5px,
+    padding_x: Distance = 14px,
+    height: Distance = 32px,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \let btn_font = \Font(font: font, size: 13.5px, weight: 600, line_height: 16px, color: text_color);
+    \alias width = txt.width + 2 * padding_x;
+
+    \Rect(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        color: bg,
+        radius: height / 2,
+        border_width: border_width,
+        border_color: border_color,
+        cursor: "Pointer"
+    )
+
+    \let txt = \Text(
+        x: x + padding_x,
+        y: y + (height - txt.height) / 2,
+        font: btn_font,
+        text: label
+    )
+}
+
+\Component IconPillButton(
+    icon: Path,
+    label: String,
+    env font: Font,
+    bg: Color = #ffffff,
+    text_color: Color = #404040,
+    border_color: Color = #5e5e5e,
+    border_width: Distance = 1.5px,
+    padding_x: Distance = 14px,
+    height: Distance = 32px,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \let btn_font = \Font(font: font, size: 13.5px, weight: 600, line_height: 16px, color: text_color);
+    \alias width = row.width + 2 * padding_x;
+
+    \Rect(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        color: bg,
+        radius: height / 2,
+        border_width: border_width,
+        border_color: border_color,
+        cursor: "Pointer"
+    )
+
+    \let row = \HStack(
+        x: x + padding_x,
+        y: y + (height - row.height) / 2,
+        gap: 6px,
+        align: Align.Center
+    ) {
+        \Image(src: icon, width: 15px)
+        \Text(font: btn_font, text: label)
+    }
+}
+
+// Premium gold badge + label
+\Component PremiumTag(
+    env font: Font,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    width: Distance = row.width
+) {
+    \alias height = row.height;
+
+    \let row = \HStack(x: x, y: y, gap: 6px, align: Align.Center) {
+        \Rect(width: 13px, height: 13px, color: #c37d16, radius: 2px)
+        \Text(
+            font: \Font(font: font, size: 12px, weight: 600, line_height: 15px, color: #5e5e5e),
+            text: "Premium"
+        )
+    }
+}
+
+// Horizontal hairline divider for VStackStretch containers
+\Component CardDivider(
+    width: Distance,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = 1px;
+    \Rect(x: x, y: y, width: width, height: 1px, color: #e8e8e8)
+}
+
+// ============================================================================
+// 3. Top Navigation Bar (Structural `\match` for Search & Nav Labels)
+// ============================================================================
+
+// Single navigation item: shows icon + text label on Desktop, collapses to
+// icon-only tile on CompactDesktop, Tablet, and Mobile.
+\Component NavItem(
+    icon: Path,
+    label: String,
+    env tier: ViewportTier,
+    env font: Font,
+    badge_text: String = "",
+    badge_dot: Boolean = false,
+    is_avatar: Boolean = false,
+    has_caret: Boolean = false,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \let item_w = match tier {
+        ViewportTier.Desktop => 78px,
+        ViewportTier.CompactDesktop => 52px,
+        ViewportTier.Tablet => 56px,
+        ViewportTier.Mobile => 42px,
+    };
+    \alias width = item_w;
+    \alias height = 52px;
+
+    \let icon_size = is_avatar ? 24px : 22px;
+    \let icon_x = x + (item_w - icon_size) / 2;
+    \let icon_y = match tier {
+        ViewportTier.Desktop => y + 7px,
+        _ => y + (52px - icon_size) / 2,
+    };
+
+    \Image(
+        src: icon,
+        x: icon_x,
+        y: icon_y,
+        width: icon_size,
+        radius: is_avatar ? (icon_size / 2) : 0px,
+        z: 22
+    )
+
+    // Structural match: Desktop renders a label (and optional dropdown caret) beneath the icon;
+    // narrower tiers omit the label row cleanly.
+    \match tier {
+        ViewportTier.Desktop => {
+            \let lbl_row = \HStack(
+                x: x + (item_w - lbl_row.width) / 2,
+                y: icon_y + icon_size + 3px,
+                gap: 3px,
+                align: Align.Center
+            ) {
+                \Text(
+                    font: \Font(font: font, size: 11px, weight: 400, line_height: 13px, color: #5e5e5e),
+                    z: 22,
+                    text: label
+                )
+                \match has_caret {
+                    true => \Image(src: "linkedin_assets/icon_caret_down.svg", width: 8px, z: 22),
+                    false => {},
+                }
+            }
+        },
+        ViewportTier.CompactDesktop | ViewportTier.Tablet | ViewportTier.Mobile => {},
+    }
+
+    \match badge_dot {
+        true => \Rect(
+            x: icon_x + icon_size - 5px,
+            y: icon_y - 1px,
+            width: 8px,
+            height: 8px,
+            color: #cc1016,
+            radius: 4px,
+            border_width: 1.5px,
+            border_color: #ffffff,
+            z: 23
+        ),
+        false => {},
+    }
+
+    // Optional numeric notification pill (e.g. "12" on Notifications, "7" on Sales Nav)
+    \match badge_text != "" {
+        true => {
+            \let b_y = match tier {
+                ViewportTier.Desktop => y + 4px,
+                _ => y + 11px,
+            };
+            \let b_w = badge_text == "12" ? 20px : 16px;
+            \Rect(
+                x: icon_x + icon_size - 7px,
+                y: b_y,
+                width: b_w,
+                height: 15px,
+                color: #cc1016,
+                radius: 7.5px,
+                z: 23
+            )
+            \let bt = \Text(
+                x: icon_x + icon_size - 7px + (b_w - bt.width) / 2,
+                y: b_y + (15px - bt.height) / 2 + 1px,
+                font: \Font(font: font, size: 9.5px, weight: 700, line_height: 11px, color: #ffffff),
+                z: 24,
+                text: badge_text
+            )
+        },
+        false => {},
+    }
+}
+
+\Component TopNavBar(
+    env tier: ViewportTier,
+    env font: Font,
+    x: Distance = 0px,
+    y: Distance = 0px
+) {
+    \alias width = window.width;
+    \alias height = 52px;
+
+    \let inner_w = match tier {
+        ViewportTier.Mobile => window.width - 24px,
+        ViewportTier.Tablet => min(window.width - 32px, 760px),
+        ViewportTier.CompactDesktop => min(window.width - 32px, 960px),
+        ViewportTier.Desktop => min(window.width - 32px, 1128px),
+    };
+    \let inner_x = (window.width - inner_w) / 2;
+
+    // White header surface + hairline separator
+    \Rect(x: x, y: y, width: window.width, height: 52px, color: #ffffff, z: 20)
+    \Rect(x: x, y: y + 51px, width: window.width, height: 1px, color: #e0dfdc, z: 21)
+
+    // Left cluster: LinkedIn logo + responsive Search (pill input vs icon button)
+    \let left_nav = \HStack(x: inner_x, y: y + 9px, gap: 10px, align: Align.Center) {
+        \Image(src: "linkedin_assets/logo_linkedin.svg", width: 34px, z: 22)
+
+        \match tier {
+            ViewportTier.Desktop | ViewportTier.CompactDesktop => {
+                \let search_w = match tier {
+                    ViewportTier.Desktop => 280px,
+                    _ => 220px,
+                };
+                \Box(width: search_w, height: 34px, z: 22) {
+                    \Rect(
+                        x: parent.left,
+                        y: parent.top,
+                        width: parent.width,
+                        height: parent.height,
+                        color: #ffffff,
+                        radius: 17px,
+                        border_width: 1px,
+                        border_color: #9e9e9e,
+                        z: 22
+                    )
+                    \HStack(
+                        x: parent.left + 12px,
+                        y: parent.top,
+                        min_height: parent.height,
+                        gap: 8px,
+                        align: Align.Center
+                    ) {
+                        \Image(src: "linkedin_assets/icon_search.svg", width: 16px, z: 23)
+                        \Text(
+                            font: \Font(font: font, size: 13.5px, color: #666666, line_height: 16px),
+                            z: 23,
+                            text: "I'm looking for..."
+                        )
+                    }
+                }
+            },
+            ViewportTier.Tablet | ViewportTier.Mobile => {
+                \Box(width: 34px, height: 34px, z: 22) {
+                    \Image(
+                        src: "linkedin_assets/icon_search.svg",
+                        x: parent.left + 7px,
+                        y: parent.top + 7px,
+                        width: 20px,
+                        z: 23
+                    )
+                }
+            },
+        }
+    }
+
+    // Right cluster: navigation items (right-aligned inside inner_w)
+    \let right_nav = \HStack(
+        x: inner_x + inner_w - right_nav.width,
+        y: y,
+        gap: 0px,
+        align: Align.Center
+    ) {
+        \NavItem(icon: "linkedin_assets/icon_home.svg", label: "Home", badge_dot: true)
+        \NavItem(icon: "linkedin_assets/icon_network.svg", label: "Network")
+        \NavItem(icon: "linkedin_assets/icon_jobs.svg", label: "Jobs")
+        \NavItem(icon: "linkedin_assets/icon_messaging.svg", label: "Messaging")
+        \NavItem(icon: "linkedin_assets/icon_notifications.svg", label: "Notifications", badge_text: "12")
+        \NavItem(icon: "linkedin_assets/avatar_andrew.svg", label: "Me", is_avatar: true, has_caret: true)
+
+        \Box(width: 13px, height: 52px) {
+            \Rect(x: parent.left + 6px, y: parent.top + 6px, width: 1px, height: 40px, color: #e0dfdc, z: 22)
+        }
+
+        \NavItem(icon: "linkedin_assets/icon_grid.svg", label: "For Business", has_caret: true)
+        \NavItem(icon: "linkedin_assets/icon_compass.svg", label: "Sales Nav", badge_text: "7")
+    }
+
+    // Compile-time geometric guarantee across all 4 viewport tiers
+    \assert left_nav.right + 8px <= right_nav.left as "TopNavBar search collides with navigation icons";
+}
+
+// ============================================================================
+// 4. Profile Hero Card (Structural `\match` for 2-Col vs Inline Organizations)
+// ============================================================================
+
+\Component OrgBadge(
+    logo: Path,
+    name: String,
+    width: Distance,
+    env font: Font,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = max(32px, lbl.height);
+
+    \Image(src: logo, x: x, y: y, width: 32px, radius: 4px)
+    \let lbl = \Text(
+        x: x + 40px,
+        y: y + max(0px, (32px - lbl.height) / 2),
+        width: width - 40px,
+        font: \Font(font: font, size: 13.5px, weight: 600, line_height: 17px, color: #191919),
+        text: name
+    )
+}
+
+\Component ProfileCard(
+    width: Distance,
+    env tier: ViewportTier,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \let card_radius = match tier {
+        ViewportTier.Mobile => 0px,
+        _ => 8px,
+    };
+    \let card_border = match tier {
+        ViewportTier.Mobile => 0px,
+        _ => 1px,
+    };
+    \let avatar_size = match tier {
+        ViewportTier.Mobile => 136px,
+        _ => 152px,
+    };
+    \let pad_x = match tier {
+        ViewportTier.Mobile => 16px,
+        _ => 24px,
+    };
+    \let inner_w = width - 2 * pad_x;
+
+    \let avatar_offset_below_banner = avatar_size * 0.32;
+    \alias height = banner.height + avatar_offset_below_banner + 14px + header.height + 14px + actions.height + 24px;
+
+    // Card background
+    \Rect(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        color: #ffffff,
+        radius: card_radius,
+        border_width: card_border,
+        border_color: #e0dfdc
+    )
+
+    // 4:1 architectural canopy cover banner
+    \let banner = \Image(
+        src: "linkedin_assets/cover_banner.svg",
+        x: x,
+        y: y,
+        width: width,
+        radius_top_left: card_radius,
+        radius_top_right: card_radius
+    )
+
+    // Cover edit button (top-right circular badge)
+    \Rect(
+        x: x + width - 48px,
+        y: y + 16px,
+        width: 32px,
+        height: 32px,
+        color: #ffffff,
+        radius: 16px,
+        shadow: \Shadow(offset_y: 1px, blur: 4px, color: #00000022),
+        cursor: "Pointer"
+    )
+    \Image(
+        src: "linkedin_assets/icon_pencil.svg",
+        x: x + width - 40px,
+        y: y + 24px,
+        width: 16px
+    )
+
+    // Overlapping circular profile portrait
+    \let avatar = \Image(
+        src: "linkedin_assets/avatar_andrew.svg",
+        x: x + pad_x,
+        y: banner.bottom - avatar_size * 0.68,
+        width: avatar_size,
+        radius: avatar_size / 2,
+        border_width: 4px,
+        border_color: #ffffff
+    )
+
+    // Profile edit pencil icon (right-aligned under banner)
+    \Image(
+        src: "linkedin_assets/icon_pencil.svg",
+        x: x + width - 44px,
+        y: banner.bottom + 18px,
+        width: 20px,
+        cursor: "Pointer"
+    )
+
+    // Profile Header Body:
+    // - On Desktop / CompactDesktop / Tablet: 2-column split (Bio left + Org badges with logos right)
+    // - On Mobile: 1-column bio with "Byte64 · Dalhousie University" spliced inline (no logos)
+    \let header_y = avatar.bottom + 14px;
+    \let header = \match tier {
+        ViewportTier.Mobile => {
+            \VStackStretch(x: x + pad_x, y: header_y, width: inner_w, gap: 6px) {
+                \HStack(gap: 6px, align: Align.Center) {
+                    \Text(
+                        font: \Font(font: font, size: 22px, weight: 700, line_height: 28px, color: #191919),
+                        text: "Andrew Hoefel"
+                    )
+                    \Image(src: "linkedin_assets/icon_verified.svg", width: 18px)
+                    \Text(
+                        font: \Font(font: font, size: 13.5px, color: #666666),
+                        text: "He/Him"
+                    )
+                }
+                \Text(font: \Font(font: font, size: 15.5px, line_height: 21px, color: #191919)) {
+                    Founder, Software Engineer
+                }
+                // Mobile-only inline organization line
+                \Text(font: \Font(font: font, size: 13.5px, line_height: 19px, color: #191919)) {
+                    Byte64 · Dalhousie University
+                }
+                \Text(font: \Font(font: font, size: 13.5px, line_height: 19px, color: #666666)) {
+                    Mexico City, Mexico · \LinkSpan { Contact info }
+                }
+                \Spacer(height: 2px)
+                \Text(font: \Font(font: font, size: 13.5px, weight: 600, color: #0a66c2)) {
+                    441 connections
+                }
+            }
+        },
+        ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
+            \Box(x: x + pad_x, y: header_y, width: inner_w, height: max(bio.height, orgs.height)) {
+                \let orgs_w = 224px;
+                \let bio_w = inner_w - orgs_w - 16px;
+                \let bio = \VStackStretch(x: parent.left, y: parent.top, width: bio_w, gap: 6px) {
+                    \HStack(gap: 6px, align: Align.Center) {
+                        \Text(
+                            font: \Font(font: font, size: 24px, weight: 700, line_height: 30px, color: #191919),
+                            text: "Andrew Hoefel"
+                        )
+                        \Image(src: "linkedin_assets/icon_verified.svg", width: 20px)
+                        \Text(
+                            font: \Font(font: font, size: 14px, color: #666666),
+                            text: "He/Him"
+                        )
+                    }
+                    \Text(font: \Font(font: font, size: 16px, line_height: 22px, color: #191919)) {
+                        Founder, Software Engineer
+                    }
+                    \Spacer(height: 1px)
+                    \Text(font: \Font(font: font, size: 14px, line_height: 19px, color: #666666)) {
+                        Mexico City, Mexico · \LinkSpan { Contact info }
+                    }
+                    \Spacer(height: 2px)
+                    \Text(font: \Font(font: font, size: 14px, weight: 600, color: #0a66c2)) {
+                        441 connections
+                    }
+                }
+
+                \let orgs = \VStackStretch(
+                    x: parent.left + inner_w - orgs_w,
+                    y: parent.top + 2px,
+                    width: orgs_w,
+                    gap: 10px
+                ) {
+                    \OrgBadge(logo: "linkedin_assets/logo_byte64.svg", name: "Byte64")
+                    \OrgBadge(logo: "linkedin_assets/logo_dalhousie.svg", name: "Dalhousie University")
+                }
+            }
+        },
+    };
+
+    // Action pill buttons row
+    \let btn_gap = match tier {
+        ViewportTier.Mobile => 6px,
+        _ => 8px,
+    };
+    \let btn_px = match tier {
+        ViewportTier.Mobile => 12px,
+        _ => 14px,
+    };
+    \let actions = \HStack(x: x + pad_x, y: header.bottom + 14px, gap: btn_gap, align: Align.Center) {
+        \PillButton(
+            label: "Open to",
+            bg: #0a66c2,
+            text_color: #ffffff,
+            border_color: #0a66c2,
+            border_width: 0px,
+            padding_x: btn_px
+        )
+        \PillButton(label: "Add section", padding_x: btn_px)
+        \PillButton(label: "Add custom button", padding_x: btn_px)
+        \PillButton(label: "Resources", text_color: #404040, border_color: #5e5e5e, padding_x: btn_px)
+    }
+}
+
+// ============================================================================
+// 5. Main Column Cards (Suggested for you & Analytics)
+// ============================================================================
+
+\Component SuggestedCard(
+    width: Distance,
+    env tier: ViewportTier,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = card.height;
+
+    \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 24px, padding_y: 20px, gap: 14px) {
+        \VStackStretch(gap: 6px) {
+            \Text(font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919)) {
+                Suggested for you
+            }
+            \HStack(gap: 6px, align: Align.Center) {
+                \Image(src: "linkedin_assets/icon_eye.svg", width: 16px)
+                \Text(font: \Font(font: font, size: 13.5px, color: #666666), text: "Private to you")
+            }
+        }
+
+        // Inner bordered promo card
+        \Box(height: promo_body.height + 32px) {
+            \Rect(
+                x: parent.left,
+                y: parent.top,
+                width: parent.width,
+                height: parent.height,
+                color: #ffffff,
+                radius: 8px,
+                border_width: 1px,
+                border_color: #e0dfdc
+            )
+
+            \let promo_body = \VStackStretch(
+                x: parent.left + 16px,
+                y: parent.top + 16px,
+                width: parent.width - 32px,
+                gap: 12px
+            ) {
+                \HStack(gap: 12px, align: Align.Center) {
+                    \Image(src: "linkedin_assets/promo_enhance.svg", width: 48px)
+                    \VStack(gap: 5px) {
+                        \PremiumTag
+                        \Text(
+                            font: \Font(font: font, size: 15.5px, weight: 700, line_height: 21px, color: #191919),
+                            text: "Enhance your profile"
+                        )
+                    }
+                }
+
+                \Text(font: \Font(font: font, size: 14px, line_height: 17.5px, color: #191919)) {
+                    Stand out for almost 2x as many opportunities with the help of AI and much more.
+                }
+
+                \HStack(gap: 8px) {
+                    \IconPillButton(
+                        icon: "linkedin_assets/icon_sparkle.svg",
+                        label: "Enhance Profile",
+                        text_color: #404040,
+                        border_color: #404040
+                    )
+                }
+            }
+        }
+    }
+}
+
+\Component AnalyticsMetric(
+    title: String,
+    subtitle: String,
+    width: Distance,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = col.height;
+    \let col = \VStackStretch(x: x, y: y, width: width, gap: 8px) {
+        \Text(font: \Font(font: font, size: 15px, weight: 700, line_height: 18px, color: #191919), text: title)
+        \Text(font: \Font(font: font, size: 13px, line_height: 15px, color: #666666), text: subtitle)
+    }
+}
+
+\Component AnalyticsCard(
+    width: Distance,
+    env tier: ViewportTier,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = card.height;
+
+    \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 24px, padding_y: 20px, gap: 16px) {
+        \VStackStretch(gap: 6px) {
+            \Text(font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919)) {
+                Analytics
+            }
+            \HStack(gap: 6px, align: Align.Center) {
+                \Image(src: "linkedin_assets/icon_eye.svg", width: 16px)
+                \Text(font: \Font(font: font, size: 13.5px, color: #666666), text: "Private to you")
+            }
+        }
+
+        // Structural match: 3-column metrics row on Tablet/Desktop, stacked 1-column on Mobile
+        \match tier {
+            ViewportTier.Mobile => {
+                \VStackStretch(gap: 16px) {
+                    \AnalyticsMetric(title: "142 profile views", subtitle: "Discover who's viewed your profile.")
+                    \AnalyticsMetric(title: "38 post impressions", subtitle: "Check out who's engaging with your posts.")
+                    \AnalyticsMetric(title: "24 search appearances", subtitle: "See how often you appear in search results.")
+                }
+            },
+            ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
+                \let col_w = (parent.width - 32px) / 3;
+                \HStack(gap: 16px, align: Align.Top) {
+                    \AnalyticsMetric(width: col_w, title: "142 profile views", subtitle: "Discover who's viewed your profile.")
+                    \AnalyticsMetric(width: col_w, title: "38 post impressions", subtitle: "Check out who's engaging with your posts.")
+                    \AnalyticsMetric(width: col_w, title: "24 search appearances", subtitle: "See how often you appear in search results.")
+                }
+            },
+        }
+    }
+}
+
+// ============================================================================
+// 6. Sidebar Cards (Settings, Promoted Ad, Viewers Also Viewed)
+// ============================================================================
+
+\Component SettingsRow(
+    title: String,
+    value: String,
+    width: Distance,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = col.height;
+
+    \let col = \VStackStretch(x: x, y: y, width: width - 28px, gap: 6px) {
+        \Text(
+            font: \Font(font: font, size: 16px, weight: 700, line_height: 22px, color: #191919),
+            text: title
+        )
+        \Text(
+            font: \Font(font: font, size: 13.5px, line_height: 18px, color: #666666),
+            text: value
+        )
+    }
+
+    \Image(
+        src: "linkedin_assets/icon_pencil.svg",
+        x: x + width - 18px,
+        y: y + 2px,
+        width: 18px,
+        cursor: "Pointer"
+    )
+}
+
+\Component ProfileSettingsCard(
+    width: Distance,
+    env tier: ViewportTier,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = card.height;
+
+    \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 16px, padding_y: 16px, gap: 14px) {
+        \SettingsRow(title: "Profile language", value: "English")
+        \CardDivider
+        \SettingsRow(title: "Public profile & URL", value: "www.linkedin.com/in/andrew-hoefel")
+    }
+}
+
+\Component AdCard(
+    width: Distance,
+    env tier: ViewportTier,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = card.height;
+
+    \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 16px, padding_y: 14px, gap: 12px) {
+        \Box(height: 16px) {
+            \let tag = \Text(
+                x: parent.left + parent.width - tag.width,
+                y: parent.top,
+                font: \Font(font: font, size: 12px, weight: 600, line_height: 16px, color: #5e5e5e),
+                text: "Ad  •••"
+            )
+        }
+
+        \Text(
+            font: \Font(font: font, size: 12px, line_height: 16px, color: #666666),
+            paragraph_style: \ParagraphStyle(paragraph_style: paragraph_style, align: Align.Center)
+        ) {
+            Build powerful products that redefine the banking industry
+        }
+
+        \Box(height: 68px) {
+            \let pair = \HStack(
+                x: parent.left + (parent.width - pair.width) / 2,
+                y: parent.top,
+                gap: 16px,
+                align: Align.Center
+            ) {
+                \Image(src: "linkedin_assets/avatar_andrew.svg", width: 68px, radius: 34px)
+                \Box(width: 68px, height: 68px) {
+                    \Image(src: "linkedin_assets/logo_capitalone.svg", x: parent.left, y: parent.top, width: 68px, radius: 4px)
+                    \let co_txt = \Text(
+                        x: parent.left + (68px - co_txt.width) / 2,
+                        y: parent.top + 31px,
+                        font: \Font(font: font, size: 11px, weight: 700, italic: true, line_height: 14px, color: #ffffff),
+                        text: "CapitalOne"
+                    )
+                }
+            }
+        }
+
+        \Text(
+            font: \Font(font: font, size: 13.5px, line_height: 19px, color: #191919),
+            paragraph_style: \ParagraphStyle(paragraph_style: paragraph_style, align: Align.Center)
+        ) {
+            Senior Manager – Software Engineering
+        }
+
+        \Box(height: 32px) {
+            \let cta = \PillButton(
+                x: parent.left + (parent.width - cta.width) / 2,
+                y: parent.top,
+                label: "Apply today",
+                padding_x: 18px
+            )
+        }
+    }
+}
+
+\Component ViewerRow(
+    name: String,
+    degree: String,
+    headline: String,
+    cta_icon: Path,
+    cta_label: String,
+    width: Distance,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    verified: Boolean = false,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = max(48px, details.height);
+
+    \Image(src: "linkedin_assets/avatar_placeholder.svg", x: x, y: y + 2px, width: 48px, radius: 24px)
+
+    \let details = \VStackStretch(x: x + 58px, y: y, width: width - 58px, gap: 4px) {
+        \HStack(gap: 4px, align: Align.Center) {
+            \Text(
+                font: \Font(font: font, size: 14.5px, weight: 700, line_height: 19px, color: #191919),
+                text: name
+            )
+            \match verified {
+                true => \Image(src: "linkedin_assets/icon_verified.svg", width: 15px),
+                false => {},
+            }
+            \Text(
+                font: \Font(font: font, size: 13px, line_height: 18px, color: #666666),
+                text: degree
+            )
+        }
+
+        \Text(
+            font: \Font(font: font, size: 13px, line_height: 15px, color: #404040),
+            text: headline
+        )
+
+        \Spacer(height: 4px)
+
+        \HStack(gap: 0px) {
+            \IconPillButton(
+                icon: cta_icon,
+                label: cta_label,
+                text_color: #404040,
+                border_color: #5e5e5e,
+                padding_x: 14px,
+                height: 30px
+            )
+        }
+    }
+}
+
+\Component ViewersAlsoViewedCard(
+    width: Distance,
+    env tier: ViewportTier,
+    env font: Font,
+    env paragraph_style: ParagraphStyle,
+    x: Distance = parent.left,
+    y: Distance = parent.top
+) {
+    \alias height = card.height;
+
+    \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 16px, padding_y: 16px, gap: 12px) {
+        \VStackStretch(gap: 5px) {
+            \PremiumTag
+            \Text(
+                font: \Font(font: font, size: 16px, weight: 700, line_height: 21px, color: #191919),
+                text: "Who your viewers also viewed"
+            )
+            \Text(
+                font: \Font(font: font, size: 13px, line_height: 17px, color: #666666),
+                text: "Private to you"
+            )
+        }
+
+        \ViewerRow(
+            name: "John Doe",
+            degree: "· 3rd+",
+            headline: "--",
+            cta_icon: "linkedin_assets/icon_send.svg",
+            cta_label: "Message"
+        )
+
+        \CardDivider
+
+        \ViewerRow(
+            name: "Jane Doe",
+            verified: true,
+            degree: "· 2nd",
+            headline: "Senior Staff Software Engineer at Google",
+            cta_icon: "linkedin_assets/icon_connect.svg",
+            cta_label: "Connect"
+        )
+    }
+}
+
+// ============================================================================
+// 7. Floating Messaging Bar (Docked Bottom-Right on Tablet/Desktop, `{}` on Mobile)
+// ============================================================================
+
+\Component FloatingMessagingBar(
+    env font: Font,
+    x: Distance = window.width - 288px - 16px,
+    y: Distance = window.height - 48px
+) {
+    \alias width = 288px;
+    \alias height = 48px;
+
+    \Rect(
+        x: x,
+        y: y,
+        width: 288px,
+        height: 48px,
+        color: #ffffff,
+        radius_top_left: 8px,
+        radius_top_right: 8px,
+        border_width: 1px,
+        border_color: #dcdad6,
+        shadow: \Shadow(offset_y: -2px, blur: 10px, color: #0000001a),
+        z: 50,
+        cursor: "Pointer"
+    )
+
+    // Avatar with green online status dot
+    \Image(
+        src: "linkedin_assets/avatar_andrew.svg",
+        x: x + 12px,
+        y: y + 8px,
+        width: 32px,
+        radius: 16px,
+        z: 51
+    )
+    \Rect(
+        x: x + 34px,
+        y: y + 30px,
+        width: 10px,
+        height: 10px,
+        color: #057642,
+        radius: 5px,
+        border_width: 2px,
+        border_color: #ffffff,
+        z: 52
+    )
+
+    \let msg_txt = \Text(
+        x: x + 52px,
+        y: y + (48px - msg_txt.height) / 2,
+        font: \Font(font: font, size: 14px, weight: 700, line_height: 18px, color: #191919),
+        z: 51,
+        text: "Messaging"
+    )
+
+    // Right action icons (•••, compose, chevron-up)
+    \HStack(x: x + 288px - 92px, y: y + 15px, gap: 14px, align: Align.Center) {
+        \Text(
+            font: \Font(font: font, size: 13px, weight: 700, line_height: 16px, color: #404040),
+            z: 51,
+            text: "•••"
+        )
+        \Image(src: "linkedin_assets/icon_compose.svg", width: 17px, z: 51)
+        \Image(src: "linkedin_assets/icon_chevron_up.svg", width: 17px, z: 51)
+    }
+}
+
+// ============================================================================
+// 8. Page Assembly (Structural `\match` Switching Page Topology)
+// ============================================================================
+
+// LinkedIn warm neutral canvas background
+\Rect(
+    x: 0px,
+    y: 0px,
+    width: window.width,
+    height: max(window.height, page_body.bottom + 56px),
+    color: #f4f2ee
+)
+
+// Fixed top navigation bar
+\let nav = \TopNavBar(x: 0px, y: 0px)
+
+// Responsive page body:
+// - Desktop & CompactDesktop: 2-column horizontal split (Main left + Sidebar right)
+// - Tablet:                   1-column centered stack (Main above Sidebar) with outer margins
+// - Mobile:                   1-column full-bleed stack (flush edge-to-edge)
+\let page_body = \match tier {
+    ViewportTier.Desktop | ViewportTier.CompactDesktop => {
+        \let container_w = match tier {
+            ViewportTier.Desktop => min(window.width - 48px, 1128px),
+            _ => min(window.width - 32px, 960px),
+        };
+        \let sidebar_w = match tier {
+            ViewportTier.Desktop => 300px,
+            _ => 280px,
+        };
+        \let col_gap = 24px;
+        \let main_w = container_w - sidebar_w - col_gap;
+        \let container_x = (window.width - container_w) / 2;
+
+        \Box(
+            x: container_x,
+            y: nav.bottom + 24px,
+            width: container_w,
+            height: max(main_col.height, side_col.height)
+        ) {
+            \assert main_w >= 630px as "Two-column main panel too narrow";
+            \let main_col = \VStackStretch(x: parent.left, y: parent.top, width: main_w, gap: 8px) {
+                \ProfileCard
+                \SuggestedCard
+                \AnalyticsCard
+            }
+            \let side_col = \VStackStretch(x: main_col.right + col_gap, y: parent.top, width: sidebar_w, gap: 8px) {
+                \ProfileSettingsCard
+                \AdCard
+                \ViewersAlsoViewedCard
+            }
+            \assert main_col.right + col_gap == side_col.left as "Columns misaligned";
+        }
+    },
+    ViewportTier.Tablet => {
+        \let col_w = min(window.width - 48px, 720px);
+        \let col_x = (window.width - col_w) / 2;
+
+        \VStackStretch(x: col_x, y: nav.bottom + 20px, width: col_w, gap: 12px) {
+            \ProfileCard
+            \SuggestedCard
+            \AnalyticsCard
+            \ProfileSettingsCard
+            \AdCard
+            \ViewersAlsoViewedCard
+        }
+    },
+    ViewportTier.Mobile => {
+        \VStackStretch(x: 0px, y: nav.bottom, width: window.width, gap: 8px) {
+            \ProfileCard
+            \SuggestedCard
+            \AnalyticsCard
+            \ProfileSettingsCard
+            \AdCard
+            \ViewersAlsoViewedCard
+        }
+    },
+};
+
+// Floating Messaging bar: present on Desktop/CompactDesktop/Tablet, cleanly omitted on Mobile
+\match tier {
+    ViewportTier.Mobile => {},
+    ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
+        \FloatingMessagingBar
+    },
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <rect width="80" height="80" rx="4" fill="#003a5d"/>
+  <!-- Red boomerang arc (Capital One mark) -->
+  <path d="M22 29 C42 18 63 22 69 31 C61 25.5 43 24.5 22 31.5 Z" fill="#d03027"/>
+</svg>

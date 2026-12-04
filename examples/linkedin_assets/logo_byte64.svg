@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
+  <rect width="40" height="40" rx="4" fill="#ffffff"/>
+  <!-- Stylized 'B' -->
+  <path d="M5 8 H16 C20.5 8 23 10.2 23 13.5 C23 16 21.4 17.8 19 18.5 C22 19.2 24 21.3 24 24.5 C24 28.4 21 31 16.2 31 H5 Z M9.5 11.8 V17.2 H15.2 C17.5 17.2 18.7 16 18.7 14.4 C18.7 12.8 17.5 11.8 15.2 11.8 Z M9.5 20.8 V27.2 H15.8 C18.3 27.2 19.6 25.9 19.6 24 C19.6 22 18.2 20.8 15.8 20.8 Z" fill="#191919"/>
+  <!-- Circuit traces on right -->
+  <g stroke="#191919" stroke-width="1.3" fill="none" stroke-linecap="round">
+    <path d="M23 12 H28 L31 9"/>
+    <path d="M24 16 H30 L33 16"/>
+    <path d="M25 21 H31 L34 24"/>
+    <path d="M24 27 H29 L32 30"/>
+  </g>
+  <circle cx="31.8" cy="8.5" r="1.6" fill="#191919"/>
+  <circle cx="34" cy="16" r="1.6" fill="#191919"/>
+  <circle cx="34.6" cy="24.5" r="1.6" fill="#191919"/>
+  <circle cx="32.6" cy="30.5" r="1.6" fill="#191919"/>
+</svg>
