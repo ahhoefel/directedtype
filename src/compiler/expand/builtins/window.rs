@@ -95,6 +95,8 @@ pub(in crate::compiler::expand) fn init_window_and_top_level_declarations(
         "dpi".to_string(),
         "min_width".to_string(),
         "min_height".to_string(),
+        "scroll_x".to_string(),
+        "scroll_y".to_string(),
         "is_print".to_string(),
     ];
 

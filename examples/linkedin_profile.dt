@@ -995,8 +995,8 @@
 
 \Component FloatingMessagingBar(
     env font: Font,
-    x: Distance = window.width - 288px - 16px,
-    y: Distance = window.height - 48px
+    x: Distance = window.scroll_x + window.width - 288px - 16px,
+    y: Distance = window.scroll_y + window.height - 48px
 ) {
     \alias width = 288px;
     \alias height = 48px;

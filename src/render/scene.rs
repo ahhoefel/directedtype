@@ -1346,6 +1346,8 @@ mod tests {
             unfiltered_ports: HashMap::new(),
             skipped_upstream: HashMap::new(),
             active: true,
+            scroll_x_dependent: false,
+            scroll_y_dependent: false,
         };
 
         let mut layout = ResolvedLayout {
@@ -1421,6 +1423,8 @@ mod tests {
             unfiltered_ports: HashMap::new(),
             skipped_upstream: HashMap::new(),
             active: true,
+            scroll_x_dependent: false,
+            scroll_y_dependent: false,
         };
 
         let clip_node = ResolvedNode {
@@ -1456,6 +1460,8 @@ mod tests {
             unfiltered_ports: HashMap::new(),
             skipped_upstream: HashMap::new(),
             active: true,
+            scroll_x_dependent: false,
+            scroll_y_dependent: false,
         };
 
         let child_node = ResolvedNode {
@@ -1490,6 +1496,8 @@ mod tests {
             unfiltered_ports: HashMap::new(),
             skipped_upstream: HashMap::new(),
             active: true,
+            scroll_x_dependent: false,
+            scroll_y_dependent: false,
         };
 
         let mut values = HashMap::new();

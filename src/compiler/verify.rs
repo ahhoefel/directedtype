@@ -1034,6 +1034,11 @@ fn classify_cone_nodes(
             }
             continue;
         }
+        if var_id.node.is_window() && matches!(var_id.port.as_str(), "scroll_x" | "scroll_y") {
+            unbounded_states.push(var_id);
+            kinds[pos] = ConeRootKind::UnboundedState;
+            continue;
+        }
 
         if let Some(state_kind) = state_domain_for_var(var_id, expanded, initial_values) {
             match &state_kind {

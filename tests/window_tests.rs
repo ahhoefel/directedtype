@@ -848,3 +848,97 @@ fn test_viewer_content_bounds_ignore_inactive_structural_match_branches() {
     assert_eq!(app.max_scroll_y(600.0), 0.0);
     assert_eq!(app.scroll_y(), 0.0);
 }
+
+#[test]
+fn test_window_scroll_ports_anchor_overlay_without_feedback_loop() {
+    let input = r#"
+    \Window(min_width: 400px, min_height: 400px)
+
+    \match {
+        window.width < 700px => \Rect(x: 0px, y: 0px, width: 380px, height: 1800px, color: #dddddd),
+        _ => \Rect(x: 0px, y: 0px, width: 900px, height: 900px, color: #eeeeee),
+    }
+
+    // Bottom-right floating overlay anchored via window.scroll_x / window.scroll_y
+    \Rect(
+        id: "float_bar",
+        x: window.scroll_x + window.width - 200px,
+        y: window.scroll_y + window.height - 48px,
+        width: 200px,
+        height: 48px,
+        color: #ffffff,
+        z: 50
+    )
+    "#;
+    let doc = parse(input).expect("parse ok");
+    let registry = ComponentRegistry::standard();
+    let compiled = compile_document_with_registry(
+        &doc,
+        1000.0,
+        600.0,
+        std::path::Path::new("."),
+        &FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+
+    let mut app = ViewerApp::new_with_compiled(
+        compiled,
+        ViewerConfig {
+            width: 1000,
+            height: 600,
+            show_nav_bar: false,
+            ..Default::default()
+        },
+    );
+
+    let find_float = |app: &ViewerApp| {
+        app.layout()
+            .nodes
+            .iter()
+            .find(|n| {
+                n.properties.get("id") == Some(&Value::String("float_bar".to_string()))
+            })
+            .cloned()
+            .expect("float_bar present")
+    };
+
+    // Initially at scroll (0, 0): overlay sits at y = 600 - 48 = 552, marked scroll-dependent
+    let bar = find_float(&app);
+    assert!(bar.scroll_x_dependent);
+    assert!(bar.scroll_y_dependent);
+    assert_eq!(bar.rect.x, 800.0);
+    assert_eq!(bar.rect.y, 552.0);
+    assert_eq!(app.content_height(), 900.0);
+    assert_eq!(app.max_scroll_y(600.0), 300.0);
+
+    // Scroll down 200px: overlay follows window.scroll_y, content_height stays 900px
+    app.set_scroll_y(200.0);
+    let bar = find_float(&app);
+    assert_eq!(bar.rect.y, 752.0);
+    assert_eq!(app.content_height(), 900.0);
+    assert_eq!(app.max_scroll_y(600.0), 300.0);
+
+    // Shrink to narrow tall branch (1800px) and scroll down to 1000px
+    app.compiled_mut()
+        .expect("compiled")
+        .resize_window(500.0, 600.0)
+        .expect("resize narrow");
+    app.clamp_scroll();
+    app.set_scroll_y(1000.0);
+    let bar = find_float(&app);
+    assert_eq!(bar.rect.y, 1552.0);
+    assert_eq!(app.content_height(), 1800.0);
+
+    // Widen back to 1000x600 (900px tall): scroll_y must clamp cleanly to 300px (no stuck scroll!)
+    app.compiled_mut()
+        .expect("compiled")
+        .resize_window(1000.0, 600.0)
+        .expect("resize wide");
+    app.clamp_scroll();
+    assert_eq!(app.content_height(), 900.0);
+    assert_eq!(app.scroll_y(), 300.0);
+    let bar = find_float(&app);
+    assert_eq!(bar.rect.x, 800.0);
+    assert_eq!(bar.rect.y, 852.0); // 300 + 600 - 48
+}

@@ -747,6 +747,60 @@ impl CompiledDocument {
         Ok(changed)
     }
 
+    /// Updates the ambient window scroll offsets (`window.scroll_x`, `window.scroll_y`)
+    /// and incrementally re-evaluates any downstream layout variables.
+    ///
+    /// Returns an empty set immediately if neither scroll offset changed.
+    pub fn set_window_scroll(
+        &mut self,
+        scroll_x: f64,
+        scroll_y: f64,
+    ) -> Result<HashSet<VarId>, CompileError> {
+        let sx = scroll_x.max(0.0);
+        let sy = scroll_y.max(0.0);
+        let scroll_x_id = VarId::new(NodeId::WINDOW, "scroll_x");
+        let scroll_y_id = VarId::new(NodeId::WINDOW, "scroll_y");
+
+        let cur_x = self
+            .layout
+            .values
+            .get(&scroll_x_id)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let cur_y = self
+            .layout
+            .values
+            .get(&scroll_y_id)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        if (cur_x - sx).abs() < 1e-6 && (cur_y - sy).abs() < 1e-6 {
+            return Ok(HashSet::new());
+        }
+
+        let window_span = Span::default();
+        let px = crate::ast::DistanceUnit::Px;
+        let sx_expr = crate::ast::Expr::Literal(crate::ast::Literal::Distance(sx, px, window_span));
+        let sy_expr = crate::ast::Expr::Literal(crate::ast::Literal::Distance(sy, px, window_span));
+
+        self.layout.graph = None;
+        let graph_mut = std::sync::Arc::make_mut(&mut self.graph);
+        graph_mut.update_variable_equation(&scroll_x_id, sx_expr);
+        graph_mut.update_variable_equation(&scroll_y_id, sy_expr);
+        self.layout.graph = Some(std::sync::Arc::clone(&self.graph));
+
+        let dirty_roots = [scroll_x_id, scroll_y_id];
+        let changed = invalidate_and_reevaluate(
+            &self.graph,
+            &self.schedule,
+            &mut self.layout.values,
+            &dirty_roots,
+            &self.state_overrides,
+        )?;
+
+        update_resolved_layout(&mut self.layout, &self.expanded, &changed);
+        Ok(changed)
+    }
+
     /// Returns the resolved `\Window(min_width: ...)` floor in logical pixels (`0.0` if unset).
     pub fn window_min_width(&self) -> f64 {
         self.layout

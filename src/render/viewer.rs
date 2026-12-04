@@ -739,6 +739,7 @@ impl ViewerApp {
                     }
                 }
                 if changed {
+                    self.sync_window_scroll();
                     if let Some(w) = &self.window {
                         w.request_redraw();
                     }
@@ -764,6 +765,7 @@ impl ViewerApp {
                 }
             }
             if changed {
+                self.sync_window_scroll();
                 if let Some(w) = &self.window {
                     w.request_redraw();
                 }
@@ -980,22 +982,24 @@ impl ViewerApp {
         }
     }
 
-    /// Computes the total content width across all active unclipped layout nodes.
+    /// Computes the total content width across all active unclipped layout nodes
+    /// (excluding nodes whose horizontal geometry depends on `window.scroll_x`).
     pub fn content_width(&self) -> f64 {
         let mut max_x: f64 = 0.0;
         for node in &self.layout().nodes {
-            if node.active && node.clip.is_none() {
+            if node.active && node.clip.is_none() && !node.scroll_x_dependent {
                 max_x = max_x.max(node.rect.x + node.rect.width);
             }
         }
         max_x
     }
 
-    /// Computes the total content height across all active unclipped layout nodes.
+    /// Computes the total content height across all active unclipped layout nodes
+    /// (excluding nodes whose vertical geometry depends on `window.scroll_y`).
     pub fn content_height(&self) -> f64 {
         let mut max_y: f64 = 0.0;
         for node in &self.layout().nodes {
-            if node.active && node.clip.is_none() {
+            if node.active && node.clip.is_none() && !node.scroll_y_dependent {
                 max_y = max_y.max(node.rect.y + node.rect.height);
             }
         }
@@ -1179,6 +1183,16 @@ impl ViewerApp {
         }
     }
 
+    /// Pushes the viewer's current `(scroll_x, scroll_y)` into `CompiledDocument`'s ambient
+    /// `window.scroll_x` / `window.scroll_y` DAG ports (no-op if unchanged).
+    fn sync_window_scroll(&mut self) {
+        let sx = self.scroll_x;
+        let sy = self.scroll_y;
+        if let Some(compiled) = self.compiled.as_mut() {
+            let _ = compiled.set_window_scroll(sx, sy);
+        }
+    }
+
     /// Clamps the vertical and horizontal scroll positions so that the viewport
     /// does not scroll past the boundaries of the document content.
     pub fn clamp_scroll(&mut self) {
@@ -1201,6 +1215,7 @@ impl ViewerApp {
                 self.scroll_x = self.scroll_x.clamp(0.0, max_scroll_x);
             }
         }
+        self.sync_window_scroll();
     }
 
     /// Scrolls vertically to a target Y position, clamping to valid scroll range.
@@ -1208,11 +1223,13 @@ impl ViewerApp {
         self.pending_scroll = None;
         if !self.is_vscroll_active() {
             self.scroll_y = 0.0;
+            self.sync_window_scroll();
             return;
         }
         let (_vp_w, vp_h) = self.viewport_size();
         let max_scroll = self.max_scroll_y(vp_h);
         self.scroll_y = target_y.clamp(0.0, max_scroll);
+        self.sync_window_scroll();
         if let Some(w) = &self.window {
             w.request_redraw();
         }
@@ -1223,11 +1240,13 @@ impl ViewerApp {
         self.pending_scroll = None;
         if !self.is_hscroll_active() {
             self.scroll_x = 0.0;
+            self.sync_window_scroll();
             return;
         }
         let (vp_w, _vp_h) = self.viewport_size();
         let max_scroll = self.max_scroll_x(vp_w);
         self.scroll_x = target_x.clamp(0.0, max_scroll);
+        self.sync_window_scroll();
         if let Some(w) = &self.window {
             w.request_redraw();
         }
@@ -1486,6 +1505,7 @@ impl ViewerApp {
 
         if (new_scroll_y - self.scroll_y).abs() > 0.001 {
             self.scroll_y = new_scroll_y;
+            self.sync_window_scroll();
             if let Some(w) = &self.window {
                 w.request_redraw();
             }
@@ -2424,7 +2444,7 @@ impl ViewerApp {
         let raw_content_h = layout
             .nodes
             .iter()
-            .filter(|n| n.active && n.clip.is_none())
+            .filter(|n| n.active && n.clip.is_none() && !n.scroll_y_dependent)
             .fold(0.0f64, |acc, n| acc.max(n.rect.y + n.rect.height));
         let vscroll_enabled = layout
             .values
@@ -2435,7 +2455,7 @@ impl ViewerApp {
         let raw_content_w = layout
             .nodes
             .iter()
-            .filter(|n| n.active && n.clip.is_none())
+            .filter(|n| n.active && n.clip.is_none() && !n.scroll_x_dependent)
             .fold(0.0f64, |acc, n| acc.max(n.rect.x + n.rect.width));
         let hscroll_enabled = layout
             .values
@@ -2935,6 +2955,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                         let dy = (point.y - nav_bar_h) - self.scrollbar_drag_start_y;
                         let scroll_delta = (dy / available_track) * max_scroll;
                         self.scroll_y = (self.scrollbar_start_scroll_y + scroll_delta).clamp(0.0, max_scroll);
+                        self.sync_window_scroll();
                         if let Some(w) = &self.window {
                             w.request_redraw();
                         }
@@ -2955,6 +2976,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                         let dx = point.x - self.scrollbar_drag_start_x;
                         let scroll_delta = (dx / available_track) * max_scroll;
                         self.scroll_x = (self.scrollbar_start_scroll_x + scroll_delta).clamp(0.0, max_scroll);
+                        self.sync_window_scroll();
                         if let Some(w) = &self.window {
                             w.request_redraw();
                         }
@@ -3949,6 +3971,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     let (_vp_w, win_h) = self.viewport_size();
                     let max_scroll = self.max_scroll_y(win_h);
                     self.scroll_y = (self.scroll_y + 40.0).clamp(0.0, max_scroll);
+                    self.sync_window_scroll();
                     if let Some(w) = &self.window {
                         w.request_redraw();
                     }
@@ -3957,6 +3980,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     let (_vp_w, win_h) = self.viewport_size();
                     let max_scroll = self.max_scroll_y(win_h);
                     self.scroll_y = (self.scroll_y - 40.0).clamp(0.0, max_scroll);
+                    self.sync_window_scroll();
                     if let Some(w) = &self.window {
                         w.request_redraw();
                     }
@@ -3965,6 +3989,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     let (_vp_w, win_h) = self.viewport_size();
                     let max_scroll = self.max_scroll_y(win_h);
                     self.scroll_y = (self.scroll_y + win_h * 0.8).clamp(0.0, max_scroll);
+                    self.sync_window_scroll();
                     if let Some(w) = &self.window {
                         w.request_redraw();
                     }
@@ -3973,12 +3998,14 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     let (_vp_w, win_h) = self.viewport_size();
                     let max_scroll = self.max_scroll_y(win_h);
                     self.scroll_y = (self.scroll_y - win_h * 0.8).clamp(0.0, max_scroll);
+                    self.sync_window_scroll();
                     if let Some(w) = &self.window {
                         w.request_redraw();
                     }
                 }
                 Key::Named(NamedKey::Home) => {
                     self.scroll_y = 0.0;
+                    self.sync_window_scroll();
                     if let Some(w) = &self.window {
                         w.request_redraw();
                     }
@@ -3987,6 +4014,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     let (_vp_w, win_h) = self.viewport_size();
                     let max_scroll = self.max_scroll_y(win_h);
                     self.scroll_y = max_scroll;
+                    self.sync_window_scroll();
                     if let Some(w) = &self.window {
                         w.request_redraw();
                     }

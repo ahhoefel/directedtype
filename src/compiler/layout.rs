@@ -375,6 +375,10 @@ pub struct ResolvedNode {
     pub skipped_upstream: HashMap<String, Vec<VarId>>,
     /// True if this node's enclosing structural `\match` guard is currently active (and not synthetic).
     pub active: bool,
+    /// True if this node's horizontal geometry transitively depends on `window.scroll_x`.
+    pub scroll_x_dependent: bool,
+    /// True if this node's vertical geometry transitively depends on `window.scroll_y`.
+    pub scroll_y_dependent: bool,
 }
 
 impl ResolvedNode {
@@ -1080,6 +1084,8 @@ pub fn resolve_layout_with_graph(
                     .get(node.guard.0 as usize)
                     .copied()
                     .unwrap_or(true),
+            scroll_x_dependent: false,
+            scroll_y_dependent: false,
         });
     }
 
@@ -1088,6 +1094,15 @@ pub fn resolve_layout_with_graph(
             .ok()
             .map(std::sync::Arc::new)
     });
+    if let Some(ref g) = graph {
+        let (sx_nodes, sy_nodes) = g.scroll_dependent_nodes();
+        if !sx_nodes.is_empty() || !sy_nodes.is_empty() {
+            for rnode in &mut resolved_nodes {
+                rnode.scroll_x_dependent = sx_nodes.contains(&rnode.id);
+                rnode.scroll_y_dependent = sy_nodes.contains(&rnode.id);
+            }
+        }
+    }
     let mut layout = ResolvedLayout {
         roots: doc.roots.clone(),
         nodes: resolved_nodes,

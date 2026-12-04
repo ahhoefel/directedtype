@@ -233,6 +233,56 @@ impl VariableGraph {
         self.var_nodes.get(idx.0 as usize)
     }
 
+    /// Computes `(scroll_x_nodes, scroll_y_nodes)` — the sets of `NodeId`s whose horizontal
+    /// (`x`/`left`/`width`/`right`) or vertical (`y`/`top`/`height`/`bottom`) geometry
+    /// transitively depends on `window.scroll_x` or `window.scroll_y`.
+    ///
+    /// Used by viewport scroll-extent calculations so viewport-anchored overlays (e.g.,
+    /// `y: window.scroll_y + window.height - 48px`) do not cause scroll-extent feedback loops
+    /// or stuck scrollbars on window resize.
+    pub fn scroll_dependent_nodes(
+        &self,
+    ) -> (std::collections::HashSet<NodeId>, std::collections::HashSet<NodeId>) {
+        let mut sx_nodes = std::collections::HashSet::new();
+        let mut sy_nodes = std::collections::HashSet::new();
+
+        if self.downstream_idx.len() != self.var_nodes.len() {
+            return (sx_nodes, sy_nodes);
+        }
+
+        let collect = |root_port: &str,
+                       geom_ports: &[&str],
+                       out: &mut std::collections::HashSet<NodeId>| {
+            let root = VarId::new(NodeId::WINDOW, root_port);
+            let Some(start) = self.lookup_var_index_sym(root.node, root.port) else {
+                return;
+            };
+            if self.downstream_idx[start.0 as usize].is_empty() {
+                return;
+            }
+            let mut visited = vec![false; self.var_nodes.len()];
+            let mut stack = vec![start];
+            visited[start.0 as usize] = true;
+            while let Some(idx) = stack.pop() {
+                for &next in &self.downstream_idx[idx.0 as usize] {
+                    let ni = next.0 as usize;
+                    if !visited[ni] {
+                        visited[ni] = true;
+                        let vid = self.var_nodes[ni].id;
+                        if !vid.node.is_window() && geom_ports.contains(&vid.port.as_str()) {
+                            out.insert(vid.node);
+                        }
+                        stack.push(next);
+                    }
+                }
+            }
+        };
+
+        collect("scroll_x", &["x", "left", "width", "right"], &mut sx_nodes);
+        collect("scroll_y", &["y", "top", "height", "bottom"], &mut sy_nodes);
+        (sx_nodes, sy_nodes)
+    }
+
     /// Returns the slice of upstream `VarId` dependencies for a variable.
     pub fn upstream_of(&self, id: &VarId) -> Option<&[VarId]> {
         let idx = self.lookup_var_index_sym(id.node, id.port)?;
@@ -438,6 +488,16 @@ pub fn build_variable_graph_with_window_dpi_and_print(
     );
     graph.add_variable(VarId::new(NodeId::WINDOW, "right"), right_expr, window_span);
     graph.add_variable(VarId::new(NodeId::WINDOW, "bottom"), bottom_expr, window_span);
+    graph.add_variable(
+        VarId::new(NodeId::WINDOW, "scroll_x"),
+        Expr::Literal(Literal::Distance(0.0, DistanceUnit::Px, window_span)),
+        window_span,
+    );
+    graph.add_variable(
+        VarId::new(NodeId::WINDOW, "scroll_y"),
+        Expr::Literal(Literal::Distance(0.0, DistanceUnit::Px, window_span)),
+        window_span,
+    );
     graph.add_variable(
         VarId::new(NodeId::WINDOW, "is_print"),
         Expr::Literal(Literal::Bool(is_print, window_span)),
