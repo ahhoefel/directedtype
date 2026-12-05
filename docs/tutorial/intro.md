@@ -1,5 +1,20 @@
 # DirectedType Tutorial
 
+- [Properties](#properties)
+  - [Types](#types)
+  - [Kinds of Properties](#kinds-of-properties)
+    - [Private Properties](#private-properties)
+    - [Alias Properties](#alias-properties)
+    - [Environmental Properties](#environmental-properties)
+    - [State Properties](#state-properties)
+- [Navigating the DOM](#navigating-the-dom)
+  - [Pulling Properties Down](#pulling-properties-down)
+  - [Pulling Properties Up](#pulling-properties-up)
+  - [Passing Properties to Siblings](#passing-properties-to-siblings)
+- [Thinking in DAGs](#thinking-in-dags)
+  - [Self-Reference and Cycles](#self-reference-and-cycles)
+  - [Controlling flow in the DAG](#controlling-flow-in-the-dag)
+
 DirectedType is a markup language for building documents and applications.
 
 Its main goals are:
@@ -465,7 +480,9 @@ of the subsequent children of `\Diagonal`. The color is also set to green
 on the last child.
 
 
-## Thinking in DAGs: Self-Reference, Cycles & Sizing Directions
+## Thinking in DAGs
+
+### Self-Reference and Cycles
 
 Now that we've seen how properties are defined in terms of other properties, let's show how this leads to great flexibility in how we define a layout.
 
@@ -535,5 +552,58 @@ Cyclic dependency detected in layout graph:
 
 As a designer/developer using DirectedType, you have to actively avoid cyclic dependencies. You can do this by being intentional about which property determines with other properties. You'll also need to carefully select the built-in component that matches your intentions.
 
+### Controlling flow in the DAG
 
+The most common flow of positional data in the DAG is as follows: 
+* Width: The width of components start at the top of the DOM based on window size and are pushed down the tree. For example, columns may have a fixed width or take fraction of the window. Padding and visual elements can cut this down further as we go down the DOM. Finally we reach text components and provide them the remaining width.
+* Height: When a text component is given a width, we can determine the height of the paragraph
+based on that width, the actual text and font metrics. This produces a height for the text. Then padding and other visual elements add onto the text height to produce the height of the column. This in-turn tells the window how tall the vertical scrollbox needs to be.
+* Positions: The x and y position of each component is normally set by its parent container and may use the width that was passed down to the container, or the height that's come up from its descendent text components.
 
+These are just guidelines. DirectedType allows for arbitrary flows of properties as long as they remain acyclic. Let's talk about how to pick the right library component to match your indended property flow.
+
+The next two examples use a box with padding that contains text. We'll focus just on the flow of widths and hardcode the heights.
+
+In this first example, we'll push width top down. The box at the top has fixed width (200px). We need need to use the \PadIn component for padding because it computes its width from its parent: width = parent.width - 2 * padding_x. It also sets the width on its child using \Children(width: width). That sets the width on the child \Text component.
+
+```dt
+
+\use "components/layout/PadIn.dt"
+\Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2*8px) + (16 * 3px)) {
+    \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
+    \Children
+}
+
+\Box(width: 200px) {
+    \PadIn(padding_x: 20px) {
+        \Text(y: 8px, font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
+             Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+        }
+    }
+}
+```
+
+<img src="images/intro/example_18.png" alt="Example 18" width="233" height="97">
+
+If instead, we wanted width to flow up the DOM from a fixed width on \Text component, we need to use the \PadOut component.
+On \PadOut, width is defined as alias width = only(children.width) + (2 * padding_x).
+
+```dt
+
+\use "components/layout/PadOut.dt"
+\Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2*8px) + (16 * 3px)) {
+    \alias width = only(children.width)
+    \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
+    \Children
+}
+
+\Box {
+    \PadOut(padding_x: 20px) {
+        \Text(y: 8px, width: 160px, font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
+             Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+        }
+    }
+}
+```
+
+<img src="images/intro/example_19.png" alt="Example 19" width="233" height="97">

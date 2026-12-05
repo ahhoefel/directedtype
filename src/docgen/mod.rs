@@ -1,7 +1,14 @@
+pub mod html;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use vello::peniko::Color;
+
+pub use html::{
+    expand_markdown_toc, extract_headings, render_markdown_to_html_page, slugify_heading,
+    HtmlOptions, TocEntry,
+};
 
 use crate::compiler::{CompiledDocument, FsResolver, ResolvedLayout};
 use crate::component::ComponentRegistry;
@@ -378,10 +385,44 @@ pub fn compute_render_geometry(layout: &ResolvedLayout, opts: &DocBlockOptions) 
     (scaled_w, scaled_h, scroll)
 }
 
+/// Output format(s) emitted when compiling a `.dt.md` document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DocgenFormat {
+    /// Emit only Markdown (`.md`).
+    Markdown,
+    /// Emit only standalone HTML (`.html`).
+    Html,
+    /// Emit both Markdown (`.md`) and standalone HTML (`.html`).
+    #[default]
+    Both,
+}
+
+impl DocgenFormat {
+    pub fn emits_markdown(self) -> bool {
+        matches!(self, DocgenFormat::Markdown | DocgenFormat::Both)
+    }
+
+    pub fn emits_html(self) -> bool {
+        matches!(self, DocgenFormat::Html | DocgenFormat::Both)
+    }
+}
+
+/// Options for compiling a `.dt.md` file to disk.
+#[derive(Debug, Clone, Default)]
+pub struct DocgenCompileOptions {
+    pub format: DocgenFormat,
+    pub output_md_path: Option<PathBuf>,
+    pub output_html_path: Option<PathBuf>,
+    pub html_options: HtmlOptions,
+}
+
 /// Output summary from compiling a `.dt.md` file.
 #[derive(Debug, Clone)]
 pub struct DocgenOutput {
     pub markdown: String,
+    pub html: Option<String>,
+    pub written_md: Option<PathBuf>,
+    pub written_html: Option<PathBuf>,
     pub rendered_images: Vec<PathBuf>,
 }
 
@@ -398,6 +439,20 @@ pub fn default_output_md_path(input_path: &Path) -> PathBuf {
         input_path.with_file_name(format!("{file_name}.out.md"))
     } else {
         input_path.with_extension("md")
+    }
+}
+
+/// Derives the default output `.html` path for a given `.dt.md` input path.
+/// For example: `docs/tutorial/intro.dt.md` -> `docs/tutorial/intro.html`.
+pub fn default_output_html_path(input_path: &Path) -> PathBuf {
+    let file_name = input_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("output.html");
+    if let Some(stem) = file_name.strip_suffix(".dt.md") {
+        input_path.with_file_name(format!("{stem}.html"))
+    } else {
+        input_path.with_extension("html")
     }
 }
 
@@ -418,19 +473,47 @@ pub fn doc_stem_from_path(input_path: &Path) -> String {
     }
 }
 
-/// Compiles a `.dt.md` file on disk into its target `.md` file and rendered PNG images.
-pub fn compile_markdown_file(
+/// Compiles a `.dt.md` file on disk according to `options` (Markdown, HTML, or both)
+/// and writes rendered PNG images into `images/<doc>/`.
+pub fn compile_doc_file(
     input_path: &Path,
-    output_md_path: Option<&Path>,
+    options: &DocgenCompileOptions,
 ) -> Result<DocgenOutput, String> {
     let source = fs::read_to_string(input_path)
         .map_err(|e| format!("Failed to read '{}': {e}", input_path.display()))?;
 
-    let out_md = output_md_path
-        .map(|p| p.to_path_buf())
-        .unwrap_or_else(|| default_output_md_path(input_path));
+    let out_md = if options.format.emits_markdown() {
+        Some(
+            options
+                .output_md_path
+                .clone()
+                .unwrap_or_else(|| default_output_md_path(input_path)),
+        )
+    } else {
+        None
+    };
 
-    let out_parent = out_md.parent().unwrap_or_else(|| Path::new("."));
+    let out_html = if options.format.emits_html() {
+        Some(
+            options
+                .output_html_path
+                .clone()
+                .unwrap_or_else(|| match &out_md {
+                    Some(md_path) if options.output_md_path.is_some() => {
+                        md_path.with_extension("html")
+                    }
+                    _ => default_output_html_path(input_path),
+                }),
+        )
+    } else {
+        None
+    };
+
+    let primary_out = out_md
+        .as_deref()
+        .or(out_html.as_deref())
+        .unwrap_or(input_path);
+    let out_parent = primary_out.parent().unwrap_or_else(|| Path::new("."));
     let doc_stem = doc_stem_from_path(input_path);
     let image_dir = out_parent.join("images").join(&doc_stem);
     let rel_image_prefix = format!("images/{doc_stem}");
@@ -438,7 +521,7 @@ pub fn compile_markdown_file(
     let base_dir = input_path.parent().unwrap_or_else(|| Path::new("."));
 
     let mut renderer: Option<HeadlessRenderer> = None;
-    let output = compile_markdown_str(
+    let mut output = compile_markdown_str(
         &source,
         input_path,
         base_dir,
@@ -447,17 +530,53 @@ pub fn compile_markdown_file(
         &mut renderer,
     )?;
 
-    if let Some(parent) = out_md.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)
-                .map_err(|e| format!("Failed to create output directory '{}': {e}", parent.display()))?;
+    let raw_markdown = output.markdown.clone();
+    let expanded_markdown = expand_markdown_toc(&raw_markdown);
+    output.markdown = expanded_markdown;
+
+    if let Some(md_path) = out_md {
+        if let Some(parent) = md_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent).map_err(|e| {
+                    format!("Failed to create output directory '{}': {e}", parent.display())
+                })?;
+            }
         }
+        fs::write(&md_path, &output.markdown)
+            .map_err(|e| format!("Failed to write '{}': {e}", md_path.display()))?;
+        output.written_md = Some(md_path);
     }
 
-    fs::write(&out_md, &output.markdown)
-        .map_err(|e| format!("Failed to write '{}': {e}", out_md.display()))?;
+    if let Some(html_path) = out_html {
+        let html_page = render_markdown_to_html_page(&raw_markdown, &options.html_options);
+        if let Some(parent) = html_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent).map_err(|e| {
+                    format!("Failed to create output directory '{}': {e}", parent.display())
+                })?;
+            }
+        }
+        fs::write(&html_path, &html_page)
+            .map_err(|e| format!("Failed to write '{}': {e}", html_path.display()))?;
+        output.html = Some(html_page);
+        output.written_html = Some(html_path);
+    }
 
     Ok(output)
+}
+
+/// Compiles a `.dt.md` file on disk into its target `.md` file and rendered PNG images.
+pub fn compile_markdown_file(
+    input_path: &Path,
+    output_md_path: Option<&Path>,
+) -> Result<DocgenOutput, String> {
+    let options = DocgenCompileOptions {
+        format: DocgenFormat::Markdown,
+        output_md_path: output_md_path.map(|p| p.to_path_buf()),
+        output_html_path: None,
+        html_options: HtmlOptions::default(),
+    };
+    compile_doc_file(input_path, &options)
 }
 
 /// Compiles a `.dt.md` string into Markdown text and writes any rendered `.dt` code block PNGs into `image_dir`.
@@ -770,6 +889,9 @@ pub fn compile_markdown_str(
 
     Ok(DocgenOutput {
         markdown,
+        html: None,
+        written_md: None,
+        written_html: None,
         rendered_images,
     })
 }

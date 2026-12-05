@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DirectedType Tutorial</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --surface: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --code-bg: #f8fafc;
+      --code-header-bg: #f1f5f9;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-text: #0f172a;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-header: #fee2e2;
+      --error-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+      --tok-keyword: #7c3aed;
+      --tok-component: #0369a1;
+      --tok-type: #0f766e;
+      --tok-prop: #1d4ed8;
+      --tok-fn: #b45309;
+      --tok-string: #15803d;
+      --tok-number: #c2410c;
+      --tok-color: #be185d;
+      --tok-comment: #64748b;
+      --sidebar-width: 272px;
+      --topbar-height: 54px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --bg-subtle: #0f172a;
+        --surface: #1e293b;
+        --text: #e2e8f0;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --code-bg: #0f172a;
+        --code-header-bg: #162033;
+        --inline-code-bg: #1e293b;
+        --inline-code-text: #e2e8f0;
+        --error-bg: rgba(127, 29, 29, 0.25);
+        --error-border: #7f1d1d;
+        --error-header: rgba(127, 29, 29, 0.45);
+        --error-text: #fecaca;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+        --tok-keyword: #c4b5fd;
+        --tok-component: #7dd3fc;
+        --tok-type: #5eead4;
+        --tok-prop: #93c5fd;
+        --tok-fn: #fcd34d;
+        --tok-string: #86efac;
+        --tok-number: #fdba74;
+        --tok-color: #f9a8d4;
+        --tok-comment: #64748b;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --code-bg: #0f172a;
+      --code-header-bg: #162033;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #e2e8f0;
+      --error-bg: rgba(127, 29, 29, 0.25);
+      --error-border: #7f1d1d;
+      --error-header: rgba(127, 29, 29, 0.45);
+      --error-text: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --tok-keyword: #c4b5fd;
+      --tok-component: #7dd3fc;
+      --tok-type: #5eead4;
+      --tok-prop: #93c5fd;
+      --tok-fn: #fcd34d;
+      --tok-string: #86efac;
+      --tok-number: #fdba74;
+      --tok-color: #f9a8d4;
+      --tok-comment: #64748b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    /* Top bar */
+    .dt-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--topbar-height);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-topbar-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dt-topbar-title {
+      font-weight: 650;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+      margin-right: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dt-menu-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .dt-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-theme-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Page layout */
+    .dt-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: grid;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .dt-layout.has-sidebar {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .dt-layout.no-sidebar {
+      grid-template-columns: minmax(0, 800px);
+      justify-content: center;
+    }
+
+    /* Floating sticky sidebar */
+    .dt-sidebar {
+      position: sticky;
+      top: calc(var(--topbar-height) + 24px);
+      max-height: calc(100vh - var(--topbar-height) - 48px);
+      overflow-y: auto;
+      padding: 16px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .dt-sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    .dt-sidebar-header {
+      padding: 0 8px 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-sidebar-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .dt-sidebar-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .dt-toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-toc-item {
+      margin: 2px 0;
+    }
+
+    .dt-toc-link {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border-left: 2px solid transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.4;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dt-toc-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-toc-link.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dt-toc-depth-0 .dt-toc-link {
+      font-weight: 550;
+      margin-top: 6px;
+    }
+
+    .dt-toc-depth-0:first-child .dt-toc-link {
+      margin-top: 0;
+    }
+
+    .dt-toc-depth-1 .dt-toc-link {
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .dt-toc-depth-2 .dt-toc-link {
+      padding-left: 32px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .dt-toc-depth-3 .dt-toc-link {
+      padding-left: 42px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Inline TOC (when <!-- toc --> is used) */
+    .dt-inline-toc {
+      margin: 24px 0 32px;
+      padding: 18px 22px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .dt-inline-toc-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .dt-inline-toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-inline-toc li {
+      margin: 4px 0;
+    }
+
+    .dt-inline-toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14.5px;
+    }
+
+    .dt-inline-toc a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .dt-inline-toc-depth-1 { padding-left: 16px; }
+    .dt-inline-toc-depth-2 { padding-left: 32px; }
+    .dt-inline-toc-depth-3 { padding-left: 48px; }
+
+    /* Article typography */
+    .dt-content {
+      min-width: 0;
+    }
+
+    .dt-article {
+      max-width: 780px;
+    }
+
+    .dt-article h1,
+    .dt-article h2,
+    .dt-article h3,
+    .dt-article h4,
+    .dt-article h5,
+    .dt-article h6 {
+      scroll-margin-top: calc(var(--topbar-height) + 24px);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      position: relative;
+    }
+
+    .dt-article h1 {
+      font-size: 2.25rem;
+      font-weight: 750;
+      margin: 0 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin: 48px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h3 {
+      font-size: 1.28rem;
+      font-weight: 650;
+      margin: 34px 0 12px;
+    }
+
+    .dt-article h4 {
+      font-size: 1.08rem;
+      font-weight: 650;
+      margin: 26px 0 10px;
+    }
+
+    .dt-anchor {
+      margin-left: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+
+    .dt-article h2:hover .dt-anchor,
+    .dt-article h3:hover .dt-anchor,
+    .dt-article h4:hover .dt-anchor,
+    .dt-anchor:focus {
+      opacity: 1;
+    }
+
+    .dt-anchor:hover {
+      color: var(--accent);
+    }
+
+    .dt-article p {
+      margin: 0 0 16px;
+    }
+
+    .dt-article a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+
+    .dt-article ul,
+    .dt-article ol {
+      margin: 0 0 18px;
+      padding-left: 24px;
+    }
+
+    .dt-article li {
+      margin: 6px 0;
+    }
+
+    .dt-article hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 32px 0;
+    }
+
+    .dt-article blockquote {
+      margin: 20px 0;
+      padding: 12px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-secondary);
+    }
+
+    .dt-article blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Inline code */
+    .dt-article :not(pre) > code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.875em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      border: 1px solid var(--border);
+    }
+
+    /* Code blocks */
+    .dt-code-block {
+      margin: 18px 0 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--code-header-bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dt-code-lang {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 11px;
+    }
+
+    .dt-copy-btn {
+      padding: 2px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-copy-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-code-block pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .dt-code-block code {
+      font-family: inherit;
+    }
+
+    /* Error code block */
+    .dt-error-block {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .dt-error-block .dt-code-header {
+      background: var(--error-header);
+      border-bottom-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .dt-error-block pre {
+      color: var(--error-text);
+    }
+
+    /* Syntax tokens */
+    .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+    .tok-component { color: var(--tok-component); font-weight: 600; }
+    .tok-type { color: var(--tok-type); font-weight: 500; }
+    .tok-prop { color: var(--tok-prop); }
+    .tok-fn { color: var(--tok-fn); }
+    .tok-string { color: var(--tok-string); }
+    .tok-number { color: var(--tok-number); }
+    .tok-color { color: var(--tok-color); }
+    .tok-comment { color: var(--tok-comment); font-style: italic; }
+
+    .tok-swatch {
+      display: inline-block;
+      width: 0.72em;
+      height: 0.72em;
+      margin-right: 4px;
+      vertical-align: -1px;
+      border-radius: 2px;
+      border: 1px solid rgba(128, 128, 128, 0.45);
+    }
+
+    /* Rendered DirectedType output figures */
+    .dt-figure {
+      margin: 14px 0 26px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    .dt-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Side-by-side docgen tables */
+    .dt-side-by-side {
+      margin: 18px 0 24px;
+      overflow-x: auto;
+    }
+
+    .dt-side-by-side > table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 16px 0;
+      margin: 0 -16px;
+    }
+
+    .dt-side-by-side > table > tbody > tr > td,
+    .dt-side-by-side > table > tr > td {
+      vertical-align: top;
+      width: 50%;
+    }
+
+    /* GFM data tables */
+    .dt-table-wrap {
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .dt-table-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .dt-table-wrap th,
+    .dt-table-wrap td {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .dt-table-wrap th {
+      background: var(--bg-subtle);
+      font-weight: 650;
+    }
+
+    /* Responsive drawer on narrower screens */
+    .dt-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    @media (max-width: 960px) {
+      .dt-menu-btn {
+        display: inline-flex;
+      }
+
+      .dt-layout.has-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding-top: 24px;
+      }
+
+      .dt-sidebar {
+        position: fixed;
+        top: var(--topbar-height);
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        width: min(300px, 85vw);
+        max-height: none;
+        border-radius: 0;
+        border-top: 0;
+        border-left: 0;
+        border-bottom: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+
+      .dt-sidebar.is-open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dt-topbar">
+    <div class="dt-topbar-inner">
+      <button class="dt-menu-btn" id="dt-menu-btn" type="button" aria-label="Toggle table of contents" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="15" y2="18"/></svg>
+        <span>Contents</span>
+      </button>
+      <a class="dt-topbar-title" href="#">DirectedType Tutorial</a>
+      <button class="dt-theme-btn" id="dt-theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="dt-theme-icon" aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+  <div class="dt-backdrop" id="dt-backdrop" hidden></div>
+  <div class="dt-layout has-sidebar">
+    <aside class="dt-sidebar" id="dt-sidebar" aria-label="Table of Contents">
+  <div class="dt-sidebar-header">
+    <div class="dt-sidebar-eyebrow">On this page</div>
+    <a class="dt-sidebar-title" href="#">DirectedType Tutorial</a>
+  </div>
+  <nav class="dt-toc">
+    <ul class="dt-toc-list">
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#properties" data-target="properties">Properties</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#types" data-target="types">Types</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#kinds-of-properties" data-target="kinds-of-properties">Kinds of Properties</a></li>
+      <li class="dt-toc-item dt-toc-depth-2"><a class="dt-toc-link" href="#private-properties" data-target="private-properties">Private Properties</a></li>
+      <li class="dt-toc-item dt-toc-depth-2"><a class="dt-toc-link" href="#alias-properties" data-target="alias-properties">Alias Properties</a></li>
+      <li class="dt-toc-item dt-toc-depth-2"><a class="dt-toc-link" href="#environmental-properties" data-target="environmental-properties">Environmental Properties</a></li>
+      <li class="dt-toc-item dt-toc-depth-2"><a class="dt-toc-link" href="#state-properties" data-target="state-properties">State Properties</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#navigating-the-dom" data-target="navigating-the-dom">Navigating the DOM</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#pulling-properties-down" data-target="pulling-properties-down">Pulling Properties Down</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#pulling-properties-up" data-target="pulling-properties-up">Pulling Properties Up</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#passing-properties-to-siblings" data-target="passing-properties-to-siblings">Passing Properties to Siblings</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#thinking-in-dags" data-target="thinking-in-dags">Thinking in DAGs</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#self-reference-and-cycles" data-target="self-reference-and-cycles">Self-Reference and Cycles</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#controlling-flow-in-the-dag" data-target="controlling-flow-in-the-dag">Controlling flow in the DAG</a></li>
+    </ul>
+  </nav>
+</aside>
+
+    <main class="dt-content" id="dt-content">
+      <article class="dt-article">
+<h1 id="directedtype-tutorial">DirectedType Tutorial</h1>
+<nav class="dt-inline-toc" aria-label="Table of Contents">
+  <div class="dt-inline-toc-title">Table of Contents</div>
+  <ul>
+    <li class="dt-inline-toc-depth-0"><a href="#properties">Properties</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#types">Types</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#kinds-of-properties">Kinds of Properties</a></li>
+    <li class="dt-inline-toc-depth-2"><a href="#private-properties">Private Properties</a></li>
+    <li class="dt-inline-toc-depth-2"><a href="#alias-properties">Alias Properties</a></li>
+    <li class="dt-inline-toc-depth-2"><a href="#environmental-properties">Environmental Properties</a></li>
+    <li class="dt-inline-toc-depth-2"><a href="#state-properties">State Properties</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#navigating-the-dom">Navigating the DOM</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#pulling-properties-down">Pulling Properties Down</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#pulling-properties-up">Pulling Properties Up</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#passing-properties-to-siblings">Passing Properties to Siblings</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#thinking-in-dags">Thinking in DAGs</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#self-reference-and-cycles">Self-Reference and Cycles</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#controlling-flow-in-the-dag">Controlling flow in the DAG</a></li>
+  </ul>
+</nav>
+<p>DirectedType is a markup language for building documents and applications.</p>
+<p>Its main goals are:</p>
+<ul>
+  <li>To provide high quality typographic layout and complete control for designers,</li>
+  <li>To encourage engineering practices that support readability and reusability,</li>
+  <li>To connect naturally to application logic to build responsive user interfaces.</li>
+</ul>
+<p>This is done through a simple computational model for describing layout. Much like HTML, DirectedType describes a DOM -- a tree of components with various properties. Unlike HTML, all of these properties are related through a DAG (directed acyclic graph) of relationships. Each property is defined using expressions in terms of other properties, constants, or application provided values. The values of these properties are then computed by a single pass over the DAG. The resulting values are used to lay out the document.</p>
+<p>Here's how you display &quot;Hello world!&quot;:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-component">\Text</span>(
+    <span class="tok-prop">x</span>: <span class="tok-number">16px</span>, 
+    <span class="tok-prop">y</span>: <span class="tok-number">16px</span>, 
+    <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>)) { 
+    Hello world!
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_1.png" alt="Example 1" width="116" height="44"></figure>
+<p>Here <code>\Text</code> is a built-in component for displaying text. It takes a list of properties as parameters: <code>x</code>, <code>y</code>, and <code>font</code>. It also has another input which is its block. In this case, its block contains the text &quot;Hello world!&quot;.</p>
+<p>Every time you want to make a component, you start with a slash before the component name. Component names typically start with a capital letter. In the example above <code>\Font</code> is another component. Some components won't have parameters and the parentheses can be omitted. Some don't have a block, like the <code>\Font</code> component.</p>
+<p>The expression for creating a component is called a &quot;component literal&quot;. It places the component into the DOM -- the component tree of the document. This first example only has one component literal and it lives in the DOM below the window which is the root of the DOM. Here's our first DOM tree:</p>
+<figure class="dt-figure"><img src="images/intro/example_2.png" alt="Example 2" width="107" height="129"></figure>
+<p>Let's build a custom component to help us position our <code>\Text</code> components. Components are defined with the <code>\Component &lt;name&gt;(&lt;parameters&gt;) { &lt;body&gt; }</code> command. Below we define the <code>\LeftMargin</code> component which takes a <code>margin</code> parameter of type <code>Distance</code>. What it does is places its children into the DOM and passes <code>margin</code> to their <code>x</code> value.</p>
+<p>Below the definition of <code>\LeftMargin</code> we create a component literal of <code>\LeftMargin</code> and place two <code>\Text</code> components in its block.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> LeftMargin(<span class="tok-prop">margin</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: margin)
+}
+
+<span class="tok-component">\LeftMargin</span>(<span class="tok-prop">margin</span>: <span class="tok-number">16px</span>) {
+    <span class="tok-component">\Text</span>(
+        <span class="tok-prop">y</span>: <span class="tok-number">16px</span>,
+        <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>)) { 
+        First line.
+    }
+    <span class="tok-component">\Text</span>(
+        <span class="tok-prop">y</span>: <span class="tok-number">36px</span>,
+        <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>)) { 
+        Second line.
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_3.png" alt="Example 3" width="121" height="64"></figure>
+<p>This gives us the following DOM:</p>
+<figure class="dt-figure"><img src="images/intro/example_4.png" alt="Example 4" width="173" height="193"></figure>
+<p>Notice how we've removed the <code>x</code> parameter from the <code>\Text</code> components in the example above. This is because <code>\LeftMargin</code> passes an <code>x</code> value to its children. Parameters in DirectedType that don't have a default value are required, but they can be provided implicitly by the surrounding component.</p>
+<p>This example also shows us a DAG with two edges:</p>
+<figure class="dt-figure"><img src="images/intro/example_5.png" alt="Example 5" width="245" height="125"></figure>
+<p>The vertices in our DAG are the properties on our various component instances and there is an edge for every property definition in terms of another property.</p>
+<h2 id="properties">Properties<a class="dt-anchor" href="#properties" aria-label="Link to section">#</a></h2>
+<h3 id="types">Types<a class="dt-anchor" href="#types" aria-label="Link to section">#</a></h3>
+<p>Each property has a type associated with it. DirectedType supports a number of basic types like <code>Distance</code>, <code>Float</code>, <code>Integer</code>, <code>String</code>, <code>Boolean</code> and <code>Color</code>. See the language documentation for how to format constants of each type.</p>
+<p>We've already seen the <code>Distance</code> type in the definition of the <code>margin</code> property and we've passed it the value <code>16px</code>. That is 16 logical pixels. Much like in CSS, pixels are device independent and may be represented with one or more pixels on your screen. Other units for distance include <code>pt</code> for points. Each point is 1/72nd of an inch and we use a DPI property (dots per inch) on the top level window to convert these to logical pixels. Finally, distances can be specified in <code>em</code> units which depend implicitly on the current font. One <code>em</code> is equal to the font size -- approximately the height of a capital M.</p>
+<h3 id="kinds-of-properties">Kinds of Properties<a class="dt-anchor" href="#kinds-of-properties" aria-label="Link to section">#</a></h3>
+<p>The properties that appear in the definition of a Component are not the only properties that they have. There are also <strong>private</strong>, <strong>alias</strong>, <strong>environmental</strong>, and <strong>state</strong> properties.</p>
+<h4 id="private-properties">Private Properties<a class="dt-anchor" href="#private-properties" aria-label="Link to section">#</a></h4>
+<p>Private properties can be declared in any block -- i.e. in the body of a component definition, the block of a component literal, or in the top scope of a DirectedType file.</p>
+<p>They are declared with the <code>\let</code> command.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> &lt;name&gt; = &lt;expression&gt;;</code></pre>
+</div>
+<p>They are accessible anywhere in the scope that they are defined and their order of declaration doesn't matter. Remember, properties are assigned expressions that are only evaluated after the entire DAG is constructed.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\let</span> y = <span class="tok-number">30px</span>;
+    <span class="tok-component">\Text</span>(x, y, <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>)){
+        Hello World!
+    }
+}
+
+<span class="tok-keyword">\let</span> f = <span class="tok-component">\Foo</span>(<span class="tok-prop">x</span>: <span class="tok-number">20px</span>)
+<span class="tok-keyword">\let</span> <span class="tok-fn">sum</span> = f.x + f.y; <span class="tok-comment">// Breaks because f.y is not visible</span></code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Node 'Foo' has no public property 'y' (9:18)</code></pre>
+</div>
+<p>In the example above, we make a private property <code>y</code> on the <code>Foo</code> component. It can be passed to <code>\Text</code>. In this example we're using a property shorthand. Really <code>\Text(x,y)</code> is expanded to <code>\Text(x: x, y: y)</code> where the first <code>x</code> and first <code>y</code> are the public properties on <code>\Text</code> and the second <code>x</code> is the public property on <code>\Foo</code> while the second <code>y</code> is the private property on <code>Foo</code>.</p>
+<p>Notice in the example that we can also make a private property that refers to a component literal: <code>\let f = \Foo(x: 20px)</code>. In these cases we don't need the trailing semicolon. Also, the component literal is also placed into the DOM at this point, so <code>f</code> simply becomes a reference to an existing component in the DOM. It does not store a component outside of the DOM for later use. This can be really useful for naming components and extracting their public properties. However, we can not extract private properties from a component in this way.</p>
+<h4 id="alias-properties">Alias Properties<a class="dt-anchor" href="#alias-properties" aria-label="Link to section">#</a></h4>
+<p>Aliases are public properties of a component but differ from the public properties of a component in that they cannot be set when declaring the component.</p>
+<p>They are declared as follows:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\alias</span> &lt;name&gt; = &lt;expression&gt;;</code></pre>
+</div>
+<p>If we change the private property <code>y</code> in our previous example to be an alias, it's visible outside the component definition.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\alias</span> y = <span class="tok-number">30px</span>;
+    <span class="tok-component">\Text</span>(x, y, <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>)){
+        Hello World!
+    }
+}
+
+<span class="tok-keyword">\let</span> f = <span class="tok-component">\Foo</span>(<span class="tok-prop">x</span>: <span class="tok-number">20px</span>)
+<span class="tok-keyword">\let</span> <span class="tok-fn">sum</span> = f.x + f.y; <span class="tok-comment">// Works! y is a visible property on Foo.</span></code></pre>
+</div>
+<p>We often depend on components having certain visible properties. For example, we may want to depend on a property's width or height. Aliases are used to make sure that these properties are all available when one depends on the other.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Rectangle(<span class="tok-prop">area</span>: <span class="tok-type">Area</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\alias</span> height = area / width;
+}
+
+<span class="tok-keyword">\Component</span> Rectangle(<span class="tok-prop">area</span>: <span class="tok-type">Area</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\alias</span> width = area / height;
+}</code></pre>
+</div>
+<p>This example brings up another feature: DirectedType supports component overloading. This is when multiple component definitions share the same component name. For this to be possible, they need to have distinct required parameters (i.e parameters without defaults).</p>
+<h4 id="environmental-properties">Environmental Properties<a class="dt-anchor" href="#environmental-properties" aria-label="Link to section">#</a></h4>
+<p>Wiring together properties can be tedious. Environmental properties are automatically passed into labeled environmental parameters with the same name. They only exist within the lexical scope in which they are declared.</p>
+<p>Here's the declaration syntax:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> &lt;name&gt; = &lt;expression&gt;;</code></pre>
+</div>
+<p>To mark a parameter as an environmental property, we simply prefix it with <code>env</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-keyword">env</span> <span class="tok-prop">background</span>: <span class="tok-type">Color</span>) {
+    ...
+}</code></pre>
+</div>
+<p>For instance, the <code>font</code> parameter on the <code>\Text</code> component is an environmental parameter. So, if we declare an environmental property called <code>font</code> it will automatically be passed into any <code>\Text</code> in the same scope.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>) 
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">16px</span>) { Hello world! }</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_6.png" alt="Example 6" width="116" height="44"></figure>
+<p>Components are designed to be hermetic and modular. Environmental properties do not affect components in the internal lexical scope (i.e. the body) of a component definition by default. The following will fail to compile:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo() {
+    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">16px</span>) { 
+        Hello world!
+    }
+}
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>) 
+<span class="tok-component">\Foo</span>() <span class="tok-comment">// The font does not reach the Text.</span></code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Node 'Text' is missing required property 'font' (2:5)</code></pre>
+</div>
+<p>If you want an environmental variable to apply to the internals of a component, you must make it an environmental parameter.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">16px</span>) { 
+        Hello world!
+    }
+}
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>) 
+<span class="tok-component">\Foo</span>()</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_7.png" alt="Example 7" width="116" height="44"></figure>
+<p>On the other hand, environmental properties do automatically get passed to components in the external lexical scope of a component. That is, they'll get passed to components in the block of a component literal:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo() {
+    <span class="tok-keyword">\Children</span>
+}
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>) 
+<span class="tok-component">\Foo</span> {
+    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">16px</span>) { 
+        Hello world!
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_8.png" alt="Example 8" width="116" height="44"></figure>
+<p>This works because <code>font</code> and <code>\Text</code> are in the same lexical scope. We can prevent this by capturing the environmental property and shadowing it with a private non-environmental property.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\let</span> font; <span class="tok-comment">// font is no longer passed to children.</span>
+    <span class="tok-keyword">\Children</span>
+}
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>) 
+<span class="tok-component">\Foo</span> {
+    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">16px</span>) { 
+        Hello world!
+    }
+}</code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Node 'Text' is missing required property 'font' (7:5)</code></pre>
+</div>
+<p>Finally, it's very useful for a component to define its environmental properties locally, knowing they'll affect all components in both its internal and external lexical scopes.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Arial {
+    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>) 
+    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">16px</span>){
+        Internal lexical scope
+    }
+    <span class="tok-keyword">\Children</span>
+}
+
+<span class="tok-component">\Arial</span> {
+    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">36px</span>) { 
+        External lexical scope
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_9.png" alt="Example 9" width="187" height="64"></figure>
+<h4 id="state-properties">State Properties<a class="dt-anchor" href="#state-properties" aria-label="Link to section">#</a></h4>
+<p>Our final kind of property is a <strong>state</strong> property. Much like aliases, these are public properties that can't be set by parameters. Unlike aliases, they are not set by a DirectedType expression, but rather by some external application logic.</p>
+<p>Applications have two ways of altering DirectedType. They can either edit the DOM itself, or they can provide input values to the DAG by using state properties.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\state</span> &lt;name&gt;: &lt;type&gt; = &lt;expression&gt;;</code></pre>
+</div>
+<p>Often private and alias properties don't need to include their types when they're defined since those types can often be inferred from their expressions. State properties need to declare their type so that application code can be strictly typed.</p>
+<p>We'll see examples of setting state when we discuss how to make application logic and reactive user interfaces.</p>
+<h2 id="navigating-the-dom">Navigating the DOM<a class="dt-anchor" href="#navigating-the-dom" aria-label="Link to section">#</a></h2>
+<h3 id="pulling-properties-down">Pulling Properties Down<a class="dt-anchor" href="#pulling-properties-down" aria-label="Link to section">#</a></h3>
+<p>We've already seen examples where components set parameters on their children. Children can also pull properties from their parents. In the following example, we'll use the built-in <code>\Rect</code> component which draws rectangles.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-component">\Rect</span>(x, <span class="tok-prop">y</span>: x, width, <span class="tok-prop">height</span>: width, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#A00000"></span>#A00000</span>)
+    <span class="tok-keyword">\Children</span>
+}
+
+<span class="tok-component">\Foo</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">width</span>: <span class="tok-number">64px</span>) {
+    <span class="tok-component">\Rect</span>(
+        <span class="tok-prop">x</span>: <span class="tok-keyword">parent</span>.x + <span class="tok-number">16px</span>, 
+        <span class="tok-prop">y</span>: <span class="tok-keyword">parent</span>.x + <span class="tok-number">16px</span>,
+        <span class="tok-prop">width</span>: <span class="tok-keyword">parent</span>.width,
+        <span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.width,
+        <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00FF0080"></span>#00FF0080</span>
+    )
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_10.png" alt="Example 10" width="112" height="112"></figure>
+<p>When <code>parent</code> keyword appears in a component, it refers to the component above it in the DOM. If we use <code>parent</code> in a component definition, it refers to the enclosing component wherever that component is instantiated. In the next example, when we define <code>resolved_x</code>, the expression <code>parent.x</code> refers to the <code>x</code> property on the enclosing red <code>\Rect</code>. Let's examine the definition of the green <code>\Rect</code>'s <code>width</code> as <code>parent.parent.width</code>. Since that definition occurs in the green <code>\Rect</code> in the <code>\Foo</code> component definition, <code>parent</code> refers to <code>\Foo</code> and <code>parent.parent</code> refers to the enclosing component -- again the red <code>\Rect</code>.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo() {
+    <span class="tok-keyword">\let</span> resolved_x = <span class="tok-keyword">parent</span>.x + <span class="tok-number">16px</span>;
+    <span class="tok-component">\Rect</span>(
+        <span class="tok-prop">x</span>: resolved_x, 
+        <span class="tok-prop">y</span>: resolved_x,
+        <span class="tok-prop">width</span>: <span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.width,
+        <span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.width,
+        <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00FF0080"></span>#00FF0080</span>
+    )
+}
+
+<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">16px</span>, <span class="tok-prop">width</span>: <span class="tok-number">64px</span>, <span class="tok-prop">height</span>: <span class="tok-number">64px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#A00000"></span>#A00000</span>) {
+    <span class="tok-component">\Foo</span>
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_11.png" alt="Example 11" width="112" height="112"></figure>
+<figure class="dt-figure"><img src="images/intro/example_12.png" alt="Example 12" width="247" height="189"></figure>
+<h3 id="pulling-properties-up">Pulling Properties Up<a class="dt-anchor" href="#pulling-properties-up" aria-label="Link to section">#</a></h3>
+<p>There are two kinds of children that can be placed on a component: those that are found in its internal lexical scope (i.e. in the component definition), and those that come from its external lexical scope (i.e. in the component literal's block) and are placed using the <code>\Children</code> command.</p>
+<p>Children in the internal lexical scope can be given labels using the <code>\let</code> command and we can expose derived properties on the defined component using <code>\alias</code>.</p>
+<p>In the following example, the <code>\PaddedRect</code> derives public properties for <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code> from the rectangle <code>r</code>. It doesn't create any other visual components that allow you to see the padding, but other components can read those public properties.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> PaddedRect() {
+    <span class="tok-keyword">\alias</span> x = r.x - <span class="tok-number">16px</span>;
+    <span class="tok-keyword">\alias</span> y = r.y - <span class="tok-number">16px</span>;
+    <span class="tok-keyword">\alias</span> width = r.width + <span class="tok-number">32px</span>;
+    <span class="tok-keyword">\alias</span> height = r.height + <span class="tok-number">32px</span>;
+
+    <span class="tok-keyword">\let</span> r = <span class="tok-component">\Rect</span>(
+        <span class="tok-prop">x</span>: <span class="tok-number">32px</span>, 
+        <span class="tok-prop">y</span>: <span class="tok-number">32px</span>,
+        <span class="tok-prop">width</span>: <span class="tok-number">64px</span>,
+        <span class="tok-prop">height</span>: <span class="tok-number">64px</span>,
+        <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00AA00"></span>#00AA00</span>
+    )
+}
+<span class="tok-component">\PaddedRect</span></code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_13.png" alt="Example 13" width="128" height="128"></figure>
+<p>Let's now make an outline component that pulls properties up from a child placed in its external lexical scope.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Outline() {
+    <span class="tok-keyword">\assert</span> <span class="tok-keyword">children</span>.len == <span class="tok-number">1</span> <span class="tok-keyword">as</span> <span class="tok-string">&quot;Should only have one child.&quot;</span>
+    <span class="tok-component">\Rect</span>(
+        <span class="tok-prop">x</span>: <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.x), 
+        <span class="tok-prop">y</span>: <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.y), 
+        <span class="tok-prop">width</span>: <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.width),
+        <span class="tok-prop">height</span>: <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.height),
+        <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00000000"></span>#00000000</span>,
+        <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>,
+        <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>,
+    )
+    <span class="tok-keyword">\Children</span>
+}
+
+<span class="tok-component">\Outline</span> { <span class="tok-component">\PaddedRect</span> }</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_14.png" alt="Example 14" width="128" height="128"></figure>
+<p>In the example above, <code>children</code> refers collectively to all the children coming from the external lexical scope (i.e. those passed into the component literal's block). You can only use <code>children</code> with aggregation functions on its properties. The <code>only</code> aggregation function is particular in that it gives a compile time error if there's not exactly one child. Other aggregation functions include <code>max</code>, <code>min</code> and <code>sum</code>.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Outline() {
+    <span class="tok-keyword">\let</span> x = <span class="tok-fn">min</span>(<span class="tok-keyword">children</span>.x);
+    <span class="tok-keyword">\let</span> y = <span class="tok-fn">min</span>(<span class="tok-keyword">children</span>.y);
+    <span class="tok-keyword">\let</span> x2 = <span class="tok-fn">max</span>(<span class="tok-keyword">children</span>.right);
+    <span class="tok-keyword">\let</span> y2 = <span class="tok-fn">max</span>(<span class="tok-keyword">children</span>.bottom);
+    <span class="tok-keyword">\Children</span>
+    <span class="tok-component">\Rect</span>(x, y, <span class="tok-prop">width</span>: x2-x, <span class="tok-prop">height</span>: y2-y,
+        <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00000000"></span>#00000000</span>,
+        <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>,
+        <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>,
+    )
+}
+
+<span class="tok-component">\Outline</span> { 
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>:<span class="tok-number">32px</span>, <span class="tok-prop">width</span>: <span class="tok-number">32px</span>, <span class="tok-prop">height</span>: <span class="tok-number">32px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#FF0000"></span>#FF0000</span>)
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">48px</span>, <span class="tok-prop">y</span>:<span class="tok-number">16px</span>, <span class="tok-prop">width</span>: <span class="tok-number">32px</span>, <span class="tok-prop">height</span>: <span class="tok-number">32px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00FF00"></span>#00FF00</span>)
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">80px</span>, <span class="tok-prop">y</span>:<span class="tok-number">48px</span>, <span class="tok-prop">width</span>: <span class="tok-number">32px</span>, <span class="tok-prop">height</span>: <span class="tok-number">32px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0000FF"></span>#0000FF</span>)
+ }</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_15.png" alt="Example 15" width="128" height="96"></figure>
+<h3 id="passing-properties-to-siblings">Passing Properties to Siblings<a class="dt-anchor" href="#passing-properties-to-siblings" aria-label="Link to section">#</a></h3>
+<p>Finally, children can refer to their siblings. We can use this to build lists with the help of recursion. Within the <code>\Children</code> command, you can make expressions using <code>prev</code> and <code>next</code>.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> NumberRect(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">n</span>: <span class="tok-type">Integer</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span> ) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: x, <span class="tok-prop">width</span>: <span class="tok-number">16px</span>, <span class="tok-prop">height</span>: <span class="tok-number">16px</span>, color)
+    <span class="tok-keyword">\let</span> t = <span class="tok-component">\Text</span>(
+        <span class="tok-prop">x</span>: x + (<span class="tok-number">16px</span> - t.width)/<span class="tok-number">2</span>,
+        <span class="tok-prop">y</span>: x + (<span class="tok-number">16px</span> - t.height)/<span class="tok-number">2</span>,
+        <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000"></span>#000</span>),
+        <span class="tok-prop">text</span>: n.to_fixed()
+    )
+}
+
+<span class="tok-keyword">\Component</span> Diagonal {
+    <span class="tok-keyword">\Children</span>(
+        <span class="tok-prop">x</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.x + <span class="tok-number">16px</span>: <span class="tok-number">16px</span>, 
+        <span class="tok-prop">n</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.n + <span class="tok-number">1</span> : <span class="tok-number">1</span>,
+        <span class="tok-prop">color</span>: <span class="tok-keyword">next</span> ? <span class="tok-color"><span class="tok-swatch" style="background:#F88"></span>#F88</span> : <span class="tok-color"><span class="tok-swatch" style="background:#8F8"></span>#8F8</span>
+    )
+}
+
+<span class="tok-component">\Diagonal</span>{
+    <span class="tok-component">\NumberRect</span>
+    <span class="tok-component">\NumberRect</span>
+    <span class="tok-component">\NumberRect</span>
+    <span class="tok-component">\NumberRect</span>
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_16.png" alt="Example 16" width="96" height="96"></figure>
+<p>In the previous example, both <code>x</code> and <code>n</code> are set recursively on each of the subsequent children of <code>\Diagonal</code>. The color is also set to green on the last child.</p>
+<h2 id="thinking-in-dags">Thinking in DAGs<a class="dt-anchor" href="#thinking-in-dags" aria-label="Link to section">#</a></h2>
+<h3 id="self-reference-and-cycles">Self-Reference and Cycles<a class="dt-anchor" href="#self-reference-and-cycles" aria-label="Link to section">#</a></h3>
+<p>Now that we've seen how properties are defined in terms of other properties, let's show how this leads to great flexibility in how we define a layout.</p>
+<p>In CSS, there is a grab-bag of layout modes (block, flex, grid, table, absolute) each which comes with a built in algorithm to layout its children. Each of these layouts creates hidden dependencies between the positions and sizes. These hidden dependencies can hide conflicts which are silently resolved with fallback rules. Ultimately this obscures how components are positioned andd limits what can be acheieved.</p>
+<p>In DirectedType, dependencies between positions and sizes are explicitly controlled by each component. Components are hermetic while accepting a list of children that allows for composition.</p>
+<p>With this extra control, it's important for developers to understand what forms a cycle the dependencies between properties and what doesn't. The edges of our DAG are only between properties and do not interact with the parent/child relationship between components.</p>
+<p>For example, a property on a component can rely on another property from the same component without creating a cycle. In the following example, we center the <code>\Text</code> component <code>t</code> by making it's <code>x</code> position depend on its own width (<code>t.width</code>). Since DirectedType is entirely declarative, we can label the text component <code>t</code> and use its properties in expresions for its own properties.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Container(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#AFA"></span>#AFA</span>)
+    <span class="tok-keyword">\Children</span>
+}
+
+<span class="tok-keyword">\Component</span> CenteredText() {
+    <span class="tok-keyword">\let</span> t = <span class="tok-component">\Text</span>(
+        <span class="tok-prop">x</span>: <span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.x + (<span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.width - t.width) / <span class="tok-number">2</span>,
+        <span class="tok-prop">y</span>: <span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.y + (<span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.height - t.height) / <span class="tok-number">2</span>,
+        <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000"></span>#000</span>),
+    ) {
+        Hello world!
+    }
+}
+
+<span class="tok-component">\Container</span>(<span class="tok-prop">x</span>: <span class="tok-number">16px</span>, <span class="tok-prop">y</span>: <span class="tok-number">16px</span>, <span class="tok-prop">width</span>: <span class="tok-number">300px</span>, <span class="tok-prop">height</span>: <span class="tok-number">48px</span>) {
+  <span class="tok-component">\CenteredText</span>()
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_17.png" alt="Example 17" width="364" height="112"></figure>
+<p>So what does a cycle look like? Imagine we have a container which wraps its children in a margin of 20px.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">code</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code>\Component MarginAroundChildren(margin: Distance = 20px) {
+    \alias width = max(children.width) + margin;
+    \alias height = max(children.height) + margin;
+    \Children
+}</code></pre>
+</div>
+<p>Now let's make another component which makes itself 20px smaller than its parent.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">code</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code>\Component MarginWithinParent(margin: Distance = 20px) {
+    \alias width = parent.width - margin;
+    \alias height = parent.height - margin;
+}</code></pre>
+</div>
+<p>Wrapping one inside the other leads to a cycle:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">code</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code>\MarginAroundChildren() { \MarginWithinParent() }</code></pre>
+</div>
+<p>This leads to the following compiler error because the height (and width) depends on itself (for both components).</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">code</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code>Error: &quot;
+Layout evaluation error in 'examples/cycle_example.dt': 
+Cyclic dependency detected in layout graph:
+       MarginAroundChildren#0.height (cycle_example.dt:12:1)
+    -&gt; MarginWithinParent#1.height (cycle_example.dt:12:27)
+    -&gt; MarginAroundChildren#0.height(cycle_example.dt:12:1)&quot;</code></pre>
+</div>
+<p>As a designer/developer using DirectedType, you have to actively avoid cyclic dependencies. You can do this by being intentional about which property determines with other properties. You'll also need to carefully select the built-in component that matches your intentions.</p>
+<h3 id="controlling-flow-in-the-dag">Controlling flow in the DAG<a class="dt-anchor" href="#controlling-flow-in-the-dag" aria-label="Link to section">#</a></h3>
+<p>The most common flow of positional data in the DAG is as follows:</p>
+<ul>
+  <li>Width: The width of components start at the top of the DOM based on window size and are pushed down the tree. For example, columns may have a fixed width or take fraction of the window. Padding and visual elements can cut this down further as we go down the DOM. Finally we reach text components and provide them the remaining width.</li>
+  <li>Height: When a text component is given a width, we can determine the height of the paragraph based on that width, the actual text and font metrics. This produces a height for the text. Then padding and other visual elements add onto the text height to produce the height of the column. This in-turn tells the window how tall the vertical scrollbox needs to be.</li>
+  <li>Positions: The x and y position of each component is normally set by its parent container and may use the width that was passed down to the container, or the height that's come up from its descendent text components.</li>
+</ul>
+<p>These are just guidelines. DirectedType allows for arbitrary flows of properties as long as they remain acyclic. Let's talk about how to pick the right library component to match your indended property flow.</p>
+<p>The next two examples use a box with padding that contains text. We'll focus just on the flow of widths and hardcode the heights.</p>
+<p>In this first example, we'll push width top down. The box at the top has fixed width (200px). We need need to use the \PadIn component for padding because it computes its width from its parent: width = parent.width - 2 * padding_x. It also sets the width on its child using \Children(width: width). That sets the width on the child \Text component.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt">
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/PadIn.dt&quot;</span>
+<span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = (<span class="tok-number">2</span>*<span class="tok-number">8px</span>) + (<span class="tok-number">16</span> * <span class="tok-number">3px</span>)) {
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
+    <span class="tok-keyword">\Children</span>
+}
+
+<span class="tok-component">\Box</span>(<span class="tok-prop">width</span>: <span class="tok-number">200px</span>) {
+    <span class="tok-component">\PadIn</span>(<span class="tok-prop">padding_x</span>: <span class="tok-number">20px</span>) {
+        <span class="tok-component">\Text</span>(<span class="tok-prop">y</span>: <span class="tok-number">8px</span>, <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>)) { 
+             Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_18.png" alt="Example 18" width="233" height="97"></figure>
+<p>If instead, we wanted width to flow up the DOM from a fixed width on \Text component, we need to use the \PadOut component. On \PadOut, width is defined as alias width = only(children.width) + (2 * padding_x).</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt">
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/PadOut.dt&quot;</span>
+<span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>,  <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = (<span class="tok-number">2</span>*<span class="tok-number">8px</span>) + (<span class="tok-number">16</span> * <span class="tok-number">3px</span>)) {
+    <span class="tok-keyword">\alias</span> width = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.width)
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
+    <span class="tok-keyword">\Children</span>
+}
+
+<span class="tok-component">\Box</span> {
+    <span class="tok-component">\PadOut</span>(<span class="tok-prop">padding_x</span>: <span class="tok-number">20px</span>) {
+        <span class="tok-component">\Text</span>(<span class="tok-prop">y</span>: <span class="tok-number">8px</span>, <span class="tok-prop">width</span>: <span class="tok-number">160px</span>, <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>)) { 
+             Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_19.png" alt="Example 19" width="233" height="97"></figure>
+
+      </article>
+    </main>
+  </div>
+  <script>
+    (function () {
+      // 1. Light/dark theme toggle
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('dt-theme-btn');
+      const storedTheme = (() => {
+        try { return localStorage.getItem('dt-doc-theme'); } catch (_) { return null; }
+      })();
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        root.setAttribute('data-theme', storedTheme);
+      }
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const current = root.getAttribute('data-theme') || (prefersDark ? 'dark' : 'light');
+          const next = current === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('dt-doc-theme', next); } catch (_) {}
+        });
+      }
+
+      // 2. Mobile drawer toggle
+      const sidebar = document.getElementById('dt-sidebar');
+      const menuBtn = document.getElementById('dt-menu-btn');
+      const backdrop = document.getElementById('dt-backdrop');
+      function setSidebarOpen(open) {
+        if (!sidebar) return;
+        sidebar.classList.toggle('is-open', open);
+        if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (backdrop) backdrop.hidden = !open;
+      }
+      if (menuBtn) {
+        menuBtn.addEventListener('click', () => {
+          setSidebarOpen(!sidebar.classList.contains('is-open'));
+        });
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', () => setSidebarOpen(false));
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setSidebarOpen(false);
+      });
+
+      // 3. Active-section scroll-spy for floating sidebar TOC
+      const tocLinks = Array.from(document.querySelectorAll('.dt-toc-link'));
+      if (tocLinks.length > 0) {
+        const sections = tocLinks
+          .map((link) => {
+            const id = link.getAttribute('data-target');
+            const el = id ? document.getElementById(id) : null;
+            return el ? { id, el, link } : null;
+          })
+          .filter(Boolean);
+
+        let activeId = null;
+        function setActive(id) {
+          if (id === activeId) return;
+          activeId = id;
+          for (const s of sections) {
+            const match = s.id === id;
+            s.link.classList.toggle('is-active', match);
+            if (match && sidebar) {
+              const linkRect = s.link.getBoundingClientRect();
+              const sideRect = sidebar.getBoundingClientRect();
+              if (linkRect.top < sideRect.top + 40 || linkRect.bottom > sideRect.bottom - 40) {
+                s.link.scrollIntoView({ block: 'nearest' });
+              }
+            }
+          }
+        }
+
+        function updateActiveFromScroll() {
+          const offset = 110;
+          let current = sections[0]?.id || null;
+          for (const s of sections) {
+            if (s.el.getBoundingClientRect().top <= offset) {
+              current = s.id;
+            } else {
+              break;
+            }
+          }
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+            current = sections[sections.length - 1]?.id || current;
+          }
+          setActive(current);
+        }
+
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(() => {
+              updateActiveFromScroll();
+              ticking = false;
+            });
+          }
+        }, { passive: true });
+        updateActiveFromScroll();
+
+        for (const s of sections) {
+          s.link.addEventListener('click', () => {
+            setActive(s.id);
+            setSidebarOpen(false);
+          });
+        }
+      }
+
+      // 4. Copy buttons on code blocks
+      for (const btn of document.querySelectorAll('.dt-copy-btn')) {
+        btn.addEventListener('click', async () => {
+          const block = btn.closest('.dt-code-block');
+          const code = block ? block.querySelector('pre code') : null;
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch (_) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -4,26 +4,33 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
-use directedtype::docgen::{compile_markdown_file, default_output_md_path};
+use directedtype::docgen::{
+    compile_doc_file, DocgenCompileOptions, DocgenFormat, HtmlOptions,
+};
 use notify::{EventKind, RecursiveMode, Watcher};
 
 fn print_usage() {
     println!("DirectedType Documentation & Tutorial Compiler (docgen)");
     println!();
     println!("Compiles .dt.md Markdown templates containing ```dt render code blocks");
-    println!("into standard .md files and rendered PNG images (in images/<doc>/).");
+    println!("into standard .md and standalone .html files (with a floating sidebar TOC)");
+    println!("plus rendered PNG images (in images/<doc>/).");
     println!();
     println!("Usage:");
     println!("  cargo docgen [FILES_OR_DIRS...] [OPTIONS]");
     println!();
     println!("Arguments:");
-    println!("  [FILES_OR_DIRS...]    One or more .dt.md files or directories to scan");
-    println!("                        (defaults to scanning 'docs/' if omitted)");
+    println!("  [FILES_OR_DIRS...]       One or more .dt.md files or directories to scan");
+    println!("                           (defaults to scanning 'docs/' if omitted)");
     println!();
     println!("Options:");
-    println!("  -o, --output <PATH>   Explicit output .md path (when compiling a single file)");
-    println!("  -w, --watch           Watch input .dt.md file(s) and recompile automatically on save");
-    println!("  -h, --help            Display this help message");
+    println!("  --html                   Emit only standalone .html (skip .md)");
+    println!("  --md-only                Emit only .md (skip .html)");
+    println!("  --no-sidebar             Omit the floating sidebar TOC in HTML output");
+    println!("  -o, --output <PATH>      Explicit output path (single file; .html sets HTML-only)");
+    println!("  --html-output <PATH>     Explicit output .html path (when compiling a single file)");
+    println!("  -w, --watch              Watch input .dt.md file(s) and recompile on save");
+    println!("  -h, --help               Display this help message");
     println!();
     println!("Code Fence Syntax in .dt.md:");
     println!("  ```dt render [width=N] [height=N] [padding=N] [bg=#rrggbb|transparent]");
@@ -33,6 +40,10 @@ fn print_usage() {
     println!("  # \\use \"components/layout/VStack.dt\"   // '# ' lines are compiled but hidden from output");
     println!("  \\Rect(x: 20px, y: 20px, width: 120px, height: 60px, color: #3b82f6)");
     println!("  ```");
+    println!();
+    println!("Table of Contents:");
+    println!("  HTML output automatically includes a sticky floating sidebar TOC for headings.");
+    println!("  Place `<!-- toc -->` anywhere in a .dt.md file to also insert an inline TOC.");
 }
 
 fn discover_dt_md_files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
@@ -63,18 +74,22 @@ fn discover_dt_md_files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), Strin
     Ok(())
 }
 
-fn compile_targets(targets: &[PathBuf], explicit_output: Option<&Path>) -> bool {
+fn compile_targets(targets: &[PathBuf], options: &DocgenCompileOptions) -> bool {
     let mut all_ok = true;
     for input in targets {
-        let out_path = explicit_output
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| default_output_md_path(input));
-        match compile_markdown_file(input, explicit_output) {
+        match compile_doc_file(input, options) {
             Ok(res) => {
+                let mut written = Vec::new();
+                if let Some(md) = &res.written_md {
+                    written.push(md.display().to_string());
+                }
+                if let Some(html) = &res.written_html {
+                    written.push(html.display().to_string());
+                }
                 println!(
                     "[docgen] Compiled {} -> {} ({} image{})",
                     input.display(),
-                    out_path.display(),
+                    written.join(", "),
                     res.rendered_images.len(),
                     if res.rendered_images.len() == 1 { "" } else { "s" }
                 );
@@ -88,10 +103,20 @@ fn compile_targets(targets: &[PathBuf], explicit_output: Option<&Path>) -> bool 
     all_ok
 }
 
+fn is_html_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|s| s.to_str())
+        .map(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
+        .unwrap_or(false)
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let mut inputs: Vec<PathBuf> = Vec::new();
     let mut output_path: Option<PathBuf> = None;
+    let mut html_output_path: Option<PathBuf> = None;
+    let mut explicit_format: Option<DocgenFormat> = None;
+    let mut sidebar_toc = true;
     let mut watch = false;
 
     let mut i = 0;
@@ -104,6 +129,15 @@ fn main() {
             "-w" | "--watch" => {
                 watch = true;
             }
+            "--html" | "--html-only" => {
+                explicit_format = Some(DocgenFormat::Html);
+            }
+            "--md-only" | "--no-html" => {
+                explicit_format = Some(DocgenFormat::Markdown);
+            }
+            "--no-sidebar" => {
+                sidebar_toc = false;
+            }
             "-o" | "--output" => {
                 i += 1;
                 if i >= args.len() {
@@ -111,6 +145,14 @@ fn main() {
                     std::process::exit(1);
                 }
                 output_path = Some(PathBuf::from(&args[i]));
+            }
+            "--html-output" => {
+                i += 1;
+                if i >= args.len() {
+                    eprintln!("[docgen] Error: Missing value for --html-output");
+                    std::process::exit(1);
+                }
+                html_output_path = Some(PathBuf::from(&args[i]));
             }
             arg if arg.starts_with('-') => {
                 eprintln!("[docgen] Error: Unrecognized option '{arg}'");
@@ -153,12 +195,39 @@ fn main() {
         return;
     }
 
-    if output_path.is_some() && targets.len() > 1 {
-        eprintln!("[docgen] Error: --output can only be used when compiling a single .dt.md file.");
+    if (output_path.is_some() || html_output_path.is_some()) && targets.len() > 1 {
+        eprintln!(
+            "[docgen] Error: --output / --html-output can only be used when compiling a single .dt.md file."
+        );
         std::process::exit(1);
     }
 
-    let ok = compile_targets(&targets, output_path.as_deref());
+    // Resolve output paths & format: `-o foo.html` acts as HTML output path
+    let mut final_md_path = None;
+    let mut final_html_path = html_output_path;
+    let format = if let Some(out) = output_path {
+        if is_html_path(&out) {
+            final_html_path = Some(out);
+            explicit_format.unwrap_or(DocgenFormat::Html)
+        } else {
+            final_md_path = Some(out);
+            explicit_format.unwrap_or(DocgenFormat::Both)
+        }
+    } else {
+        explicit_format.unwrap_or(DocgenFormat::Both)
+    };
+
+    let options = DocgenCompileOptions {
+        format,
+        output_md_path: final_md_path,
+        output_html_path: final_html_path,
+        html_options: HtmlOptions {
+            title: None,
+            sidebar_toc,
+        },
+    };
+
+    let ok = compile_targets(&targets, &options);
     if !ok && !watch {
         std::process::exit(1);
     }
@@ -198,10 +267,9 @@ fn main() {
                     for input in &inputs {
                         let _ = discover_dt_md_files(input, &mut refreshed_targets);
                     }
-                    compile_targets(&refreshed_targets, output_path.as_deref());
+                    compile_targets(&refreshed_targets, &options);
                 }
             }
         }
     }
 }
-

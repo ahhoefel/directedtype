@@ -1,5 +1,7 @@
 # DirectedType Tutorial
 
+<!-- toc -->
+
 DirectedType is a markup language for building documents and applications.
 
 Its main goals are:
@@ -634,7 +636,9 @@ of the subsequent children of `\Diagonal`. The color is also set to green
 on the last child.
 
 
-## Thinking in DAGs: Self-Reference, Cycles & Sizing Directions
+## Thinking in DAGs
+
+### Self-Reference and Cycles
 
 Now that we've seen how properties are defined in terms of other properties, let's show how this leads to great flexibility in how we define a layout.
 
@@ -710,5 +714,46 @@ The most common flow of positional data in the DAG is as follows:
 based on that width, the actual text and font metrics. This produces a height for the text. Then padding and other visual elements add onto the text height to produce the height of the column. This in-turn tells the window how tall the vertical scrollbox needs to be.
 * Positions: The x and y position of each component is normally set by its parent container and may use the width that was passed down to the container, or the height that's come up from its descendent text components.
 
-These are just guidelines. DirectedType allows for arbitrary flows of properties as long as they remain acyclic. That 
+These are just guidelines. DirectedType allows for arbitrary flows of properties as long as they remain acyclic. Let's talk about how to pick the right library component to match your indended property flow.
 
+The next two examples use a box with padding that contains text. We'll focus just on the flow of widths and hardcode the heights.
+
+In this first example, we'll push width top down. The box at the top has fixed width (200px). We need need to use the \PadIn component for padding because it computes its width from its parent: width = parent.width - 2 * padding_x. It also sets the width on its child using \Children(width: width). That sets the width on the child \Text component.
+
+```dt render padding=16px
+
+\use "components/layout/PadIn.dt"
+\Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2*8px) + (16 * 3px)) {
+    \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
+    \Children
+}
+
+\Box(width: 200px) {
+    \PadIn(padding_x: 20px) {
+        \Text(y: 8px, font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
+             Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+        }
+    }
+}
+```
+
+If instead, we wanted width to flow up the DOM from a fixed width on \Text component, we need to use the \PadOut component.
+On \PadOut, width is defined as alias width = only(children.width) + (2 * padding_x).
+
+```dt render padding=16px
+
+\use "components/layout/PadOut.dt"
+\Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2*8px) + (16 * 3px)) {
+    \alias width = only(children.width)
+    \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
+    \Children
+}
+
+\Box {
+    \PadOut(padding_x: 20px) {
+        \Text(y: 8px, width: 160px, font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
+             Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+        }
+    }
+}
+```
