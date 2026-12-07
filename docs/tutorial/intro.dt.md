@@ -757,3 +757,23 @@ On \PadOut, width is defined as alias width = only(children.width) + (2 * paddin
     }
 }
 ```
+
+Finally, DirectedType comes with a Pad component that follows the width-down height-up convention. This allows us to automatically set the height and position of the Text and Box.
+
+```dt render
+
+\use "components/layout/Pad.dt"
+\Component Box(x: Distance = 0, y: Distance = 0, width: Distance) {
+    \alias height = only(children.height)
+    \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
+    \Children(width: width)
+}
+
+\Box(width: 200px) {
+    \Pad(padding: 20px) {
+        \Text(font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
+             Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+        }
+    }
+}
+```

@@ -1209,6 +1209,26 @@ Cyclic dependency detected in layout graph:
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/intro/example_19.png" alt="Example 19" width="236" height="100"></figure>
+<p>Finally, DirectedType comes with a Pad component that follows the width-down height-up convention. This allows us to automatically set the height and position of the Text and Box.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt">
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Pad.dt&quot;</span>
+<span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\alias</span> height = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.height)
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">width</span>: width)
+}
+
+<span class="tok-component">\Box</span>(<span class="tok-prop">width</span>: <span class="tok-number">200px</span>) {
+    <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">20px</span>) {
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000000"></span>#000000</span>)) { 
+             Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/intro/example_20.png" alt="Example 20" width="236" height="125"></figure>
 
       </article>
     </main>
