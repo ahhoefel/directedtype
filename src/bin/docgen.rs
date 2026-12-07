@@ -33,8 +33,8 @@ fn print_usage() {
     println!("  -h, --help               Display this help message");
     println!();
     println!("Code Fence Syntax in .dt.md:");
-    println!("  ```dt render [width=N] [height=N] [padding=N] [bg=#rrggbb|transparent]");
-    println!("               [side-by-side|hide-code] [name=slug] [alt=\"...\"]");
+    println!("  ```dt render [width=N] [height=N] [padding=N] [no-crop-marks|crop-marks=true|false]");
+    println!("               [bg=#rrggbb|transparent] [side-by-side|hide-code] [name=slug] [alt=\"...\"]");
     println!("  ```dt compiles                  // Verifies the block compiles without rendering an image");
     println!("  ```dt compile-error             // Verifies the block fails to compile and displays the error");
     println!("  # \\use \"components/layout/VStack.dt\"   // '# ' lines are compiled but hidden from output");

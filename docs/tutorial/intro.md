@@ -33,14 +33,14 @@ Here's how you display "Hello world!":
 
 ```dt
 \Text(
-    x: 16px, 
-    y: 16px, 
+    x: 0, 
+    y: 0, 
     font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
     Hello world!
 }
 ```
 
-<img src="images/intro/example_1.png" alt="Example 1" width="116" height="44">
+<img src="images/intro/example_1.png" alt="Example 1" width="120" height="48">
 
 Here `\Text` is a built-in component for displaying text. It takes a list of properties as parameters: `x`, `y`, and `font`.
 It also has another input which is its block. In this case, its block contains the text "Hello world!".
@@ -64,19 +64,19 @@ Below the definition of `\LeftMargin` we create a component literal of `\LeftMar
 
 \LeftMargin(margin: 16px) {
     \Text(
-        y: 16px,
+        y: 0,
         font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
         First line.
     }
     \Text(
-        y: 36px,
+        y: 20px,
         font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
         Second line.
     }
 }
 ```
 
-<img src="images/intro/example_3.png" alt="Example 3" width="121" height="64">
+<img src="images/intro/example_3.png" alt="Example 3" width="157" height="68">
 
 This gives us the following DOM:
 
@@ -203,10 +203,10 @@ an environmental parameter. So, if we declare an environmental property called `
 
 ```dt
 \env font = \Font(family: "Arial", size: 12pt, color: #000000) 
-\Text(x: 16px, y: 16px) { Hello world! }
+\Text(x: 0, y: 0) { Hello world! }
 ```
 
-<img src="images/intro/example_6.png" alt="Example 6" width="116" height="44">
+<img src="images/intro/example_6.png" alt="Example 6" width="120" height="48">
 
 Components are designed to be hermetic and modular. Environmental properties do not affect components in the internal lexical scope (i.e. the body) of a component definition by default. The following will fail to compile:
 
@@ -230,7 +230,7 @@ an environmental parameter.
 
 ```dt
 \Component Foo(env font: Font) {
-    \Text(x: 16px, y: 16px) { 
+    \Text(x: 0, y: 0) { 
         Hello world!
     }
 }
@@ -238,7 +238,7 @@ an environmental parameter.
 \Foo()
 ```
 
-<img src="images/intro/example_7.png" alt="Example 7" width="116" height="44">
+<img src="images/intro/example_7.png" alt="Example 7" width="120" height="48">
 
 On the other hand, environmental properties do automatically get passed to components in the
 external lexical scope of a component. That is,
@@ -251,13 +251,13 @@ of a component literal:
 }
 \env font = \Font(family: "Arial", size: 12pt, color: #000000) 
 \Foo {
-    \Text(x: 16px, y: 16px) { 
+    \Text(x: 0, y: 0) { 
         Hello world!
     }
 }
 ```
 
-<img src="images/intro/example_8.png" alt="Example 8" width="116" height="44">
+<img src="images/intro/example_8.png" alt="Example 8" width="120" height="48">
 
 This works because `font` and `\Text` are in the same lexical scope. We can prevent this by capturing the environmental property and shadowing it with a private non-environmental property.
 
@@ -283,20 +283,20 @@ Finally, it's very useful for a component to define its environmental properties
 ```dt
 \Component Arial {
     \env font = \Font(family: "Arial", size: 12pt, color: #000000) 
-    \Text(x: 16px, y: 16px){
+    \Text(x: 0, y: 0){
         Internal lexical scope
     }
     \Children
 }
 
 \Arial {
-    \Text(x: 16px, y: 36px) { 
+    \Text(x: 0, y: 20px) { 
         External lexical scope
     }
 }
 ```
 
-<img src="images/intro/example_9.png" alt="Example 9" width="187" height="64">
+<img src="images/intro/example_9.png" alt="Example 9" width="191" height="68">
 
 #### State Properties
 
@@ -326,7 +326,7 @@ we'll use the built-in `\Rect` component which draws rectangles.
     \Children
 }
 
-\Foo(x: 16px, width: 64px) {
+\Foo(x: 0, width: 64px) {
     \Rect(
         x: parent.x + 16px, 
         y: parent.x + 16px,
@@ -337,7 +337,7 @@ we'll use the built-in `\Rect` component which draws rectangles.
 }
 ```
 
-<img src="images/intro/example_10.png" alt="Example 10" width="112" height="112">
+<img src="images/intro/example_10.png" alt="Example 10" width="116" height="116">
 
 When `parent` keyword appears in a component, it refers to the component above it in the DOM. If we use `parent` in a component definition, it refers to the enclosing
 component wherever that component is instantiated. In the next example, when we define `resolved_x`, the expression `parent.x` refers to the `x` property on the enclosing red `\Rect`. Let's examine the definition of the green `\Rect`'s `width` as `parent.parent.width`. Since that definition occurs in the green `\Rect` in the `\Foo` component definition, `parent` refers to `\Foo` and `parent.parent` refers to the enclosing component -- again the red `\Rect`.
@@ -354,12 +354,12 @@ component wherever that component is instantiated. In the next example, when we 
     )
 }
 
-\Rect(x: 16px, y: 16px, width: 64px, height: 64px, color: #A00000) {
+\Rect(x: 0, y: 0, width: 64px, height: 64px, color: #A00000) {
     \Foo
 }
 ```
 
-<img src="images/intro/example_11.png" alt="Example 11" width="112" height="112">
+<img src="images/intro/example_11.png" alt="Example 11" width="116" height="116">
 
 
 <img src="images/intro/example_12.png" alt="Example 12" width="247" height="189">
@@ -380,8 +380,8 @@ In the following example, the `\PaddedRect` derives public properties for `x`, `
     \alias height = r.height + 32px;
 
     \let r = \Rect(
-        x: 32px, 
-        y: 32px,
+        x: 16px, 
+        y: 16px,
         width: 64px,
         height: 64px,
         color: #00AA00
@@ -390,7 +390,7 @@ In the following example, the `\PaddedRect` derives public properties for `x`, `
 \PaddedRect
 ```
 
-<img src="images/intro/example_13.png" alt="Example 13" width="128" height="128">
+<img src="images/intro/example_13.png" alt="Example 13" width="132" height="132">
 
 Let's now make an outline component that pulls properties up from a child placed in its external lexical scope.
 
@@ -412,7 +412,7 @@ Let's now make an outline component that pulls properties up from a child placed
 \Outline { \PaddedRect }
 ```
 
-<img src="images/intro/example_14.png" alt="Example 14" width="128" height="128">
+<img src="images/intro/example_14.png" alt="Example 14" width="132" height="132">
 
 In the example above, `children` refers collectively to all the children coming from the external lexical scope (i.e. those passed into the component literal's block). You can only use `children` with aggregation functions on its properties. The `only` aggregation function is particular in that it gives a compile time error if there's not exactly one child. Other aggregation functions include `max`, `min` and `sum`.
 
@@ -431,13 +431,13 @@ In the example above, `children` refers collectively to all the children coming 
 }
 
 \Outline { 
-    \Rect(x: 16px, y:32px, width: 32px, height: 32px, color: #FF0000)
-    \Rect(x: 48px, y:16px, width: 32px, height: 32px, color: #00FF00)
-    \Rect(x: 80px, y:48px, width: 32px, height: 32px, color: #0000FF)
+    \Rect(x: 0, y: 16px, width: 32px, height: 32px, color: #FF0000)
+    \Rect(x: 32px, y: 0, width: 32px, height: 32px, color: #00FF00)
+    \Rect(x: 64px, y: 32px, width: 32px, height: 32px, color: #0000FF)
  }
 ```
 
-<img src="images/intro/example_15.png" alt="Example 15" width="128" height="96">
+<img src="images/intro/example_15.png" alt="Example 15" width="132" height="100">
 
 ### Passing Properties to Siblings
 
@@ -459,7 +459,7 @@ make expressions using `prev` and `next`.
 
 \Component Diagonal {
     \Children(
-        x: prev ? prev.x + 16px: 16px, 
+        x: prev ? prev.x + 16px : 0, 
         n: prev ? prev.n + 1 : 1,
         color: next ? #F88 : #8F8
     )
@@ -473,7 +473,7 @@ make expressions using `prev` and `next`.
 }
 ```
 
-<img src="images/intro/example_16.png" alt="Example 16" width="96" height="96">
+<img src="images/intro/example_16.png" alt="Example 16" width="100" height="100">
 
 In the previous example, both `x` and `n` are set recursively on each
 of the subsequent children of `\Diagonal`. The color is also set to green
@@ -495,27 +495,27 @@ With this extra control, it's important for developers to understand what forms 
 For example, a property on a component can rely on another property from the same component without creating a cycle. In the following example, we center the `\Text` component `t` by making it's `x` position depend on its own width (`t.width`). Since DirectedType is entirely declarative, we can label the text component `t` and use its properties in expresions for its own properties.
 
 ```dt
-\Component Container(x: Distance, y: Distance, width: Distance, height: Distance) {
-    \Rect(x, y, width, height, color: #AFA)
+\Component Container(width: Distance, height: Distance) {
+    \Rect(x: 0, y: 0, width, height, color: #AFA)
     \Children
 }
 
 \Component CenteredText() {
     \let t = \Text(
-        x: parent.parent.x + (parent.parent.width - t.width) / 2,
-        y: parent.parent.y + (parent.parent.height - t.height) / 2,
+        x: (parent.parent.width - t.width) / 2,
+        y: (parent.parent.height - t.height) / 2,
         font: \Font(family: "Arial", size: 12pt, color: #000),
     ) {
         Hello world!
     }
 }
 
-\Container(x: 16px, y: 16px, width: 300px, height: 48px) {
+\Container(width: 300px, height: 48px) {
   \CenteredText()
 }
 ```
 
-<img src="images/intro/example_17.png" alt="Example 17" width="364" height="112">
+<img src="images/intro/example_17.png" alt="Example 17" width="336" height="84">
 
 So what does a cycle look like? Imagine we have a container which wraps its children in a margin of 20px. 
 
@@ -569,7 +569,7 @@ In this first example, we'll push width top down. The box at the top has fixed w
 ```dt
 
 \use "components/layout/PadIn.dt"
-\Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2*8px) + (16 * 3px)) {
+\Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2 * 8px) + (16 * 3px)) {
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
     \Children
 }
@@ -583,7 +583,7 @@ In this first example, we'll push width top down. The box at the top has fixed w
 }
 ```
 
-<img src="images/intro/example_18.png" alt="Example 18" width="233" height="97">
+<img src="images/intro/example_18.png" alt="Example 18" width="236" height="100">
 
 If instead, we wanted width to flow up the DOM from a fixed width on \Text component, we need to use the \PadOut component.
 On \PadOut, width is defined as alias width = only(children.width) + (2 * padding_x).
@@ -591,7 +591,7 @@ On \PadOut, width is defined as alias width = only(children.width) + (2 * paddin
 ```dt
 
 \use "components/layout/PadOut.dt"
-\Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2*8px) + (16 * 3px)) {
+\Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2 * 8px) + (16 * 3px)) {
     \alias width = only(children.width)
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
     \Children
@@ -606,4 +606,4 @@ On \PadOut, width is defined as alias width = only(children.width) + (2 * paddin
 }
 ```
 
-<img src="images/intro/example_19.png" alt="Example 19" width="233" height="97">
+<img src="images/intro/example_19.png" alt="Example 19" width="236" height="100">

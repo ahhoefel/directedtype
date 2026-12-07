@@ -186,6 +186,22 @@ impl HeadlessRenderer {
         self.clip_cache.clear();
     }
 
+    /// Builds a `vello::Scene` from `ResolvedLayout` using this renderer's font, layout, and clip caches.
+    pub fn build_layout_scene(
+        &mut self,
+        layout: &ResolvedLayout,
+        options: &SceneOptions,
+    ) -> Scene {
+        build_scene(
+            layout,
+            &mut self.font_cx,
+            &mut self.layout_cx,
+            &mut self.text_cache,
+            &mut self.clip_cache,
+            options,
+        )
+    }
+
     /// Builds a scene from `ResolvedLayout` and renders it into an image buffer.
     pub fn render_layout(
         &mut self,
@@ -194,8 +210,27 @@ impl HeadlessRenderer {
         height: u32,
         options: &SceneOptions,
     ) -> Result<RgbaImage, RenderError> {
-        let scene = build_scene(layout, &mut self.font_cx, &mut self.layout_cx, &mut self.text_cache, &mut self.clip_cache, options);
+        let scene = self.build_layout_scene(layout, options);
         self.render_scene(&scene, width, height)
+    }
+
+    /// Renders a `vello::Scene` directly to a PNG file (embedding physical DPI metadata).
+    pub fn render_scene_to_file(
+        &mut self,
+        scene: &Scene,
+        width: u32,
+        height: u32,
+        scale_factor: f64,
+        path: impl AsRef<Path>,
+    ) -> Result<(), RenderError> {
+        let image = self.render_scene(scene, width, height)?;
+        let scale = if scale_factor > 0.0 {
+            scale_factor
+        } else {
+            1.0
+        };
+        save_png_with_dpi(&image, path.as_ref(), 96.0 * scale)?;
+        Ok(())
     }
 
     /// Renders `ResolvedLayout` and saves directly to a PNG file (embedding physical DPI metadata).
@@ -207,14 +242,8 @@ impl HeadlessRenderer {
         options: &SceneOptions,
         path: impl AsRef<Path>,
     ) -> Result<(), RenderError> {
-        let image = self.render_layout(layout, width, height, options)?;
-        let scale = if options.scale_factor > 0.0 {
-            options.scale_factor
-        } else {
-            1.0
-        };
-        save_png_with_dpi(&image, path.as_ref(), 96.0 * scale)?;
-        Ok(())
+        let scene = self.build_layout_scene(layout, options);
+        self.render_scene_to_file(&scene, width, height, options.scale_factor, path)
     }
 }
 

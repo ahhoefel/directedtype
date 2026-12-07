@@ -20,8 +20,8 @@ Here's how you display "Hello world!":
 
 ```dt render
 \Text(
-    x: 16px, 
-    y: 16px, 
+    x: 0, 
+    y: 0, 
     font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
     Hello world!
 }
@@ -36,7 +36,7 @@ Some don't have a block, like the `\Font` component.
 
 The expression for creating a component is called a "component literal". It places the component into the DOM -- the component tree of the document. This first example only has one component literal and it lives in the DOM below the window which is the root of the DOM. Here's our first DOM tree:
 
-```dt render hide-code padding=16px
+```dt render hide-code no-crop-marks padding=16px
 \use "components/layout/HCenterUp.dt"
 \use "examples/components/Card.dt"
 \use "components/graphics/Arrow.dt"
@@ -86,12 +86,12 @@ Below the definition of `\LeftMargin` we create a component literal of `\LeftMar
 
 \LeftMargin(margin: 16px) {
     \Text(
-        y: 16px,
+        y: 0,
         font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
         First line.
     }
     \Text(
-        y: 36px,
+        y: 20px,
         font: \Font(family: "Arial", size: 12pt, color: #000000)) { 
         Second line.
     }
@@ -100,7 +100,7 @@ Below the definition of `\LeftMargin` we create a component literal of `\LeftMar
 
 This gives us the following DOM:
 
-```dt render hide-code padding=16px
+```dt render hide-code no-crop-marks padding=16px
 \use "components/layout/HCenterUp.dt"
 \use "components/layout/HStack.dt"
 \use "examples/components/Card.dt"
@@ -173,7 +173,7 @@ Notice how we've removed the `x` parameter from the `\Text` components in the ex
 
 This example also shows us a DAG with two edges:
 
-```dt render hide-code padding=16px
+```dt render hide-code no-crop-marks padding=16px
 \use "components/layout/HCenterUp.dt"
 \use "components/layout/HStack.dt"
 \use "docs/tutorial/ComponentPill.dt"
@@ -326,7 +326,7 @@ an environmental parameter. So, if we declare an environmental property called `
 
 ```dt render
 \env font = \Font(family: "Arial", size: 12pt, color: #000000) 
-\Text(x: 16px, y: 16px) { Hello world! }
+\Text(x: 0, y: 0) { Hello world! }
 ```
 
 Components are designed to be hermetic and modular. Environmental properties do not affect components in the internal lexical scope (i.e. the body) of a component definition by default. The following will fail to compile:
@@ -347,7 +347,7 @@ an environmental parameter.
 
 ```dt render
 \Component Foo(env font: Font) {
-    \Text(x: 16px, y: 16px) { 
+    \Text(x: 0, y: 0) { 
         Hello world!
     }
 }
@@ -366,7 +366,7 @@ of a component literal:
 }
 \env font = \Font(family: "Arial", size: 12pt, color: #000000) 
 \Foo {
-    \Text(x: 16px, y: 16px) { 
+    \Text(x: 0, y: 0) { 
         Hello world!
     }
 }
@@ -392,14 +392,14 @@ Finally, it's very useful for a component to define its environmental properties
 ```dt render
 \Component Arial {
     \env font = \Font(family: "Arial", size: 12pt, color: #000000) 
-    \Text(x: 16px, y: 16px){
+    \Text(x: 0, y: 0){
         Internal lexical scope
     }
     \Children
 }
 
 \Arial {
-    \Text(x: 16px, y: 36px) { 
+    \Text(x: 0, y: 20px) { 
         External lexical scope
     }
 }
@@ -433,7 +433,7 @@ we'll use the built-in `\Rect` component which draws rectangles.
     \Children
 }
 
-\Foo(x: 16px, width: 64px) {
+\Foo(x: 0, width: 64px) {
     \Rect(
         x: parent.x + 16px, 
         y: parent.x + 16px,
@@ -459,13 +459,13 @@ component wherever that component is instantiated. In the next example, when we 
     )
 }
 
-\Rect(x: 16px, y: 16px, width: 64px, height: 64px, color: #A00000) {
+\Rect(x: 0, y: 0, width: 64px, height: 64px, color: #A00000) {
     \Foo
 }
 ```
 
 
-```dt render hide-code padding=16px
+```dt render hide-code no-crop-marks padding=16px
 \use "components/layout/HCenterUp.dt"
 \use "components/layout/HStack.dt"
 \use "docs/tutorial/ComponentPill.dt"
@@ -530,8 +530,8 @@ In the following example, the `\PaddedRect` derives public properties for `x`, `
     \alias height = r.height + 32px;
 
     \let r = \Rect(
-        x: 32px, 
-        y: 32px,
+        x: 16px, 
+        y: 16px,
         width: 64px,
         height: 64px,
         color: #00AA00
@@ -550,8 +550,8 @@ Let's now make an outline component that pulls properties up from a child placed
 #     \alias height = r.height + 32px;
 # 
 #     \let r = \Rect(
-#         x: 32px, 
-#         y: 32px,
+#         x: 16px, 
+#         y: 16px,
 #         width: 64px,
 #         height: 64px,
 #         color: #00AA00
@@ -591,9 +591,9 @@ In the example above, `children` refers collectively to all the children coming 
 }
 
 \Outline { 
-    \Rect(x: 16px, y:32px, width: 32px, height: 32px, color: #FF0000)
-    \Rect(x: 48px, y:16px, width: 32px, height: 32px, color: #00FF00)
-    \Rect(x: 80px, y:48px, width: 32px, height: 32px, color: #0000FF)
+    \Rect(x: 0, y: 16px, width: 32px, height: 32px, color: #FF0000)
+    \Rect(x: 32px, y: 0, width: 32px, height: 32px, color: #00FF00)
+    \Rect(x: 64px, y: 32px, width: 32px, height: 32px, color: #0000FF)
  }
 ```
 
@@ -617,7 +617,7 @@ make expressions using `prev` and `next`.
 
 \Component Diagonal {
     \Children(
-        x: prev ? prev.x + 16px: 16px, 
+        x: prev ? prev.x + 16px : 0, 
         n: prev ? prev.n + 1 : 1,
         color: next ? #F88 : #8F8
     )
@@ -650,23 +650,23 @@ With this extra control, it's important for developers to understand what forms 
 
 For example, a property on a component can rely on another property from the same component without creating a cycle. In the following example, we center the `\Text` component `t` by making it's `x` position depend on its own width (`t.width`). Since DirectedType is entirely declarative, we can label the text component `t` and use its properties in expresions for its own properties.
 
-```dt render padding=16px
-\Component Container(x: Distance, y: Distance, width: Distance, height: Distance) {
-    \Rect(x, y, width, height, color: #AFA)
+```dt render
+\Component Container(width: Distance, height: Distance) {
+    \Rect(x: 0, y: 0, width, height, color: #AFA)
     \Children
 }
 
 \Component CenteredText() {
     \let t = \Text(
-        x: parent.parent.x + (parent.parent.width - t.width) / 2,
-        y: parent.parent.y + (parent.parent.height - t.height) / 2,
+        x: (parent.parent.width - t.width) / 2,
+        y: (parent.parent.height - t.height) / 2,
         font: \Font(family: "Arial", size: 12pt, color: #000),
     ) {
         Hello world!
     }
 }
 
-\Container(x: 16px, y: 16px, width: 300px, height: 48px) {
+\Container(width: 300px, height: 48px) {
   \CenteredText()
 }
 ```
@@ -720,10 +720,10 @@ The next two examples use a box with padding that contains text. We'll focus jus
 
 In this first example, we'll push width top down. The box at the top has fixed width (200px). We need need to use the \PadIn component for padding because it computes its width from its parent: width = parent.width - 2 * padding_x. It also sets the width on its child using \Children(width: width). That sets the width on the child \Text component.
 
-```dt render padding=16px
+```dt render
 
 \use "components/layout/PadIn.dt"
-\Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2*8px) + (16 * 3px)) {
+\Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2 * 8px) + (16 * 3px)) {
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
     \Children
 }
@@ -740,10 +740,10 @@ In this first example, we'll push width top down. The box at the top has fixed w
 If instead, we wanted width to flow up the DOM from a fixed width on \Text component, we need to use the \PadOut component.
 On \PadOut, width is defined as alias width = only(children.width) + (2 * padding_x).
 
-```dt render padding=16px
+```dt render
 
 \use "components/layout/PadOut.dt"
-\Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2*8px) + (16 * 3px)) {
+\Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2 * 8px) + (16 * 3px)) {
     \alias width = only(children.width)
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
     \Children

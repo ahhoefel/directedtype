@@ -3,7 +3,9 @@ pub mod html;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use vello::peniko::Color;
+use vello::kurbo::{Affine, Cap, Line, Stroke};
+use vello::peniko::{Brush, Color};
+use vello::Scene;
 
 pub use html::{
     expand_markdown_toc, extract_headings, render_markdown_to_html_page, slugify_heading,
@@ -42,6 +44,17 @@ pub enum DocBlockLayout {
     ImageOnly,
 }
 
+/// Fixed logical gap (in px) between each page corner and the inner tip of its crop marks.
+pub const CROP_MARK_GAP: f64 = 4.0;
+/// Fixed logical length (in px) of each printer crop mark line.
+pub const CROP_MARK_LENGTH: f64 = 10.0;
+/// Fixed logical outer margin (in px) between the outer tip of a crop mark and the image edge.
+pub const CROP_MARK_OUTER_MARGIN: f64 = 4.0;
+/// Total fixed logical padding (in px) added to each side of a rendered `dt render` page for crop marks.
+pub const CROP_MARK_PADDING: u32 = 18;
+const CROP_MARK_STROKE_WIDTH: f64 = 1.0;
+const CROP_MARK_COLOR: Color = Color::from_rgb8(0x64, 0x74, 0x8b);
+
 /// Parsed configuration options from a ```` ```dt ... ```` code fence info string.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DocBlockOptions {
@@ -50,6 +63,7 @@ pub struct DocBlockOptions {
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub padding: u32,
+    pub crop_marks: bool,
     pub background: Option<Color>,
     pub scale_factor: f64,
     pub layout: DocBlockLayout,
@@ -65,6 +79,7 @@ impl Default for DocBlockOptions {
             width: None,
             height: None,
             padding: 0,
+            crop_marks: true,
             background: Some(Color::WHITE),
             scale_factor: 2.0,
             layout: DocBlockLayout::Stacked,
@@ -75,8 +90,18 @@ impl Default for DocBlockOptions {
 }
 
 impl DocBlockOptions {
+    /// Returns the effective logical padding (in px) added around the page bounds.
+    /// When `crop_marks` is enabled, guarantees at least `CROP_MARK_PADDING` so crop marks fit cleanly.
+    pub fn effective_padding(&self) -> u32 {
+        if self.crop_marks {
+            self.padding.max(CROP_MARK_PADDING)
+        } else {
+            self.padding
+        }
+    }
+
     /// Parses space-separated attributes after `dt` on a code fence line, e.g.:
-    /// `dt render width=500 height=200 padding=16 bg=#f8fafc side-by-side name=intro alt="Intro box"`
+    /// `dt render width=500 height=200 padding=16 no-crop-marks bg=#f8fafc side-by-side name=intro alt="Intro box"`
     pub fn parse_info_string(info: &str) -> Result<Option<Self>, String> {
         let trimmed = info.trim();
         let mut chars = trimmed.chars();
@@ -110,6 +135,10 @@ impl DocBlockOptions {
                 opts.layout = DocBlockLayout::SideBySide;
             } else if token == "hide-code" || token == "hide_code" || token == "image-only" || token == "image_only" {
                 opts.layout = DocBlockLayout::ImageOnly;
+            } else if token == "crop-marks" || token == "crop_marks" {
+                opts.crop_marks = true;
+            } else if token == "no-crop-marks" || token == "no_crop_marks" {
+                opts.crop_marks = false;
             } else if let Some((key, val)) = token.split_once('=') {
                 match key {
                     "width" | "w" => {
@@ -120,6 +149,9 @@ impl DocBlockOptions {
                     }
                     "padding" | "pad" => {
                         opts.padding = parse_px_u32(val, key)?;
+                    }
+                    "crop-marks" | "crop_marks" => {
+                        opts.crop_marks = parse_bool_attr(val, key)?;
                     }
                     "scale" => {
                         let s: f64 = val
@@ -174,6 +206,16 @@ fn parse_px_u32(val: &str, key: &str) -> Result<u32, String> {
     stripped
         .parse::<u32>()
         .map_err(|_| format!("Invalid {key} value '{val}' (expected positive integer)"))
+}
+
+fn parse_bool_attr(val: &str, key: &str) -> Result<bool, String> {
+    match val.to_ascii_lowercase().as_str() {
+        "true" | "on" | "yes" | "1" => Ok(true),
+        "false" | "off" | "no" | "0" => Ok(false),
+        _ => Err(format!(
+            "Invalid {key} value '{val}' (expected 'true' or 'false')"
+        )),
+    }
 }
 
 /// Splits fence attributes by whitespace while respecting quoted strings (e.g. `alt="Hello world"`).
@@ -269,18 +311,24 @@ fn remap_error_line_to_display(err_msg: &str, raw_code: &str) -> String {
     err_msg.to_string()
 }
 
-/// Computes the 1x logical viewport `(width, height)` and `scroll_offset` for a `ResolvedLayout`
-/// according to `DocBlockOptions` (auto-sizing to content bounds when `width` or `height` is omitted).
+/// Computes the 1x logical viewport `(width, height)` (including effective padding)
+/// and `scroll_offset` for a `ResolvedLayout` according to `DocBlockOptions`
+/// (auto-sizing to content bounds when `width` or `height` is omitted).
 pub fn compute_logical_geometry(layout: &ResolvedLayout, opts: &DocBlockOptions) -> (u32, u32, (f64, f64)) {
-    let pad = opts.padding as f64;
+    let eff_pad = opts.effective_padding();
+    let pad = eff_pad as f64;
 
     if let (Some(w), Some(h)) = (opts.width, opts.height) {
-        let total_w = (w + 2 * opts.padding).max(1);
-        let total_h = (h + 2 * opts.padding).max(1);
+        let total_w = (w + 2 * eff_pad).max(1);
+        let total_h = (h + 2 * eff_pad).max(1);
         return (total_w, total_h, (-pad, -pad));
     }
 
-    // Collect bounding box of all rendered primitives (or non-window spatial nodes if no primitives)
+    // Collect bounding box of all rendered primitives (or non-window spatial nodes if no primitives).
+    // When `crop_marks` is enabled, we use exact `node.rect` bounds (without half-border inflation)
+    // so elements aligned to `(0, 0)` keep exact page edges collinear with the printer crop marks.
+    // When `crop_marks` is disabled and `padding == 0`, include half-border extents so strokes don't clip.
+    let include_half_border = !opts.crop_marks;
     let mut min_x = f64::INFINITY;
     let mut min_y = f64::INFINITY;
     let mut max_x = f64::NEG_INFINITY;
@@ -291,7 +339,9 @@ pub fn compute_logical_geometry(layout: &ResolvedLayout, opts: &DocBlockOptions)
         if !node.is_paint_primitive() && node.name != "PadOut" && node.name != "Box" {
             continue;
         }
-        let half_border = if node.name == "Rect" || node.name == "Image" {
+        let half_border = if !include_half_border {
+            0.0
+        } else if node.name == "Rect" || node.name == "Image" {
             node.properties
                 .get("border_width")
                 .or_else(|| node.properties.get("stroke_width"))
@@ -341,38 +391,91 @@ pub fn compute_logical_geometry(layout: &ResolvedLayout, opts: &DocBlockOptions)
     }
 
     if !found_any {
-        let w = opts.width.unwrap_or(400) + 2 * opts.padding;
-        let h = opts.height.unwrap_or(100) + 2 * opts.padding;
+        let w = opts.width.unwrap_or(400) + 2 * eff_pad;
+        let h = opts.height.unwrap_or(100) + 2 * eff_pad;
         return (w.max(1), h.max(1), (-pad, -pad));
     }
 
     // Determine horizontal geometry
     let (final_w, scroll_x) = if let Some(w) = opts.width {
-        ((w + 2 * opts.padding).max(1), -pad)
+        ((w + 2 * eff_pad).max(1), -pad)
     } else if min_x >= 0.0 && min_x <= 64.0 {
         // Content is positioned near the left origin (0..=64px): preserve origin (0,0) and add symmetric right margin `min_x`
-        let auto_w = (max_x + min_x).ceil().max(1.0) as u32 + 2 * opts.padding;
+        let auto_w = (max_x + min_x).ceil().max(1.0) as u32 + 2 * eff_pad;
         (auto_w, -pad)
     } else {
         // Content has negative coordinates or was centered far inside the default window: crop around [min_x..max_x]
-        let content_w = (max_x - min_x).ceil().max(1.0) as u32 + 2 * opts.padding;
+        let content_w = (max_x - min_x).ceil().max(1.0) as u32 + 2 * eff_pad;
         (content_w, min_x - pad)
     };
 
     // Determine vertical geometry
     let (final_h, scroll_y) = if let Some(h) = opts.height {
-        ((h + 2 * opts.padding).max(1), -pad)
+        ((h + 2 * eff_pad).max(1), -pad)
     } else if min_y >= 0.0 && min_y <= 64.0 {
         // Content is positioned near the top origin (0..=64px): preserve origin (0,0) and add symmetric bottom margin `min_y`
-        let auto_h = (max_y + min_y).ceil().max(1.0) as u32 + 2 * opts.padding;
+        let auto_h = (max_y + min_y).ceil().max(1.0) as u32 + 2 * eff_pad;
         (auto_h, -pad)
     } else {
         // Content has negative coordinates or was centered far inside the default window: crop around [min_y..max_y]
-        let content_h = (max_y - min_y).ceil().max(1.0) as u32 + 2 * opts.padding;
+        let content_h = (max_y - min_y).ceil().max(1.0) as u32 + 2 * eff_pad;
         (content_h, min_y - pad)
     };
 
     (final_w, final_h, (scroll_x, scroll_y))
+}
+
+/// Appends printer crop marks to a scaled `vello::Scene` outside the page rectangle
+/// `[padding, padding] .. [logical_w - padding, logical_h - padding]`.
+///
+/// The 8 short line segments (2 per corner) align collinearly with the four edges of the page.
+pub fn append_crop_marks(
+    scene: &mut Scene,
+    logical_w: u32,
+    logical_h: u32,
+    padding: u32,
+    scale_factor: f64,
+) {
+    let pad = padding as f64;
+    let left = pad;
+    let top = pad;
+    let right = (logical_w as f64) - pad;
+    let bottom = (logical_h as f64) - pad;
+
+    if right <= left || bottom <= top {
+        return;
+    }
+
+    let gap = CROP_MARK_GAP;
+    let len = CROP_MARK_LENGTH;
+
+    let lines = [
+        // Top-left corner
+        Line::new((left, top - gap - len), (left, top - gap)),
+        Line::new((left - gap - len, top), (left - gap, top)),
+        // Top-right corner
+        Line::new((right, top - gap - len), (right, top - gap)),
+        Line::new((right + gap, top), (right + gap + len, top)),
+        // Bottom-left corner
+        Line::new((left, bottom + gap), (left, bottom + gap + len)),
+        Line::new((left - gap - len, bottom), (left - gap, bottom)),
+        // Bottom-right corner
+        Line::new((right, bottom + gap), (right, bottom + gap + len)),
+        Line::new((right + gap, bottom), (right + gap + len, bottom)),
+    ];
+
+    let scale = if scale_factor > 0.0 {
+        scale_factor
+    } else {
+        1.0
+    };
+    let transform = Affine::scale(scale);
+    let stroke = Stroke::new(CROP_MARK_STROKE_WIDTH).with_caps(Cap::Butt);
+    let brush = Brush::Solid(CROP_MARK_COLOR);
+
+    for line in &lines {
+        scene.stroke(&stroke, transform, &brush, None, line);
+    }
 }
 
 /// Computes the physical render viewport `(width, height)` (scaled by `opts.scale_factor`) and `scroll_offset`
@@ -820,8 +923,18 @@ pub fn compile_markdown_str(
                 }
                 let headless = renderer.as_mut().unwrap();
                 headless.clear_caches();
+                let mut scene = headless.build_layout_scene(&layout, &scene_options);
+                if opts.crop_marks {
+                    append_crop_marks(
+                        &mut scene,
+                        logical_w,
+                        logical_h,
+                        opts.effective_padding(),
+                        opts.scale_factor,
+                    );
+                }
                 headless
-                    .render_layout_to_file(&layout, render_w, render_h, &scene_options, &image_path)
+                    .render_scene_to_file(&scene, render_w, render_h, opts.scale_factor, &image_path)
                     .map_err(|e| {
                         format!(
                             "{}:{}: Render error in ```dt render block: {e}",
@@ -943,10 +1056,37 @@ mod tests {
         assert_eq!(rendered.width, Some(480));
         assert_eq!(rendered.height, Some(200));
         assert_eq!(rendered.padding, 12);
+        assert!(rendered.crop_marks);
+        assert_eq!(rendered.effective_padding(), CROP_MARK_PADDING);
         assert_eq!(rendered.scale_factor, 2.0);
         assert_eq!(rendered.layout, DocBlockLayout::SideBySide);
         assert_eq!(rendered.name.as_deref(), Some("hero"));
         assert_eq!(rendered.alt.as_deref(), Some("Hero Card"));
+
+        let no_crops = DocBlockOptions::parse_info_string(
+            "dt render hide-code no-crop-marks padding=16px",
+        )
+        .unwrap()
+        .unwrap();
+        assert!(!no_crops.crop_marks);
+        assert_eq!(no_crops.padding, 16);
+        assert_eq!(no_crops.effective_padding(), 16);
+
+        let kv_crops = DocBlockOptions::parse_info_string(
+            "dt render crop-marks=false padding=24",
+        )
+        .unwrap()
+        .unwrap();
+        assert!(!kv_crops.crop_marks);
+        assert_eq!(kv_crops.effective_padding(), 24);
+
+        let large_pad_crops = DocBlockOptions::parse_info_string(
+            "dt render crop-marks=true padding=32",
+        )
+        .unwrap()
+        .unwrap();
+        assert!(large_pad_crops.crop_marks);
+        assert_eq!(large_pad_crops.effective_padding(), 32);
     }
 
     #[test]
@@ -970,25 +1110,38 @@ mod tests {
     fn test_compute_render_geometry_autosize() {
         use crate::compiler::evaluate_document;
 
-        // 1. Element with x: 20px, y: 15px, width: 100px, height: 50px -> auto-sizes with symmetric margin to 140x80 logical (280x160 physical at 2x default scale)
+        let pad = CROP_MARK_PADDING;
+        let pad_f = pad as f64;
+
+        // 1. Default crop-marks enabled: element at (20, 15, 100x50) ->
+        //    page is 140x80 plus 2*CROP_MARK_PADDING on each axis.
         let doc = parse_document(r#"\Rect(x: 20px, y: 15px, width: 100px, height: 50px, color: #3b82f6)"#).unwrap();
         let layout = evaluate_document(&doc).unwrap();
         let opts = DocBlockOptions::parse_info_string("dt render").unwrap().unwrap();
         let (lw, lh, scroll) = compute_logical_geometry(&layout, &opts);
         let (w, h, _) = compute_render_geometry(&layout, &opts);
-        assert_eq!((lw, lh), (140, 80));
-        assert_eq!((w, h), (280, 160));
-        assert_eq!(scroll, (0.0, 0.0));
+        assert_eq!((lw, lh), (140 + 2 * pad, 80 + 2 * pad));
+        assert_eq!((w, h), ((140 + 2 * pad) * 2, (80 + 2 * pad) * 2));
+        assert_eq!(scroll, (-pad_f, -pad_f));
 
-        // 2. Element at origin (0, 0) with padding=16 -> shifts by (-16, -16) and adds 32px to logical dimensions (132x82 logical, 264x164 physical)
-        let doc2 = parse_document(r#"\Rect(x: 0, y: 0, width: 100px, height: 50px, color: #3b82f6)"#).unwrap();
+        // 2. Bordered element at origin (0, 0) with crop marks keeps exact page bounds (100x50)
+        let doc2 = parse_document(
+            r#"\Rect(x: 0, y: 0, width: 100px, height: 50px, color: #ffffff, border_color: #cbd5e1, border_width: 1px)"#,
+        )
+        .unwrap();
         let layout2 = evaluate_document(&doc2).unwrap();
-        let opts2 = DocBlockOptions::parse_info_string("dt render padding=16").unwrap().unwrap();
+        let opts2 = DocBlockOptions::parse_info_string("dt render").unwrap().unwrap();
         let (lw2, lh2, scroll2) = compute_logical_geometry(&layout2, &opts2);
         let (w2, h2, _) = compute_render_geometry(&layout2, &opts2);
-        assert_eq!((lw2, lh2), (132, 82));
-        assert_eq!((w2, h2), (264, 164));
-        assert_eq!(scroll2, (-16.0, -16.0));
+        assert_eq!((lw2, lh2), (100 + 2 * pad, 50 + 2 * pad));
+        assert_eq!((w2, h2), ((100 + 2 * pad) * 2, (50 + 2 * pad) * 2));
+        assert_eq!(scroll2, (-pad_f, -pad_f));
+
+        // 3. With `no-crop-marks padding=16`, uses exact requested padding (16px) without crop-mark floor
+        let opts3 = DocBlockOptions::parse_info_string("dt render no-crop-marks padding=16").unwrap().unwrap();
+        let (lw3, lh3, scroll3) = compute_logical_geometry(&layout, &opts3);
+        assert_eq!((lw3, lh3), (172, 112));
+        assert_eq!(scroll3, (-16.0, -16.0));
     }
 
     #[test]
