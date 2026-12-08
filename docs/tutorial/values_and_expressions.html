@@ -706,14 +706,13 @@
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#distance-units" data-target="distance-units">Distance Units</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#duration-units" data-target="duration-units">Duration Units</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#dimensional-arithmetic-rules" data-target="dimensional-arithmetic-rules">Dimensional Arithmetic Rules</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#converting-units--types" data-target="converting-units--types">Converting Units &amp; Types</a></li>
-      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#strict-compile-time-typing---vs-" data-target="strict-compile-time-typing---vs-">Strict Compile-Time Typing &amp; : vs. =</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#property-declarations-and-strict-typing" data-target="property-declarations-and-strict-typing">Property Declarations and Strict Typing</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#operators--value-expressions" data-target="operators--value-expressions">Operators &amp; Value Expressions</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#compile-time-ternary-specialization" data-target="compile-time-ternary-specialization">Compile-Time Ternary Specialization</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#ternary-expressions--sibling-existence-checks" data-target="ternary-expressions--sibling-existence-checks">Ternary Expressions &amp; Sibling Existence Checks</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#enumerations-enum--value-match-expressions" data-target="enumerations-enum--value-match-expressions">Enumerations (\Enum) &amp; Value match Expressions</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#boolean-guard-match" data-target="boolean-guard-match">Boolean Guard match</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#built-in-functions--formatting" data-target="built-in-functions--formatting">Built-in Functions &amp; Formatting</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#scalar-math-functions" data-target="scalar-math-functions">Scalar Math Functions</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#math-functions" data-target="math-functions">Math Functions</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#number-formatting--string-concatenation" data-target="number-formatting--string-concatenation">Number Formatting &amp; String Concatenation</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#child-collection-aggregates" data-target="child-collection-aggregates">Child Collection Aggregates</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#font--text-measurement-functions" data-target="font--text-measurement-functions">Font &amp; Text Measurement Functions</a></li>
@@ -740,14 +739,13 @@
     <li class="dt-inline-toc-depth-1"><a href="#distance-units">Distance Units</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#duration-units">Duration Units</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#dimensional-arithmetic-rules">Dimensional Arithmetic Rules</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#converting-units--types">Converting Units &amp; Types</a></li>
-    <li class="dt-inline-toc-depth-0"><a href="#strict-compile-time-typing---vs-">Strict Compile-Time Typing &amp; : vs. =</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#property-declarations-and-strict-typing">Property Declarations and Strict Typing</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#operators--value-expressions">Operators &amp; Value Expressions</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#compile-time-ternary-specialization">Compile-Time Ternary Specialization</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#ternary-expressions--sibling-existence-checks">Ternary Expressions &amp; Sibling Existence Checks</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#enumerations-enum--value-match-expressions">Enumerations (\Enum) &amp; Value match Expressions</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#boolean-guard-match">Boolean Guard match</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#built-in-functions--formatting">Built-in Functions &amp; Formatting</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#scalar-math-functions">Scalar Math Functions</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#math-functions">Math Functions</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#number-formatting--string-concatenation">Number Formatting &amp; String Concatenation</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#child-collection-aggregates">Child Collection Aggregates</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#font--text-measurement-functions">Font &amp; Text Measurement Functions</a></li>
@@ -760,7 +758,7 @@
   </ul>
 </nav>
 <p>In the <a href="intro.html">Introduction</a>, we saw how DirectedType models a document as a tree of components whose properties are wired together into a single-pass DAG. Every edge in that DAG is an expression.</p>
-<p>This chapter covers the building blocks of those expressions: DirectedType's static type system, physical and screen units, dimensional analysis, operators, enums, value <code>match</code> expressions, built-in functions, scoping rules, and compile-time assertions.</p>
+<p>This chapter covers the building blocks of those expressions: DirectedType's static type system, units and dimensional analysis, operators, enums, value <code>match</code> expressions, built-in functions, scoping rules, and compile-time assertions.</p>
 <h2 id="comments">Comments<a class="dt-anchor" href="#comments" aria-label="Link to section">#</a></h2>
 <p>DirectedType supports both single-line (<code>//</code>) and multi-line (<code>/* ... */</code>) comments anywhere whitespace is allowed:</p>
 <div class="dt-code-block">
@@ -786,7 +784,8 @@
 <tr><td style="text-align:left"><code>Color</code></td><td style="text-align:left">Hex literal (<code>#RGB</code>, <code>#RGBA</code>, <code>#RRGGBB</code>, <code>#RRGGBBAA</code>) or color function</td><td style="text-align:left"><code>#1e293b</code>, <code>#3b82f680</code>, <code>rgba(59, 130, 246, 0.5)</code></td></tr>
 </tbody>
 </table></div>
-<p>DirectedType also includes higher-level types that are covered in later chapters: <code>Path</code> (file paths for assets), <code>\Enum</code> types (introduced below), <code>Expr</code> (reusable expressions passed as properties), <code>Handler</code> (event callbacks), <code>Timer</code> / <code>IndefiniteTimer</code> (animation clocks), <code>ViewPort</code>, and references to instantiated component nodes (<code>Font</code>, <code>Clip</code>, <code>Box</code>, or any custom <code>\Component</code>).</p>
+<p>DirectedType also includes higher-level types that are covered in later chapters: <code>Path</code> (file paths for assets), <code>\Enum</code> types (introduced below), <code>Expr</code> (reusable expressions passed as properties), <code>Handler</code> (event callbacks), <code>Timer</code> / <code>IndefiniteTimer</code> (animation clocks), <code>ViewPort</code>, and references to instantiated component nodes (<code>Font</code>, <code>Clip</code>, or any custom <code>\Component</code>).</p>
+<p>To convert explicitly between scalar numbers (<code>Integer</code> and <code>Float</code>), use <code>.to_float()</code> (alias <code>.to_number()</code>) or <code>.to_integer()</code>—both can also be called as standalone functions (<code>to_float(n)</code>, <code>to_integer(x)</code>).</p>
 <h3 id="colors">Colors<a class="dt-anchor" href="#colors" aria-label="Link to section">#</a></h3>
 <p>Colors can be written as 3-, 4-, 6-, or 8-digit hex literals (where the 4th digit or last two digits specify alpha transparency), or constructed dynamically with <code>rgb</code>, <code>rgba</code>, <code>hsl</code>, and <code>hsla</code>:</p>
 <div class="dt-table-wrap"><table>
@@ -833,22 +832,40 @@
 <figure class="dt-figure"><img src="images/values_and_expressions/example_1.png" alt="Example 1" width="292" height="72"></figure>
 <h2 id="units--dimensional-analysis">Units &amp; Dimensional Analysis<a class="dt-anchor" href="#units--dimensional-analysis" aria-label="Link to section">#</a></h2>
 <h3 id="distance-units">Distance Units<a class="dt-anchor" href="#distance-units" aria-label="Link to section">#</a></h3>
-<p>DirectedType distinguishes between logical screen pixels, font-relative units, and physical print units:</p>
+<p>Distance literals come in two kinds: <strong>absolute</strong> units (<code>px</code>, <code>pt</code>, <code>pc</code>, <code>in</code>, <code>mm</code>, <code>cm</code>) and <strong>font-relative</strong> units (<code>em</code>):</p>
 <div class="dt-table-wrap"><table>
 <thead>
-<tr><th style="text-align:left">Unit</th><th style="text-align:left">Category</th><th style="text-align:left">Definition</th></tr>
+<tr><th style="text-align:left">Unit</th><th style="text-align:left">Kind</th><th style="text-align:left">Definition</th></tr>
 </thead>
 <tbody>
-<tr><td style="text-align:left"><code>px</code></td><td style="text-align:left">Screen / Logical</td><td style="text-align:left">1 device-independent pixel (scaled by display DPI/scale factor at render time)</td></tr>
+<tr><td style="text-align:left"><code>px</code></td><td style="text-align:left">Absolute (logical)</td><td style="text-align:left">1 device-independent pixel (scaled by the display's scale factor at render time)</td></tr>
+<tr><td style="text-align:left"><code>pt</code></td><td style="text-align:left">Absolute</td><td style="text-align:left">1/72 of an inch (PostScript point)</td></tr>
+<tr><td style="text-align:left"><code>pc</code></td><td style="text-align:left">Absolute</td><td style="text-align:left">1 pica = <code>12pt</code> = 1/6 of an inch</td></tr>
+<tr><td style="text-align:left"><code>in</code></td><td style="text-align:left">Absolute</td><td style="text-align:left">1 inch = <code>72pt</code> (<code>96px</code> at the default <code>96</code> DPI)</td></tr>
+<tr><td style="text-align:left"><code>mm</code></td><td style="text-align:left">Absolute</td><td style="text-align:left">1 millimeter = <code>72 / 25.4 pt</code></td></tr>
+<tr><td style="text-align:left"><code>cm</code></td><td style="text-align:left">Absolute</td><td style="text-align:left">1 centimeter = <code>10mm</code> = <code>72 / 2.54 pt</code></td></tr>
 <tr><td style="text-align:left"><code>em</code></td><td style="text-align:left">Font-relative</td><td style="text-align:left">Equal to the current ambient <code>font.size</code> (requires an <code>env font</code> in scope)</td></tr>
-<tr><td style="text-align:left"><code>pt</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1/72 of an inch (PostScript point), scaled via <code>window.dpi</code></td></tr>
-<tr><td style="text-align:left"><code>pc</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1 pica = <code>12pt</code> = 1/6 of an inch</td></tr>
-<tr><td style="text-align:left"><code>in</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1 inch = <code>72pt</code> (<code>96px</code> at the default <code>96</code> DPI)</td></tr>
-<tr><td style="text-align:left"><code>mm</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1 millimeter = <code>72 / 25.4 pt</code></td></tr>
-<tr><td style="text-align:left"><code>cm</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1 centimeter = <code>10mm</code> = <code>72 / 2.54 pt</code></td></tr>
 </tbody>
 </table></div>
-<p>All distance units normalize to the same <code>Distance</code> type, so you can freely mix <code>1in - 16px</code> or <code>12pt + 0.5em</code> in a single expression.</p>
+<p>Any of these units can be used for either screen or print output—a DPI conversion (<code>window.dpi</code>, defaulting to <code>96</code>) is always available to convert between physical units (<code>pt</code>, <code>pc</code>, <code>in</code>, <code>mm</code>, <code>cm</code>) and logical pixels (<code>px</code>). On high-DPI screens, logical pixels are then scaled automatically by the display's scale factor (for example, <code>2.0</code> on a Retina display) at render time.</p>
+<p>Under the hood, all <code>Distance</code> values are stored in a single 64-bit floating-point representation (in logical pixels), so units can be mixed freely in the same expression—such as <code>1in - 16px</code> or <code>12pt + 0.5em</code>.</p>
+<p>To extract the numeric <code>Float</code> value of a <code>Distance</code> in a specific unit—for example, to format a label or pass a unitless value to a math function—use the built-in conversion methods (or their standalone function equivalents <code>to_px(d)</code>, <code>to_pt(d)</code>, etc.):</p>
+<ul>
+  <li><code>.to_px()</code>, <code>.to_pt()</code>, <code>.to_in()</code>, <code>.to_pc()</code>, <code>.to_mm()</code>, <code>.to_cm()</code></li>
+</ul>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+<span class="tok-keyword">\let</span> bar_w = <span class="tok-number">2in</span>;
+
+<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: bar_w, <span class="tok-prop">height</span>: <span class="tok-number">28px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e0f2fe"></span>#e0f2fe</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0284c7"></span>#0284c7</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+<span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(
+    <span class="tok-prop">x</span>: (bar_w - lbl.width) / <span class="tok-number">2</span>,
+    <span class="tok-prop">y</span>: (<span class="tok-number">28px</span> - lbl.height) / <span class="tok-number">2</span>,
+    <span class="tok-prop">text</span>: bar_w.to_in().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;in = &quot;</span> + bar_w.to_px().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;px = &quot;</span> + bar_w.to_pt().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;pt&quot;</span>
+)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_2.png" alt="Example 2" width="228" height="64"></figure>
 <h3 id="duration-units">Duration Units<a class="dt-anchor" href="#duration-units" aria-label="Link to section">#</a></h3>
 <p>Time intervals have their own <code>Duration</code> type with two units:</p>
 <ul>
@@ -856,6 +873,7 @@
   <li><code>ms</code> — milliseconds (up to 3 decimal places, exact microsecond precision)</li>
 </ul>
 <p>Duration literals reject scientific notation and extra fractional digits beyond microsecond resolution so timing math stays deterministic across platforms.</p>
+<p>To extract the numeric <code>Float</code> value of a <code>Duration</code>, use <code>.to_seconds()</code> or <code>.to_ms()</code>.</p>
 <h3 id="dimensional-arithmetic-rules">Dimensional Arithmetic Rules<a class="dt-anchor" href="#dimensional-arithmetic-rules" aria-label="Link to section">#</a></h3>
 <p>The compiler checks physical dimensions at compile time, catching unit mistakes before layout ever runs:</p>
 <div class="dt-table-wrap"><table>
@@ -893,47 +911,23 @@
 <span class="tok-keyword">\let</span> <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = box_area / <span class="tok-number">80px</span>;       <span class="tok-comment">// 45px</span>
 <span class="tok-keyword">\let</span> <span class="tok-prop">aspect</span>: <span class="tok-type">Float</span> = <span class="tok-number">120px</span> / <span class="tok-number">30px</span>;             <span class="tok-comment">// 4.0</span></code></pre>
 </div>
-<h3 id="converting-units--types">Converting Units &amp; Types<a class="dt-anchor" href="#converting-units--types" aria-label="Link to section">#</a></h3>
-<p>When you need the raw numeric <code>Float</code> value of a <code>Distance</code> or <code>Duration</code> in a specific unit—for instance, to format a label or pass a number to a math function—use the built-in conversion methods (which can also be called as standalone functions):</p>
-<ul>
-  <li><strong>Distance to <code>Float</code>:</strong> <code>.to_px()</code>, <code>.to_pt()</code>, <code>.to_in()</code>, <code>.to_pc()</code>, <code>.to_mm()</code>, <code>.to_cm()</code> (or <code>to_px(d)</code>, <code>to_pt(d)</code>, etc.)</li>
-  <li><strong>Duration to <code>Float</code>:</strong> <code>.to_seconds()</code>, <code>.to_ms()</code></li>
-  <li><strong>Scalar casts:</strong> <code>.to_float()</code> (alias <code>.to_number()</code>), <code>.to_integer()</code></li>
-</ul>
-<div class="dt-code-block">
-  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
-<span class="tok-keyword">\let</span> bar_w = <span class="tok-number">2in</span>;
-
-<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: bar_w, <span class="tok-prop">height</span>: <span class="tok-number">28px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e0f2fe"></span>#e0f2fe</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0284c7"></span>#0284c7</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
-<span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(
-    <span class="tok-prop">x</span>: (bar_w - lbl.width) / <span class="tok-number">2</span>,
-    <span class="tok-prop">y</span>: (<span class="tok-number">28px</span> - lbl.height) / <span class="tok-number">2</span>,
-    <span class="tok-prop">text</span>: bar_w.to_in().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;in = &quot;</span> + bar_w.to_px().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;px = &quot;</span> + bar_w.to_pt().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;pt&quot;</span>
-)</code></pre>
-</div>
-<figure class="dt-figure"><img src="images/values_and_expressions/example_2.png" alt="Example 2" width="228" height="64"></figure>
-<h2 id="strict-compile-time-typing---vs-">Strict Compile-Time Typing &amp; <code>:</code> vs. <code>=</code><a class="dt-anchor" href="#strict-compile-time-typing---vs-" aria-label="Link to section">#</a></h2>
-<p>DirectedType uses a consistent punctuation convention to separate <strong>types and port bindings</strong> from <strong>assignments and defaults</strong>:</p>
-<ul>
-  <li><strong><code>:</code> (colon)</strong> is used for <strong>type annotations</strong> (<code>name: Type</code>) and <strong>binding ports</strong> when instantiating a component or configuring <code>\Children</code> (<code>\Rect(x: 0, y: 0)</code>).</li>
-  <li><strong><code>=</code> (equals)</strong> is used for <strong>default values and assignments</strong> (<code>= expr</code>).</li>
-</ul>
+<h2 id="property-declarations-and-strict-typing">Property Declarations and Strict Typing<a class="dt-anchor" href="#property-declarations-and-strict-typing" aria-label="Link to section">#</a></h2>
+<p>Every property in DirectedType's DAG has a single static type verified at compile time. Properties that form an external interface—<code>\Component</code> parameters and <code>\state</code> properties—always require an explicit type annotation so callers and external application code have a fixed contract. Internal declarations (<code>\let</code>, <code>\alias</code>, and <code>\env</code>) can omit the type annotation and let the compiler infer it from the assigned expression.</p>
 <div class="dt-table-wrap"><table>
 <thead>
-<tr><th style="text-align:left">Construct</th><th style="text-align:left">Syntax</th><th style="text-align:left">Type Annotation</th></tr>
+<tr><th style="text-align:left">Declaration</th><th style="text-align:left">Allowable Syntax</th><th style="text-align:left">Type Annotation</th></tr>
 </thead>
 <tbody>
-<tr><td style="text-align:left"><code>\Component</code> parameter</td><td style="text-align:left"><code>name: Type</code> or <code>name: Type = expr</code></td><td style="text-align:left"><strong>Required</strong></td></tr>
-<tr><td style="text-align:left"><code>\Component</code> env parameter</td><td style="text-align:left"><code>env name: Type</code> or <code>env name: Type = expr</code></td><td style="text-align:left"><strong>Required</strong></td></tr>
-<tr><td style="text-align:left"><code>\state</code> declaration</td><td style="text-align:left"><code>\state name: Type = expr;</code></td><td style="text-align:left"><strong>Required</strong> (both type and initial value)</td></tr>
-<tr><td style="text-align:left"><code>\let</code> declaration</td><td style="text-align:left"><code>\let name: Type = expr;</code> or <code>\let name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
-<tr><td style="text-align:left"><code>\alias</code> declaration</td><td style="text-align:left"><code>\alias name: Type = expr;</code> or <code>\alias name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
-<tr><td style="text-align:left"><code>\env</code> declaration</td><td style="text-align:left"><code>\env name: Type = expr;</code> or <code>\env name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
-<tr><td style="text-align:left">Port argument</td><td style="text-align:left"><code>port: expr</code> or shorthand <code>port</code></td><td style="text-align:left">Checked against target port's type</td></tr>
+<tr><td style="text-align:left"><code>\Component</code> parameter</td><td style="text-align:left"><code>name: Type</code><br><code>name: Type = expr</code></td><td style="text-align:left"><strong>Required</strong></td></tr>
+<tr><td style="text-align:left"><code>\Component</code> env parameter</td><td style="text-align:left"><code>env name: Type</code><br><code>env name: Type = expr</code></td><td style="text-align:left"><strong>Required</strong></td></tr>
+<tr><td style="text-align:left"><code>\state</code></td><td style="text-align:left"><code>\state name: Type = expr;</code></td><td style="text-align:left"><strong>Required</strong> (type and initial value)</td></tr>
+<tr><td style="text-align:left"><code>\let</code></td><td style="text-align:left"><code>\let name: Type = expr;</code><br><code>\let name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
+<tr><td style="text-align:left"><code>\alias</code></td><td style="text-align:left"><code>\alias name: Type = expr;</code><br><code>\alias name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
+<tr><td style="text-align:left"><code>\env</code></td><td style="text-align:left"><code>\env name: Type = expr;</code><br><code>\env name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
 </tbody>
 </table></div>
-<p>When a local variable or parameter has the same name as a port you are passing it to, you can use <strong>property shorthand</strong>: <code>\Rect(x, y, width, height, color)</code> is equivalent to <code>\Rect(x: x, y: y, width: width, height: height, color: color)</code>.</p>
+<p>When instantiating a component or configuring <code>\Children</code>, you pass values into its ports using <code>port: expr</code> (checked against the target port's declared type). If a variable or parameter in scope already has the same name as the port, you can use <strong>property shorthand</strong>: <code>\Rect(x, y, width, height, color)</code> is equivalent to <code>\Rect(x: x, y: y, width: width, height: height, color: color)</code>.</p>
+<p>Notice the uniform punctuation rule across both declarations and instantiations: <code>:</code> introduces a type annotation or binds a port argument, while <code>=</code> assigns a value or default expression.</p>
 <h2 id="operators--value-expressions">Operators &amp; Value Expressions<a class="dt-anchor" href="#operators--value-expressions" aria-label="Link to section">#</a></h2>
 <p>Operators follow standard mathematical precedence, from highest (<code>1</code>) to lowest (<code>10</code>):</p>
 <div class="dt-table-wrap"><table>
@@ -953,9 +947,9 @@
 <tr><td style="text-align:center">10</td><td style="text-align:left"><code>cond ? then_expr : else_expr</code></td><td style="text-align:left">Conditional ternary expression</td><td style="text-align:center">Right-to-left</td></tr>
 </tbody>
 </table></div>
-<h3 id="compile-time-ternary-specialization">Compile-Time Ternary Specialization<a class="dt-anchor" href="#compile-time-ternary-specialization" aria-label="Link to section">#</a></h3>
-<p>When the condition of a ternary expression <code>cond ? a : b</code> can be decided during expansion—such as checking whether <code>prev</code> or <code>next</code> exists, checking <code>children.len &gt; 0</code>, or comparing a compile-time enum parameter—the compiler evaluates the condition statically and <strong>prunes the untaken branch</strong> before constructing the DAG.</p>
-<p>This is why sibling recurrence expressions like <code>prev ? prev.bottom + gap : top</code> work safely on the first child: for child <code>0</code>, <code>prev</code> does not exist, so the compiler drops <code>prev.bottom + gap</code> entirely instead of failing on a missing node or introducing a spurious dependency edge.</p>
+<h3 id="ternary-expressions--sibling-existence-checks">Ternary Expressions &amp; Sibling Existence Checks<a class="dt-anchor" href="#ternary-expressions--sibling-existence-checks" aria-label="Link to section">#</a></h3>
+<p>For ordinary ternary expressions <code>cond ? a : b</code>, both <code>a</code> and <code>b</code> remain in the dependency graph and are evaluated according to <code>cond</code> at runtime.</p>
+<p>The one special case is <strong>existence checks</strong> on optional siblings (<code>prev</code> and <code>next</code>). Because the compiler knows during expansion whether a child has a previous or next sibling, <code>prev ? prev.bottom + gap : top</code> resolves statically for each child: child <code>0</code> takes <code>top</code> and drops <code>prev.bottom + gap</code> so it never tries to read from a nonexistent node.</p>
 <h2 id="enumerations-enum--value-match-expressions">Enumerations (<code>\Enum</code>) &amp; Value <code>match</code> Expressions<a class="dt-anchor" href="#enumerations-enum--value-match-expressions" aria-label="Link to section">#</a></h2>
 <p>Rather than passing raw strings or magic integers for discrete options (like alignment, severity levels, or button sizes), you can declare a strongly-typed enumeration with <code>\Enum</code>:</p>
 <div class="dt-code-block">
@@ -966,7 +960,8 @@
     VariantC,
 }</code></pre>
 </div>
-<p>Enum variants are referenced with dot syntax (<code>BadgeTone.Info</code>), and matched using a value <code>match</code> expression. Inside a <code>match</code> on an enum value, you can write either bare variant names (<code>Info</code>) or qualified names (<code>BadgeTone.Info</code>), combine multiple variants with <code>|</code>, and use <code>_</code> as a catch-all wildcard:</p>
+<p>Enum variants are referenced with dot syntax, such as <code>BadgeTone.Info</code>.</p>
+<p>To branch on an enum (or any value) and produce a computed result, DirectedType provides a <strong>value <code>match</code></strong> expression—an expression that evaluates its matching arm and returns a value or expression. Inside a <code>match</code> on an enum, you can write either bare variant names (<code>Info</code>) or qualified names (<code>BadgeTone.Info</code>), combine multiple variants with <code>|</code>, and use <code>_</code> as a catch-all wildcard:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-component">\Enum</span> BadgeTone {
@@ -1025,31 +1020,51 @@
 }</code></pre>
 </div>
 <blockquote>
-<p><strong>Note:</strong> Value <code>match</code> selects a <em>property value</em> (like a <code>Color</code>, <code>Distance</code>, or <code>String</code>). DirectedType also has a <em>structural</em> <code>\match</code> (with a leading backslash) for swapping entire DOM subtrees—covered in the Structural Switches chapter.</p>
+<p><strong>Note:</strong> Value <code>match</code> (no backslash) returns a value or expression, whereas structural <code>\match</code> (with a leading backslash) provides DOM elements—covered in the Structural Switches chapter.</p>
 </blockquote>
 <h2 id="built-in-functions--formatting">Built-in Functions &amp; Formatting<a class="dt-anchor" href="#built-in-functions--formatting" aria-label="Link to section">#</a></h2>
 <p>DirectedType includes a set of built-in functions available everywhere without any <code>\use</code> import.</p>
-<h3 id="scalar-math-functions">Scalar Math Functions<a class="dt-anchor" href="#scalar-math-functions" aria-label="Link to section">#</a></h3>
+<h3 id="math-functions">Math Functions<a class="dt-anchor" href="#math-functions" aria-label="Link to section">#</a></h3>
+<p>Math functions fall into two groups based on how they interact with units and dimensions:</p>
+<ol>
+  <li><strong>Unit-invariant functions</strong> work on dimensional types (<code>Distance</code>, <code>Area</code>, <code>Duration</code>) as well as <code>Float</code>/<code>Integer</code>, because their mathematical result does not depend on which unit you measure in:</li>
+</ol>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Function</th><th style="text-align:left">Accepted Types</th><th style="text-align:left">Return Type</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>min(a, b, ...)</code></td><td style="text-align:left">Matching <code>Distance</code>, <code>Area</code>, <code>Duration</code>, <code>Float</code>, or <code>Integer</code></td><td style="text-align:left">Same as inputs</td><td style="text-align:left">Smallest argument</td></tr>
+<tr><td style="text-align:left"><code>max(a, b, ...)</code></td><td style="text-align:left">Matching numeric/dimensional type</td><td style="text-align:left">Same as inputs</td><td style="text-align:left">Largest argument</td></tr>
+<tr><td style="text-align:left"><code>sum(a, b, ...)</code></td><td style="text-align:left">Matching numeric/dimensional type</td><td style="text-align:left">Same as inputs</td><td style="text-align:left">Sum of all arguments</td></tr>
+<tr><td style="text-align:left"><code>clamp(val, lo, hi)</code></td><td style="text-align:left">Matching numeric/dimensional type</td><td style="text-align:left">Same as inputs</td><td style="text-align:left">Clamps <code>val</code> into <code>[lo, hi]</code></td></tr>
+<tr><td style="text-align:left"><code>abs(val)</code></td><td style="text-align:left">Any numeric/dimensional type</td><td style="text-align:left">Same as input</td><td style="text-align:left">Absolute value</td></tr>
+<tr><td style="text-align:left"><code>hypot(a, b)</code></td><td style="text-align:left"><code>Distance</code> or <code>Float</code>/<code>Integer</code></td><td style="text-align:left"><code>Distance</code> (for <code>Distance</code>) / <code>Float</code></td><td style="text-align:left">Euclidean hypotenuse <code>√(a² + b²)</code></td></tr>
+<tr><td style="text-align:left"><code>sqrt(val)</code></td><td style="text-align:left"><code>Area</code> or <code>Float</code>/<code>Integer</code></td><td style="text-align:left"><code>Distance</code> (for <code>Area</code>) / <code>Float</code></td><td style="text-align:left">Square root (<code>sqrt(Area)</code> yields <code>Distance</code>)</td></tr>
+</tbody>
+</table></div>
+<ol>
+  <li><strong>Unitless <code>Float</code> functions</strong> accept only unitless <code>Float</code> (or <code>Integer</code>) scalars and reject <code>Distance</code>, <code>Area</code>, and <code>Duration</code> at compile time. Because rounding a physical length depends on which unit you want to round to, <code>round</code>, <code>floor</code>, and <code>ceil</code> belong here as well:</li>
+</ol>
 <div class="dt-table-wrap"><table>
 <thead>
 <tr><th style="text-align:left">Function</th><th style="text-align:left">Return Type</th><th style="text-align:left">Description</th></tr>
 </thead>
 <tbody>
-<tr><td style="text-align:left"><code>min(a, b, ...)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Smallest of one or more <code>Distance</code>, <code>Area</code>, <code>Duration</code>, <code>Float</code>, or <code>Integer</code> values</td></tr>
-<tr><td style="text-align:left"><code>max(a, b, ...)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Largest of one or more matching values</td></tr>
-<tr><td style="text-align:left"><code>sum(a, b, ...)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Sum of all arguments</td></tr>
-<tr><td style="text-align:left"><code>clamp(val, lo, hi)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Clamps <code>val</code> into the inclusive range <code>[lo, hi]</code></td></tr>
-<tr><td style="text-align:left"><code>abs(val)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Absolute value</td></tr>
-<tr><td style="text-align:left"><code>round(val)</code></td><td style="text-align:left"><code>Distance</code> / <code>Area</code> / <code>Integer</code></td><td style="text-align:left">Rounds to nearest whole unit or integer</td></tr>
-<tr><td style="text-align:left"><code>floor(val)</code></td><td style="text-align:left"><code>Distance</code> / <code>Area</code> / <code>Integer</code></td><td style="text-align:left">Rounds down toward negative infinity</td></tr>
-<tr><td style="text-align:left"><code>ceil(val)</code></td><td style="text-align:left"><code>Distance</code> / <code>Area</code> / <code>Integer</code></td><td style="text-align:left">Rounds up toward positive infinity</td></tr>
-<tr><td style="text-align:left"><code>sqrt(val)</code></td><td style="text-align:left"><code>Distance</code> (for <code>Area</code>) / <code>Float</code></td><td style="text-align:left">Square root (<code>sqrt(Area)</code> returns a <code>Distance</code>)</td></tr>
-<tr><td style="text-align:left"><code>hypot(a, b)</code></td><td style="text-align:left"><code>Distance</code> (if either is <code>Distance</code>) / <code>Float</code></td><td style="text-align:left">Euclidean hypotenuse <code>√(a² + b²)</code></td></tr>
+<tr><td style="text-align:left"><code>round(val)</code></td><td style="text-align:left"><code>Integer</code></td><td style="text-align:left">Rounds to the nearest integer</td></tr>
+<tr><td style="text-align:left"><code>floor(val)</code></td><td style="text-align:left"><code>Integer</code></td><td style="text-align:left">Rounds down toward −∞</td></tr>
+<tr><td style="text-align:left"><code>ceil(val)</code></td><td style="text-align:left"><code>Integer</code></td><td style="text-align:left">Rounds up toward +∞</td></tr>
 <tr><td style="text-align:left"><code>pow(base, exp)</code>, <code>exp(x)</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Exponentiation (<code>base^exp</code>) and <code>e^x</code></td></tr>
 <tr><td style="text-align:left"><code>sin(r)</code>, <code>cos(r)</code>, <code>tan(r)</code>, <code>atan2(y, x)</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Trigonometry in radians</td></tr>
 <tr><td style="text-align:left"><code>cubic_bezier(x1, y1, x2, y2, t)</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Evaluates a CSS-style cubic Bézier easing curve at <code>t</code></td></tr>
 </tbody>
 </table></div>
+<p>To round a <code>Distance</code> in a specific unit—such as centimeters—extract its numeric value in that unit, round the <code>Float</code>, and multiply by <code>1cm</code> to turn it back into a <code>Distance</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> width = <span class="tok-number">2in</span>; <span class="tok-comment">// Distance (5.08cm)</span>
+<span class="tok-keyword">\let</span> width_to_cm_rounded = round(width.to_cm()) * <span class="tok-number">1cm</span>; <span class="tok-comment">// Distance (5cm)</span></code></pre>
+</div>
 <h3 id="number-formatting--string-concatenation">Number Formatting &amp; String Concatenation<a class="dt-anchor" href="#number-formatting--string-concatenation" aria-label="Link to section">#</a></h3>
 <p>Adding a <code>String</code> to another <code>String</code> with <code>+</code> concatenates them. To include numbers in dynamic labels, format them with <code>to_fixed(val, decimals)</code> or <code>to_precision(val, sig_figs)</code> (either as standalone functions or as methods on any numeric value):</p>
 <div class="dt-code-block">
@@ -1077,7 +1092,7 @@
 <figure class="dt-figure"><img src="images/values_and_expressions/example_4.png" alt="Example 4" width="264" height="106"></figure>
 <p>Notice how <code>value: 1.4</code> on the third bar is safely clamped to <code>100%</code> by <code>clamp(value, 0.0, 1.0)</code>.</p>
 <h3 id="child-collection-aggregates">Child Collection Aggregates<a class="dt-anchor" href="#child-collection-aggregates" aria-label="Link to section">#</a></h3>
-<p>As introduced in the <a href="intro.html">Introduction</a>, <code>children.&lt;port&gt;</code> can be passed into <code>sum(...)</code>, <code>max(...)</code>, <code>min(...)</code>, and <code>only(...)</code>, and <code>children.len</code> gives the compile-time <code>Integer</code> count of direct children.</p>
+<p>As mentioned in the <a href="intro.html">Introduction</a>, <code>children.&lt;port&gt;</code> can be passed into <code>sum(...)</code>, <code>max(...)</code>, <code>min(...)</code>, and <code>only(...)</code>, and <code>children.len</code> gives the compile-time <code>Integer</code> count of direct children.</p>
 <p><code>sum</code>, <code>max</code>, and <code>min</code> also accept a mix of scalar values and <code>children.&lt;port&gt;</code> expressions—handy for enforcing minimum container sizes:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1151,7 +1166,7 @@
   <pre><code>Compile error: Cannot use 'self.x' because property 'x' is not shadowed by a local '\let' or '\env' binding; use 'x' directly (2:14)</code></pre>
 </div>
 <h3 id="automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases<a class="dt-anchor" href="#automatic-spatial-boundary-aliases" aria-label="Link to section">#</a></h3>
-<p>All built-in spatial primitives (<code>\Rect</code>, <code>\Text</code>, <code>\Image</code>, <code>\Line</code>, <code>\Box</code>, <code>\Clip</code>) expose <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code> along with four boundary aliases:</p>
+<p>All built-in spatial primitives (<code>\Rect</code>, <code>\Text</code>, <code>\Image</code>, <code>\Line</code>, <code>\Clip</code>) expose <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code> along with four boundary aliases:</p>
 <ul>
   <li><code>left</code> = <code>x</code></li>
   <li><code>top</code> = <code>y</code></li>

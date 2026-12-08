@@ -1478,28 +1478,34 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                     }
                 }
                 "round" => match evaluated_args.first() {
-                    Some(Value::Distance(d)) => Ok(Value::Distance(d.round())),
-                    Some(Value::Area(a)) => Ok(Value::Area(a.round())),
-                    Some(Value::Duration(d)) => Ok(Value::Duration(*d)),
                     Some(Value::Float(f)) => Ok(Value::Integer(f.round() as i64)),
                     Some(Value::Integer(i)) => Ok(Value::Integer(*i)),
-                    _ => Ok(Value::Integer(0)),
+                    Some(other) => Err(CompileError::TypeMismatch {
+                        expected: "Float".to_string(),
+                        actual: other.type_name().to_string(),
+                        span: c.span,
+                    }),
+                    None => Ok(Value::Integer(0)),
                 },
                 "floor" => match evaluated_args.first() {
-                    Some(Value::Distance(d)) => Ok(Value::Distance(d.floor())),
-                    Some(Value::Area(a)) => Ok(Value::Area(a.floor())),
-                    Some(Value::Duration(d)) => Ok(Value::Duration(*d)),
                     Some(Value::Float(f)) => Ok(Value::Integer(f.floor() as i64)),
                     Some(Value::Integer(i)) => Ok(Value::Integer(*i)),
-                    _ => Ok(Value::Integer(0)),
+                    Some(other) => Err(CompileError::TypeMismatch {
+                        expected: "Float".to_string(),
+                        actual: other.type_name().to_string(),
+                        span: c.span,
+                    }),
+                    None => Ok(Value::Integer(0)),
                 },
                 "ceil" => match evaluated_args.first() {
-                    Some(Value::Distance(d)) => Ok(Value::Distance(d.ceil())),
-                    Some(Value::Area(a)) => Ok(Value::Area(a.ceil())),
-                    Some(Value::Duration(d)) => Ok(Value::Duration(*d)),
                     Some(Value::Float(f)) => Ok(Value::Integer(f.ceil() as i64)),
                     Some(Value::Integer(i)) => Ok(Value::Integer(*i)),
-                    _ => Ok(Value::Integer(0)),
+                    Some(other) => Err(CompileError::TypeMismatch {
+                        expected: "Float".to_string(),
+                        actual: other.type_name().to_string(),
+                        span: c.span,
+                    }),
+                    None => Ok(Value::Integer(0)),
                 },
                 "abs" => match evaluated_args.first() {
                     Some(Value::Distance(d)) => Ok(Value::Distance(d.abs())),

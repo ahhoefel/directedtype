@@ -758,15 +758,33 @@ fn is_gfm_table_header(header_line: &str, delim_line: &str) -> bool {
     })
 }
 
-fn split_table_row(line: &str) -> Vec<&str> {
+fn split_table_row(line: &str) -> Vec<String> {
     let mut trimmed = line.trim();
     if let Some(rest) = trimmed.strip_prefix('|') {
         trimmed = rest;
     }
     if let Some(rest) = trimmed.strip_suffix('|') {
-        trimmed = rest;
+        // Only strip trailing pipe if it is not escaped (`\|`)
+        if !rest.ends_with('\\') {
+            trimmed = rest;
+        }
     }
-    trimmed.split('|').collect()
+
+    let mut cells = Vec::new();
+    let mut current = String::new();
+    let mut chars = trimmed.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' && chars.peek() == Some(&'|') {
+            chars.next();
+            current.push('|');
+        } else if ch == '|' {
+            cells.push(std::mem::take(&mut current));
+        } else {
+            current.push(ch);
+        }
+    }
+    cells.push(current);
+    cells
 }
 
 fn parse_gfm_table(lines: &[&str], start: usize) -> (String, usize) {
@@ -2259,5 +2277,17 @@ Paragraph with **bold**, *italic*, `\\Text`, and `snake_case_name` plus a [link]
         assert!(html.contains("<title>Custom Title</title>"));
         assert!(html.contains("no-sidebar"));
         assert!(!html.contains("<aside class=\"dt-sidebar\""));
+    }
+
+    #[test]
+    fn test_gfm_table_escaped_pipes() {
+        let md = "\
+| Prec | Op | Desc |
+| :---: | :--- | :--- |
+| 9 | `\\|\\|` | Logical OR |
+";
+        let body = render_markdown_body(md).body_html;
+        assert!(body.contains("><code>||</code></td>"), "got:\n{body}");
+        assert!(body.contains(">Logical OR</td>"), "got:\n{body}");
     }
 }

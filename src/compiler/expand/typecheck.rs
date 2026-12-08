@@ -1032,9 +1032,12 @@ pub(super) fn infer_expr_literal_for_typecheck<'a>(
             ) {
                 return Some(Literal::Float(1.0, call.span));
             }
+            if matches!(call.callee.as_str(), "round" | "floor" | "ceil") {
+                return Some(Literal::Integer(0, call.span));
+            }
             if matches!(
                 call.callee.as_str(),
-                "only" | "max" | "min" | "sum" | "clamp" | "abs" | "round" | "floor" | "ceil"
+                "only" | "max" | "min" | "sum" | "clamp" | "abs"
             ) {
                 return call
                     .args
@@ -3173,7 +3176,7 @@ fn infer_call_type(
             }
             Ok(StaticType::Float)
         }
-        "sin" | "cos" | "exp" | "pow" | "cubic_bezier" => {
+        "sin" | "cos" | "tan" | "atan2" | "exp" | "pow" | "cubic_bezier" => {
             for arg in &call.args {
                 let arg_ty = infer_expr_type(arg, doc, enums, registry, cache)?;
                 if !arg_ty.matches(&StaticType::Float) {
@@ -3206,29 +3209,32 @@ fn infer_call_type(
             for (i, arg) in call.args.iter().enumerate() {
                 let t = infer_expr_type(arg, doc, enums, registry, cache)?;
                 if i == 0 {
-                    first_ty = Some(t);
-                }
-            }
-            if matches!(first_ty, Some(StaticType::Area)) {
-                Ok(StaticType::Distance)
-            } else {
-                Ok(StaticType::Float)
-            }
-        }
-        "round" | "floor" | "ceil" => {
-            let mut first_ty = None;
-            for (i, arg) in call.args.iter().enumerate() {
-                let t = infer_expr_type(arg, doc, enums, registry, cache)?;
-                if i == 0 {
-                    first_ty = Some(t);
+                    first_ty = Some((t, arg.span()));
                 }
             }
             match first_ty {
-                Some(StaticType::Distance) => Ok(StaticType::Distance),
-                Some(StaticType::Area) => Ok(StaticType::Area),
-                Some(StaticType::Duration) => Ok(StaticType::Duration),
-                _ => Ok(StaticType::Integer),
+                Some((StaticType::Area, _)) => Ok(StaticType::Distance),
+                Some((ref t, _)) if t.matches(&StaticType::Float) => Ok(StaticType::Float),
+                Some((other, span)) => Err(CompileError::TypeMismatch {
+                    expected: "Float or Area".to_string(),
+                    actual: other.type_name(),
+                    span,
+                }),
+                None => Ok(StaticType::Float),
             }
+        }
+        "round" | "floor" | "ceil" => {
+            for arg in &call.args {
+                let arg_ty = infer_expr_type(arg, doc, enums, registry, cache)?;
+                if !arg_ty.matches(&StaticType::Float) {
+                    return Err(CompileError::TypeMismatch {
+                        expected: "Float".to_string(),
+                        actual: arg_ty.type_name(),
+                        span: arg.span(),
+                    });
+                }
+            }
+            Ok(StaticType::Integer)
         }
         "to_fixed" | "to_precision" => {
             for arg in &call.args {

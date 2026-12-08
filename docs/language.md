@@ -225,9 +225,9 @@ Inside a container or `\Component`, `children.<port>` expands to the list of `<p
 | `max(a, b, ...)` | `Distance` / `Float` / `Integer` | Returns the largest of one or more matching numeric/distance arguments. |
 | `sum(a, b, ...)` | `Distance` / `Float` / `Integer` | Returns the sum of all matching numeric/distance arguments. |
 | `clamp(val, min_val, max_val)` | `Distance` / `Float` / `Integer` | Clamps `val` to the inclusive range `[min_val, max_val]`. |
-| `round(val)` | `Distance` / `Integer` | Rounds `val` to the nearest integer (`f64::round`). |
-| `floor(val)` | `Distance` / `Integer` | Rounds `val` down toward $-\infty$ (`f64::floor`). |
-| `ceil(val)` | `Distance` / `Integer` | Rounds `val` up toward $+\infty$ (`f64::ceil`). |
+| `round(val)` | `Integer` | Rounds a unitless `Float`/`Integer` to the nearest integer (`f64::round`). |
+| `floor(val)` | `Integer` | Rounds a unitless `Float`/`Integer` down toward $-\infty$ (`f64::floor`). |
+| `ceil(val)` | `Integer` | Rounds a unitless `Float`/`Integer` up toward $+\infty$ (`f64::ceil`). |
 | `abs(val)` | `Distance` / `Float` / `Integer` | Returns the absolute value $\|val\|$ (`f64::abs`). |
 
 ### 4.3 Number Formatting Functions & Methods

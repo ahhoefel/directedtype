@@ -4393,6 +4393,45 @@ fn test_area_type_and_operations() {
 }
 
 #[test]
+fn test_rounding_and_float_math_reject_dimensional_types() {
+    // Rounding functions accept Float / Integer and return Integer
+    let ok_src = r#"
+    \let a: Integer = round(10.6);
+    \let b: Integer = floor(10.6);
+    \let c: Integer = ceil(10.2);
+    \let d: Distance = round((12.4pt).to_pt()) * 1pt;
+    \Rect(x: 0, y: 0, width: d, height: a * 1px, color: #000)
+    "#;
+    let layout = directedtype::evaluate_document(&parse(ok_src).unwrap())
+        .expect("round/floor/ceil on Float and converted Distance should compile");
+    let rect = layout.nodes.iter().find(|n| n.name == "Rect").unwrap();
+    assert!((rect.rect.height - 11.0).abs() < 1e-6);
+
+    // round/floor/ceil must reject Distance, Area, and Duration
+    for bad_expr in [
+        "round(10.5px)",
+        "floor(10.5px)",
+        "ceil(10.5px)",
+        "round(10px * 2px)",
+        "floor(10px * 2px)",
+        "ceil(10px * 2px)",
+        "round(500ms)",
+        "sin(10px)",
+        "tan(10px)",
+        "atan2(10px, 5px)",
+        "sqrt(10px)",
+    ] {
+        let src = format!("\\let bad = {bad_expr};");
+        let err = directedtype::evaluate_document(&parse(&src).unwrap()).unwrap_err();
+        assert!(
+            matches!(err, CompileError::TypeMismatch { .. }),
+            "Expected TypeMismatch for `{bad_expr}`, got: {:?}",
+            err
+        );
+    }
+}
+
+#[test]
 fn test_children_refers_to_enclosing_component_while_parent_is_context_sensitive() {
     let input = r##"
     \Component Outline() {

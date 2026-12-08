@@ -4,7 +4,7 @@
 
 In the [Introduction](intro.html), we saw how DirectedType models a document as a tree of components whose properties are wired together into a single-pass DAG. Every edge in that DAG is an expression.
 
-This chapter covers the building blocks of those expressions: DirectedType's static type system, physical and screen units, dimensional analysis, operators, enums, value `match` expressions, built-in functions, scoping rules, and compile-time assertions.
+This chapter covers the building blocks of those expressions: DirectedType's static type system, units and dimensional analysis, operators, enums, value `match` expressions, built-in functions, scoping rules, and compile-time assertions.
 
 ## Comments
 
@@ -31,7 +31,9 @@ Every parameter, `\let` binding, `\alias`, `\env`, and `\state` property in Dire
 | `Boolean` | Logical truth value | `true`, `false` |
 | `Color` | Hex literal (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`) or color function | `#1e293b`, `#3b82f680`, `rgba(59, 130, 246, 0.5)` |
 
-DirectedType also includes higher-level types that are covered in later chapters: `Path` (file paths for assets), `\Enum` types (introduced below), `Expr` (reusable expressions passed as properties), `Handler` (event callbacks), `Timer` / `IndefiniteTimer` (animation clocks), `ViewPort`, and references to instantiated component nodes (`Font`, `Clip`, `Box`, or any custom `\Component`).
+DirectedType also includes higher-level types that are covered in later chapters: `Path` (file paths for assets), `\Enum` types (introduced below), `Expr` (reusable expressions passed as properties), `Handler` (event callbacks), `Timer` / `IndefiniteTimer` (animation clocks), `ViewPort`, and references to instantiated component nodes (`Font`, `Clip`, or any custom `\Component`).
+
+To convert explicitly between scalar numbers (`Integer` and `Float`), use `.to_float()` (alias `.to_number()`) or `.to_integer()`—both can also be called as standalone functions (`to_float(n)`, `to_integer(x)`).
 
 ### Colors
 
@@ -79,19 +81,37 @@ Because `rgb` and `hsl` are ordinary expressions, color palettes can be computed
 
 ### Distance Units
 
-DirectedType distinguishes between logical screen pixels, font-relative units, and physical print units:
+Distance literals come in two kinds: **absolute** units (`px`, `pt`, `pc`, `in`, `mm`, `cm`) and **font-relative** units (`em`):
 
-| Unit | Category | Definition |
+| Unit | Kind | Definition |
 | :--- | :--- | :--- |
-| `px` | Screen / Logical | 1 device-independent pixel (scaled by display DPI/scale factor at render time) |
+| `px` | Absolute (logical) | 1 device-independent pixel (scaled by the display's scale factor at render time) |
+| `pt` | Absolute | 1/72 of an inch (PostScript point) |
+| `pc` | Absolute | 1 pica = `12pt` = 1/6 of an inch |
+| `in` | Absolute | 1 inch = `72pt` (`96px` at the default `96` DPI) |
+| `mm` | Absolute | 1 millimeter = `72 / 25.4 pt` |
+| `cm` | Absolute | 1 centimeter = `10mm` = `72 / 2.54 pt` |
 | `em` | Font-relative | Equal to the current ambient `font.size` (requires an `env font` in scope) |
-| `pt` | Print / Physical | 1/72 of an inch (PostScript point), scaled via `window.dpi` |
-| `pc` | Print / Physical | 1 pica = `12pt` = 1/6 of an inch |
-| `in` | Print / Physical | 1 inch = `72pt` (`96px` at the default `96` DPI) |
-| `mm` | Print / Physical | 1 millimeter = `72 / 25.4 pt` |
-| `cm` | Print / Physical | 1 centimeter = `10mm` = `72 / 2.54 pt` |
 
-All distance units normalize to the same `Distance` type, so you can freely mix `1in - 16px` or `12pt + 0.5em` in a single expression.
+Any of these units can be used for either screen or print output—a DPI conversion (`window.dpi`, defaulting to `96`) is always available to convert between physical units (`pt`, `pc`, `in`, `mm`, `cm`) and logical pixels (`px`). On high-DPI screens, logical pixels are then scaled automatically by the display's scale factor (for example, `2.0` on a Retina display) at render time.
+
+Under the hood, all `Distance` values are stored in a single 64-bit floating-point representation (in logical pixels), so units can be mixed freely in the same expression—such as `1in - 16px` or `12pt + 0.5em`.
+
+To extract the numeric `Float` value of a `Distance` in a specific unit—for example, to format a label or pass a unitless value to a math function—use the built-in conversion methods (or their standalone function equivalents `to_px(d)`, `to_pt(d)`, etc.):
+
+* `.to_px()`, `.to_pt()`, `.to_in()`, `.to_pc()`, `.to_mm()`, `.to_cm()`
+
+```dt render
+\env font = \Font(family: "Arial", size: 12pt, color: #0f172a);
+\let bar_w = 2in;
+
+\Rect(x: 0, y: 0, width: bar_w, height: 28px, color: #e0f2fe, border_color: #0284c7, border_width: 1px, radius: 4px)
+\let lbl = \Text(
+    x: (bar_w - lbl.width) / 2,
+    y: (28px - lbl.height) / 2,
+    text: bar_w.to_in().to_fixed(0) + "in = " + bar_w.to_px().to_fixed(0) + "px = " + bar_w.to_pt().to_fixed(0) + "pt"
+)
+```
 
 ### Duration Units
 
@@ -101,6 +121,8 @@ Time intervals have their own `Duration` type with two units:
 * `ms` — milliseconds (up to 3 decimal places, exact microsecond precision)
 
 Duration literals reject scientific notation and extra fractional digits beyond microsecond resolution so timing math stays deterministic across platforms.
+
+To extract the numeric `Float` value of a `Duration`, use `.to_seconds()` or `.to_ms()`.
 
 ### Dimensional Arithmetic Rules
 
@@ -135,44 +157,22 @@ Multiplying two distances gives an `Area`, which can be divided back into a `Dis
 \let aspect: Float = 120px / 30px;             // 4.0
 ```
 
-### Converting Units & Types
+## Property Declarations and Strict Typing
 
-When you need the raw numeric `Float` value of a `Distance` or `Duration` in a specific unit—for instance, to format a label or pass a number to a math function—use the built-in conversion methods (which can also be called as standalone functions):
+Every property in DirectedType's DAG has a single static type verified at compile time. Properties that form an external interface—`\Component` parameters and `\state` properties—always require an explicit type annotation so callers and external application code have a fixed contract. Internal declarations (`\let`, `\alias`, and `\env`) can omit the type annotation and let the compiler infer it from the assigned expression.
 
-* **Distance to `Float`:** `.to_px()`, `.to_pt()`, `.to_in()`, `.to_pc()`, `.to_mm()`, `.to_cm()` (or `to_px(d)`, `to_pt(d)`, etc.)
-* **Duration to `Float`:** `.to_seconds()`, `.to_ms()`
-* **Scalar casts:** `.to_float()` (alias `.to_number()`), `.to_integer()`
-
-```dt render
-\env font = \Font(family: "Arial", size: 12pt, color: #0f172a);
-\let bar_w = 2in;
-
-\Rect(x: 0, y: 0, width: bar_w, height: 28px, color: #e0f2fe, border_color: #0284c7, border_width: 1px, radius: 4px)
-\let lbl = \Text(
-    x: (bar_w - lbl.width) / 2,
-    y: (28px - lbl.height) / 2,
-    text: bar_w.to_in().to_fixed(0) + "in = " + bar_w.to_px().to_fixed(0) + "px = " + bar_w.to_pt().to_fixed(0) + "pt"
-)
-```
-
-## Strict Compile-Time Typing & `:` vs. `=`
-
-DirectedType uses a consistent punctuation convention to separate **types and port bindings** from **assignments and defaults**:
-
-* **`:` (colon)** is used for **type annotations** (`name: Type`) and **binding ports** when instantiating a component or configuring `\Children` (`\Rect(x: 0, y: 0)`).
-* **`=` (equals)** is used for **default values and assignments** (`= expr`).
-
-| Construct | Syntax | Type Annotation |
+| Declaration | Allowable Syntax | Type Annotation |
 | :--- | :--- | :--- |
-| `\Component` parameter | `name: Type` or `name: Type = expr` | **Required** |
-| `\Component` env parameter | `env name: Type` or `env name: Type = expr` | **Required** |
-| `\state` declaration | `\state name: Type = expr;` | **Required** (both type and initial value) |
-| `\let` declaration | `\let name: Type = expr;` or `\let name = expr;` | Optional (inferred from `expr`) |
-| `\alias` declaration | `\alias name: Type = expr;` or `\alias name = expr;` | Optional (inferred from `expr`) |
-| `\env` declaration | `\env name: Type = expr;` or `\env name = expr;` | Optional (inferred from `expr`) |
-| Port argument | `port: expr` or shorthand `port` | Checked against target port's type |
+| `\Component` parameter | `name: Type`<br>`name: Type = expr` | **Required** |
+| `\Component` env parameter | `env name: Type`<br>`env name: Type = expr` | **Required** |
+| `\state` | `\state name: Type = expr;` | **Required** (type and initial value) |
+| `\let` | `\let name: Type = expr;`<br>`\let name = expr;` | Optional (inferred from `expr`) |
+| `\alias` | `\alias name: Type = expr;`<br>`\alias name = expr;` | Optional (inferred from `expr`) |
+| `\env` | `\env name: Type = expr;`<br>`\env name = expr;` | Optional (inferred from `expr`) |
 
-When a local variable or parameter has the same name as a port you are passing it to, you can use **property shorthand**: `\Rect(x, y, width, height, color)` is equivalent to `\Rect(x: x, y: y, width: width, height: height, color: color)`.
+When instantiating a component or configuring `\Children`, you pass values into its ports using `port: expr` (checked against the target port's declared type). If a variable or parameter in scope already has the same name as the port, you can use **property shorthand**: `\Rect(x, y, width, height, color)` is equivalent to `\Rect(x: x, y: y, width: width, height: height, color: color)`.
+
+Notice the uniform punctuation rule across both declarations and instantiations: `:` introduces a type annotation or binds a port argument, while `=` assigns a value or default expression.
 
 ## Operators & Value Expressions
 
@@ -191,11 +191,11 @@ Operators follow standard mathematical precedence, from highest (`1`) to lowest 
 | 9 | `\|\|` | Logical OR | Left-to-right |
 | 10 | `cond ? then_expr : else_expr` | Conditional ternary expression | Right-to-left |
 
-### Compile-Time Ternary Specialization
+### Ternary Expressions & Sibling Existence Checks
 
-When the condition of a ternary expression `cond ? a : b` can be decided during expansion—such as checking whether `prev` or `next` exists, checking `children.len > 0`, or comparing a compile-time enum parameter—the compiler evaluates the condition statically and **prunes the untaken branch** before constructing the DAG.
+For ordinary ternary expressions `cond ? a : b`, both `a` and `b` remain in the dependency graph and are evaluated according to `cond` at runtime.
 
-This is why sibling recurrence expressions like `prev ? prev.bottom + gap : top` work safely on the first child: for child `0`, `prev` does not exist, so the compiler drops `prev.bottom + gap` entirely instead of failing on a missing node or introducing a spurious dependency edge.
+The one special case is **existence checks** on optional siblings (`prev` and `next`). Because the compiler knows during expansion whether a child has a previous or next sibling, `prev ? prev.bottom + gap : top` resolves statically for each child: child `0` takes `top` and drops `prev.bottom + gap` so it never tries to read from a nonexistent node.
 
 ## Enumerations (`\Enum`) & Value `match` Expressions
 
@@ -209,7 +209,9 @@ Rather than passing raw strings or magic integers for discrete options (like ali
 }
 ```
 
-Enum variants are referenced with dot syntax (`BadgeTone.Info`), and matched using a value `match` expression. Inside a `match` on an enum value, you can write either bare variant names (`Info`) or qualified names (`BadgeTone.Info`), combine multiple variants with `|`, and use `_` as a catch-all wildcard:
+Enum variants are referenced with dot syntax, such as `BadgeTone.Info`.
+
+To branch on an enum (or any value) and produce a computed result, DirectedType provides a **value `match`** expression—an expression that evaluates its matching arm and returns a value or expression. Inside a `match` on an enum, you can write either bare variant names (`Info`) or qualified names (`BadgeTone.Info`), combine multiple variants with `|`, and use `_` as a catch-all wildcard:
 
 ```dt render
 \Enum BadgeTone {
@@ -269,29 +271,45 @@ You can also omit the scrutinee and write `match { ... }` as a clean multi-way a
 }
 ```
 
-> **Note:** Value `match` selects a *property value* (like a `Color`, `Distance`, or `String`). DirectedType also has a *structural* `\match` (with a leading backslash) for swapping entire DOM subtrees—covered in the Structural Switches chapter.
+> **Note:** Value `match` (no backslash) returns a value or expression, whereas structural `\match` (with a leading backslash) provides DOM elements—covered in the Structural Switches chapter.
 
 ## Built-in Functions & Formatting
 
 DirectedType includes a set of built-in functions available everywhere without any `\use` import.
 
-### Scalar Math Functions
+### Math Functions
+
+Math functions fall into two groups based on how they interact with units and dimensions:
+
+1. **Unit-invariant functions** work on dimensional types (`Distance`, `Area`, `Duration`) as well as `Float`/`Integer`, because their mathematical result does not depend on which unit you measure in:
+
+| Function | Accepted Types | Return Type | Description |
+| :--- | :--- | :--- | :--- |
+| `min(a, b, ...)` | Matching `Distance`, `Area`, `Duration`, `Float`, or `Integer` | Same as inputs | Smallest argument |
+| `max(a, b, ...)` | Matching numeric/dimensional type | Same as inputs | Largest argument |
+| `sum(a, b, ...)` | Matching numeric/dimensional type | Same as inputs | Sum of all arguments |
+| `clamp(val, lo, hi)` | Matching numeric/dimensional type | Same as inputs | Clamps `val` into `[lo, hi]` |
+| `abs(val)` | Any numeric/dimensional type | Same as input | Absolute value |
+| `hypot(a, b)` | `Distance` or `Float`/`Integer` | `Distance` (for `Distance`) / `Float` | Euclidean hypotenuse `√(a² + b²)` |
+| `sqrt(val)` | `Area` or `Float`/`Integer` | `Distance` (for `Area`) / `Float` | Square root (`sqrt(Area)` yields `Distance`) |
+
+2. **Unitless `Float` functions** accept only unitless `Float` (or `Integer`) scalars and reject `Distance`, `Area`, and `Duration` at compile time. Because rounding a physical length depends on which unit you want to round to, `round`, `floor`, and `ceil` belong here as well:
 
 | Function | Return Type | Description |
 | :--- | :--- | :--- |
-| `min(a, b, ...)` | Matching type | Smallest of one or more `Distance`, `Area`, `Duration`, `Float`, or `Integer` values |
-| `max(a, b, ...)` | Matching type | Largest of one or more matching values |
-| `sum(a, b, ...)` | Matching type | Sum of all arguments |
-| `clamp(val, lo, hi)` | Matching type | Clamps `val` into the inclusive range `[lo, hi]` |
-| `abs(val)` | Matching type | Absolute value |
-| `round(val)` | `Distance` / `Area` / `Integer` | Rounds to nearest whole unit or integer |
-| `floor(val)` | `Distance` / `Area` / `Integer` | Rounds down toward negative infinity |
-| `ceil(val)` | `Distance` / `Area` / `Integer` | Rounds up toward positive infinity |
-| `sqrt(val)` | `Distance` (for `Area`) / `Float` | Square root (`sqrt(Area)` returns a `Distance`) |
-| `hypot(a, b)` | `Distance` (if either is `Distance`) / `Float` | Euclidean hypotenuse `√(a² + b²)` |
+| `round(val)` | `Integer` | Rounds to the nearest integer |
+| `floor(val)` | `Integer` | Rounds down toward −∞ |
+| `ceil(val)` | `Integer` | Rounds up toward +∞ |
 | `pow(base, exp)`, `exp(x)` | `Float` | Exponentiation (`base^exp`) and `e^x` |
 | `sin(r)`, `cos(r)`, `tan(r)`, `atan2(y, x)` | `Float` | Trigonometry in radians |
 | `cubic_bezier(x1, y1, x2, y2, t)` | `Float` | Evaluates a CSS-style cubic Bézier easing curve at `t` |
+
+To round a `Distance` in a specific unit—such as centimeters—extract its numeric value in that unit, round the `Float`, and multiply by `1cm` to turn it back into a `Distance`:
+
+```dt compiles
+\let width = 2in; // Distance (5.08cm)
+\let width_to_cm_rounded = round(width.to_cm()) * 1cm; // Distance (5cm)
+```
 
 ### Number Formatting & String Concatenation
 
@@ -323,7 +341,7 @@ Notice how `value: 1.4` on the third bar is safely clamped to `100%` by `clamp(v
 
 ### Child Collection Aggregates
 
-As introduced in the [Introduction](intro.html), `children.<port>` can be passed into `sum(...)`, `max(...)`, `min(...)`, and `only(...)`, and `children.len` gives the compile-time `Integer` count of direct children.
+As mentioned in the [Introduction](intro.html), `children.<port>` can be passed into `sum(...)`, `max(...)`, `min(...)`, and `only(...)`, and `children.len` gives the compile-time `Integer` count of direct children.
 
 `sum`, `max`, and `min` also accept a mix of scalar values and `children.<port>` expressions—handy for enforcing minimum container sizes:
 
@@ -399,7 +417,7 @@ Writing `self.x` when `x` is **not** shadowed is a compile-time error:
 
 ### Automatic Spatial Boundary Aliases
 
-All built-in spatial primitives (`\Rect`, `\Text`, `\Image`, `\Line`, `\Box`, `\Clip`) expose `x`, `y`, `width`, `height` along with four boundary aliases:
+All built-in spatial primitives (`\Rect`, `\Text`, `\Image`, `\Line`, `\Clip`) expose `x`, `y`, `width`, `height` along with four boundary aliases:
 
 * `left` = `x`
 * `top` = `y`
