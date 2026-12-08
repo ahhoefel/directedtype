@@ -4166,6 +4166,69 @@ fn test_self_requires_shadowed_port_or_event_handler() {
             method: "act".to_string(),
         })
     );
+
+    // 4. In `\Component Foo(x) { \Bar(x: 50px, y: x) }`, `y: x` resolves to Foo's `x` (not Bar's `50px`).
+    let foo_bar = r#"
+    \Component Bar(x: Distance, y: Distance) {
+        \Rect(x: x, y: y, width: 10px, height: 10px, color: #000)
+    }
+    \Component Foo(x: Distance) {
+        \Bar(x: 50px, y: x)
+    }
+    \Foo(x: 12px)
+    "#;
+    let layout_fb = directedtype::evaluate_document(&parse(foo_bar).unwrap())
+        .expect("Bar(x: 50px, y: x) inside Foo should compile");
+    let rect_fb = layout_fb.nodes.iter().find(|n| n.name == "Rect").unwrap();
+    assert_eq!(rect_fb.rect.x, 50.0);
+    assert_eq!(rect_fb.rect.y, 12.0);
+
+    // 5. Even when `x` is shadowed in Foo, `Bar(x: 50px, y: self.x)` resolves `self.x` to Foo's `x` (not Bar's `50px` or local `10px`).
+    let foo_bar_shadow = r#"
+    \Component Bar(x: Distance, y: Distance) {
+        \Rect(x: x, y: y, width: 10px, height: 10px, color: #000)
+    }
+    \Component Foo(x: Distance) {
+        \let x = 10px;
+        \Bar(x: 50px, y: self.x)
+    }
+    \Foo(x: 24px)
+    "#;
+    let layout_fbs = directedtype::evaluate_document(&parse(foo_bar_shadow).unwrap())
+        .expect("Bar(x: 50px, y: self.x) with shadowed x in Foo should compile");
+    let rect_fbs = layout_fbs.nodes.iter().find(|n| n.name == "Rect").unwrap();
+    assert_eq!(rect_fbs.rect.x, 50.0);
+    assert_eq!(rect_fbs.rect.y, 24.0);
+
+    // 6. Top-level `self.x` outside any \Component is rejected.
+    let top_level_self = r#"
+    \Component Bar(x: Distance, y: Distance) {
+        \Rect(x: x, y: y, width: 10px, height: 10px, color: #000)
+    }
+    \Bar(x: 50px, y: self.x)
+    "#;
+    let err_top = directedtype::evaluate_document(&parse(top_level_self).unwrap()).unwrap_err();
+    assert!(
+        err_top.to_string().contains("Cannot use 'self.x' outside of a component"),
+        "Unexpected error: {}",
+        err_top
+    );
+
+    // 7. To reference Bar's own `x` from Bar's call-site ports, bind Bar with `\let`.
+    let let_self_ref = r#"
+    \Component Bar(x: Distance, y: Distance) {
+        \Rect(x: x, y: y, width: 10px, height: 10px, color: #000)
+    }
+    \Component Foo(x: Distance) {
+        \let b = \Bar(x: 50px, y: b.x)
+    }
+    \Foo(x: 12px)
+    "#;
+    let layout_let = directedtype::evaluate_document(&parse(let_self_ref).unwrap())
+        .expect("\\let b = \\Bar(x: 50px, y: b.x) should compile");
+    let rect_let = layout_let.nodes.iter().find(|n| n.name == "Rect").unwrap();
+    assert_eq!(rect_let.rect.x, 50.0);
+    assert_eq!(rect_let.rect.y, 50.0);
 }
 
 #[test]
