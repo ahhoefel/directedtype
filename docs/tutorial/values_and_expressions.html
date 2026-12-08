@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Values, Types, Expressions &amp; Scoping</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --surface: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --code-bg: #f8fafc;
+      --code-header-bg: #f1f5f9;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-text: #0f172a;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-header: #fee2e2;
+      --error-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+      --tok-keyword: #7c3aed;
+      --tok-component: #0369a1;
+      --tok-type: #0f766e;
+      --tok-prop: #1d4ed8;
+      --tok-fn: #b45309;
+      --tok-string: #15803d;
+      --tok-number: #c2410c;
+      --tok-color: #be185d;
+      --tok-comment: #64748b;
+      --sidebar-width: 272px;
+      --topbar-height: 54px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --bg-subtle: #0f172a;
+        --surface: #1e293b;
+        --text: #e2e8f0;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --code-bg: #0f172a;
+        --code-header-bg: #162033;
+        --inline-code-bg: #1e293b;
+        --inline-code-text: #e2e8f0;
+        --error-bg: rgba(127, 29, 29, 0.25);
+        --error-border: #7f1d1d;
+        --error-header: rgba(127, 29, 29, 0.45);
+        --error-text: #fecaca;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+        --tok-keyword: #c4b5fd;
+        --tok-component: #7dd3fc;
+        --tok-type: #5eead4;
+        --tok-prop: #93c5fd;
+        --tok-fn: #fcd34d;
+        --tok-string: #86efac;
+        --tok-number: #fdba74;
+        --tok-color: #f9a8d4;
+        --tok-comment: #64748b;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --code-bg: #0f172a;
+      --code-header-bg: #162033;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #e2e8f0;
+      --error-bg: rgba(127, 29, 29, 0.25);
+      --error-border: #7f1d1d;
+      --error-header: rgba(127, 29, 29, 0.45);
+      --error-text: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --tok-keyword: #c4b5fd;
+      --tok-component: #7dd3fc;
+      --tok-type: #5eead4;
+      --tok-prop: #93c5fd;
+      --tok-fn: #fcd34d;
+      --tok-string: #86efac;
+      --tok-number: #fdba74;
+      --tok-color: #f9a8d4;
+      --tok-comment: #64748b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    /* Top bar */
+    .dt-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--topbar-height);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-topbar-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dt-topbar-title {
+      font-weight: 650;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+      margin-right: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dt-menu-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .dt-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-theme-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Page layout */
+    .dt-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: grid;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .dt-layout.has-sidebar {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .dt-layout.no-sidebar {
+      grid-template-columns: minmax(0, 800px);
+      justify-content: center;
+    }
+
+    /* Floating sticky sidebar */
+    .dt-sidebar {
+      position: sticky;
+      top: calc(var(--topbar-height) + 24px);
+      max-height: calc(100vh - var(--topbar-height) - 48px);
+      overflow-y: auto;
+      padding: 16px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .dt-sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    .dt-sidebar-header {
+      padding: 0 8px 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-sidebar-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .dt-sidebar-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .dt-toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-toc-item {
+      margin: 2px 0;
+    }
+
+    .dt-toc-link {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border-left: 2px solid transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.4;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dt-toc-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-toc-link.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dt-toc-depth-0 .dt-toc-link {
+      font-weight: 550;
+      margin-top: 6px;
+    }
+
+    .dt-toc-depth-0:first-child .dt-toc-link {
+      margin-top: 0;
+    }
+
+    .dt-toc-depth-1 .dt-toc-link {
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .dt-toc-depth-2 .dt-toc-link {
+      padding-left: 32px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .dt-toc-depth-3 .dt-toc-link {
+      padding-left: 42px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Inline TOC (when <!-- toc --> is used) */
+    .dt-inline-toc {
+      margin: 24px 0 32px;
+      padding: 18px 22px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .dt-inline-toc-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .dt-inline-toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-inline-toc li {
+      margin: 4px 0;
+    }
+
+    .dt-inline-toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14.5px;
+    }
+
+    .dt-inline-toc a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .dt-inline-toc-depth-1 { padding-left: 16px; }
+    .dt-inline-toc-depth-2 { padding-left: 32px; }
+    .dt-inline-toc-depth-3 { padding-left: 48px; }
+
+    /* Article typography */
+    .dt-content {
+      min-width: 0;
+    }
+
+    .dt-article {
+      max-width: 780px;
+    }
+
+    .dt-article h1,
+    .dt-article h2,
+    .dt-article h3,
+    .dt-article h4,
+    .dt-article h5,
+    .dt-article h6 {
+      scroll-margin-top: calc(var(--topbar-height) + 24px);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      position: relative;
+    }
+
+    .dt-article h1 {
+      font-size: 2.25rem;
+      font-weight: 750;
+      margin: 0 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin: 48px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h3 {
+      font-size: 1.28rem;
+      font-weight: 650;
+      margin: 34px 0 12px;
+    }
+
+    .dt-article h4 {
+      font-size: 1.08rem;
+      font-weight: 650;
+      margin: 26px 0 10px;
+    }
+
+    .dt-anchor {
+      margin-left: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+
+    .dt-article h2:hover .dt-anchor,
+    .dt-article h3:hover .dt-anchor,
+    .dt-article h4:hover .dt-anchor,
+    .dt-anchor:focus {
+      opacity: 1;
+    }
+
+    .dt-anchor:hover {
+      color: var(--accent);
+    }
+
+    .dt-article p {
+      margin: 0 0 16px;
+    }
+
+    .dt-article a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+
+    .dt-article ul,
+    .dt-article ol {
+      margin: 0 0 18px;
+      padding-left: 24px;
+    }
+
+    .dt-article li {
+      margin: 6px 0;
+    }
+
+    .dt-article hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 32px 0;
+    }
+
+    .dt-article blockquote {
+      margin: 20px 0;
+      padding: 12px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-secondary);
+    }
+
+    .dt-article blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Inline code */
+    .dt-article :not(pre) > code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.875em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      border: 1px solid var(--border);
+    }
+
+    /* Code blocks */
+    .dt-code-block {
+      margin: 18px 0 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--code-header-bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dt-code-lang {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 11px;
+    }
+
+    .dt-copy-btn {
+      padding: 2px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-copy-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-code-block pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .dt-code-block code {
+      font-family: inherit;
+    }
+
+    /* Error code block */
+    .dt-error-block {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .dt-error-block .dt-code-header {
+      background: var(--error-header);
+      border-bottom-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .dt-error-block pre {
+      color: var(--error-text);
+    }
+
+    /* Syntax tokens */
+    .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+    .tok-component { color: var(--tok-component); font-weight: 600; }
+    .tok-type { color: var(--tok-type); font-weight: 500; }
+    .tok-prop { color: var(--tok-prop); }
+    .tok-fn { color: var(--tok-fn); }
+    .tok-string { color: var(--tok-string); }
+    .tok-number { color: var(--tok-number); }
+    .tok-color { color: var(--tok-color); }
+    .tok-comment { color: var(--tok-comment); font-style: italic; }
+
+    .tok-swatch {
+      display: inline-block;
+      width: 0.72em;
+      height: 0.72em;
+      margin-right: 4px;
+      vertical-align: -1px;
+      border-radius: 2px;
+      border: 1px solid rgba(128, 128, 128, 0.45);
+    }
+
+    /* Rendered DirectedType output figures */
+    .dt-figure {
+      margin: 14px 0 26px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    .dt-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Side-by-side docgen tables */
+    .dt-side-by-side {
+      margin: 18px 0 24px;
+      overflow-x: auto;
+    }
+
+    .dt-side-by-side > table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 16px 0;
+      margin: 0 -16px;
+    }
+
+    .dt-side-by-side > table > tbody > tr > td,
+    .dt-side-by-side > table > tr > td {
+      vertical-align: top;
+      width: 50%;
+    }
+
+    /* GFM data tables */
+    .dt-table-wrap {
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .dt-table-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .dt-table-wrap th,
+    .dt-table-wrap td {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .dt-table-wrap th {
+      background: var(--bg-subtle);
+      font-weight: 650;
+    }
+
+    /* Responsive drawer on narrower screens */
+    .dt-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    @media (max-width: 960px) {
+      .dt-menu-btn {
+        display: inline-flex;
+      }
+
+      .dt-layout.has-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding-top: 24px;
+      }
+
+      .dt-sidebar {
+        position: fixed;
+        top: var(--topbar-height);
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        width: min(300px, 85vw);
+        max-height: none;
+        border-radius: 0;
+        border-top: 0;
+        border-left: 0;
+        border-bottom: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+
+      .dt-sidebar.is-open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dt-topbar">
+    <div class="dt-topbar-inner">
+      <button class="dt-menu-btn" id="dt-menu-btn" type="button" aria-label="Toggle table of contents" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="15" y2="18"/></svg>
+        <span>Contents</span>
+      </button>
+      <a class="dt-topbar-title" href="#">Values, Types, Expressions &amp; Scoping</a>
+      <button class="dt-theme-btn" id="dt-theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="dt-theme-icon" aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+  <div class="dt-backdrop" id="dt-backdrop" hidden></div>
+  <div class="dt-layout has-sidebar">
+    <aside class="dt-sidebar" id="dt-sidebar" aria-label="Table of Contents">
+  <div class="dt-sidebar-header">
+    <div class="dt-sidebar-eyebrow">On this page</div>
+    <a class="dt-sidebar-title" href="#">Values, Types, Expressions &amp; Scoping</a>
+  </div>
+  <nav class="dt-toc">
+    <ul class="dt-toc-list">
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#comments" data-target="comments">Comments</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#primitive-types--literals" data-target="primitive-types--literals">Primitive Types &amp; Literals</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#colors" data-target="colors">Colors</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#units--dimensional-analysis" data-target="units--dimensional-analysis">Units &amp; Dimensional Analysis</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#distance-units" data-target="distance-units">Distance Units</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#duration-units" data-target="duration-units">Duration Units</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#dimensional-arithmetic-rules" data-target="dimensional-arithmetic-rules">Dimensional Arithmetic Rules</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#converting-units--types" data-target="converting-units--types">Converting Units &amp; Types</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#strict-compile-time-typing---vs-" data-target="strict-compile-time-typing---vs-">Strict Compile-Time Typing &amp; : vs. =</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#operators--value-expressions" data-target="operators--value-expressions">Operators &amp; Value Expressions</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#compile-time-ternary-specialization" data-target="compile-time-ternary-specialization">Compile-Time Ternary Specialization</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#enumerations-enum--value-match-expressions" data-target="enumerations-enum--value-match-expressions">Enumerations (\Enum) &amp; Value match Expressions</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#boolean-guard-match" data-target="boolean-guard-match">Boolean Guard match</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#built-in-functions--formatting" data-target="built-in-functions--formatting">Built-in Functions &amp; Formatting</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#scalar-math-functions" data-target="scalar-math-functions">Scalar Math Functions</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#number-formatting--string-concatenation" data-target="number-formatting--string-concatenation">Number Formatting &amp; String Concatenation</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#child-collection-aggregates" data-target="child-collection-aggregates">Child Collection Aggregates</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#font--text-measurement-functions" data-target="font--text-measurement-functions">Font &amp; Text Measurement Functions</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#scoping-implicit-variables--spatial-aliases" data-target="scoping-implicit-variables--spatial-aliases">Scoping, Implicit Variables &amp; Spatial Aliases</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#the-four-scopes" data-target="the-four-scopes">The Four Scopes</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#identifier-resolution-order" data-target="identifier-resolution-order">Identifier Resolution Order</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#when-to-use-self" data-target="when-to-use-self">When to Use self</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#automatic-spatial-boundary-aliases" data-target="automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#compile-time-assertions-assert" data-target="compile-time-assertions-assert">Compile-Time Assertions (\assert)</a></li>
+    </ul>
+  </nav>
+</aside>
+
+    <main class="dt-content" id="dt-content">
+      <article class="dt-article">
+<h1 id="values-types-expressions--scoping">Values, Types, Expressions &amp; Scoping</h1>
+<nav class="dt-inline-toc" aria-label="Table of Contents">
+  <div class="dt-inline-toc-title">Table of Contents</div>
+  <ul>
+    <li class="dt-inline-toc-depth-0"><a href="#comments">Comments</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#primitive-types--literals">Primitive Types &amp; Literals</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#colors">Colors</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#units--dimensional-analysis">Units &amp; Dimensional Analysis</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#distance-units">Distance Units</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#duration-units">Duration Units</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#dimensional-arithmetic-rules">Dimensional Arithmetic Rules</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#converting-units--types">Converting Units &amp; Types</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#strict-compile-time-typing---vs-">Strict Compile-Time Typing &amp; : vs. =</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#operators--value-expressions">Operators &amp; Value Expressions</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#compile-time-ternary-specialization">Compile-Time Ternary Specialization</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#enumerations-enum--value-match-expressions">Enumerations (\Enum) &amp; Value match Expressions</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#boolean-guard-match">Boolean Guard match</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#built-in-functions--formatting">Built-in Functions &amp; Formatting</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#scalar-math-functions">Scalar Math Functions</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#number-formatting--string-concatenation">Number Formatting &amp; String Concatenation</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#child-collection-aggregates">Child Collection Aggregates</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#font--text-measurement-functions">Font &amp; Text Measurement Functions</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#scoping-implicit-variables--spatial-aliases">Scoping, Implicit Variables &amp; Spatial Aliases</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#the-four-scopes">The Four Scopes</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#identifier-resolution-order">Identifier Resolution Order</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#when-to-use-self">When to Use self</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#compile-time-assertions-assert">Compile-Time Assertions (\assert)</a></li>
+  </ul>
+</nav>
+<p>In the <a href="intro.html">Introduction</a>, we saw how DirectedType models a document as a tree of components whose properties are wired together into a single-pass DAG. Every edge in that DAG is an expression.</p>
+<p>This chapter covers the building blocks of those expressions: DirectedType's static type system, physical and screen units, dimensional analysis, operators, enums, value <code>match</code> expressions, built-in functions, scoping rules, and compile-time assertions.</p>
+<h2 id="comments">Comments<a class="dt-anchor" href="#comments" aria-label="Link to section">#</a></h2>
+<p>DirectedType supports both single-line (<code>//</code>) and multi-line (<code>/* ... */</code>) comments anywhere whitespace is allowed:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-comment">// Single-line comment</span>
+/* Multi-line
+   block comment */</code></pre>
+</div>
+<h2 id="primitive-types--literals">Primitive Types &amp; Literals<a class="dt-anchor" href="#primitive-types--literals" aria-label="Link to section">#</a></h2>
+<p>Every parameter, <code>\let</code> binding, <code>\alias</code>, <code>\env</code>, and <code>\state</code> property in DirectedType has a single static type known at compile time. There are no implicit conversions between incompatible dimensions or unrelated types.</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Type</th><th style="text-align:left">Description</th><th style="text-align:left">Literal / Expression Examples</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Spatial length or coordinate with a unit, or unitless <code>0</code></td><td style="text-align:left"><code>0</code>, <code>16px</code>, <code>12pt</code>, <code>1.5em</code>, <code>0.5in</code>, <code>10mm</code>, <code>-8px</code></td></tr>
+<tr><td style="text-align:left"><code>Area</code></td><td style="text-align:left">Two-dimensional spatial area (<code>Distance * Distance</code>, or <code>0</code>)</td><td style="text-align:left"><code>100px * 40px</code>, <code>0</code></td></tr>
+<tr><td style="text-align:left"><code>Float</code></td><td style="text-align:left">64-bit floating-point unitless scalar (<code>Integer</code> widens to <code>Float</code>)</td><td style="text-align:left"><code>0.0</code>, <code>3.14159</code>, <code>-0.5</code></td></tr>
+<tr><td style="text-align:left"><code>Integer</code></td><td style="text-align:left">64-bit signed integer scalar (counts, <code>z</code> index, font <code>weight</code>)</td><td style="text-align:left"><code>0</code>, <code>42</code>, <code>700</code>, <code>-1</code></td></tr>
+<tr><td style="text-align:left"><code>Duration</code></td><td style="text-align:left">Exact time interval in seconds or milliseconds, or <code>0</code></td><td style="text-align:left"><code>250ms</code>, <code>0.5s</code>, <code>1.25s</code>, <code>0</code></td></tr>
+<tr><td style="text-align:left"><code>String</code></td><td style="text-align:left">UTF-8 text string</td><td style="text-align:left"><code>&quot;Hello&quot;</code>, <code>&quot;Arial&quot;</code></td></tr>
+<tr><td style="text-align:left"><code>Boolean</code></td><td style="text-align:left">Logical truth value</td><td style="text-align:left"><code>true</code>, <code>false</code></td></tr>
+<tr><td style="text-align:left"><code>Color</code></td><td style="text-align:left">Hex literal (<code>#RGB</code>, <code>#RGBA</code>, <code>#RRGGBB</code>, <code>#RRGGBBAA</code>) or color function</td><td style="text-align:left"><code>#1e293b</code>, <code>#3b82f680</code>, <code>rgba(59, 130, 246, 0.5)</code></td></tr>
+</tbody>
+</table></div>
+<p>DirectedType also includes higher-level types that are covered in later chapters: <code>Path</code> (file paths for assets), <code>\Enum</code> types (introduced below), <code>Expr</code> (reusable expressions passed as properties), <code>Handler</code> (event callbacks), <code>Timer</code> / <code>IndefiniteTimer</code> (animation clocks), <code>ViewPort</code>, and references to instantiated component nodes (<code>Font</code>, <code>Clip</code>, <code>Box</code>, or any custom <code>\Component</code>).</p>
+<h3 id="colors">Colors<a class="dt-anchor" href="#colors" aria-label="Link to section">#</a></h3>
+<p>Colors can be written as 3-, 4-, 6-, or 8-digit hex literals (where the 4th digit or last two digits specify alpha transparency), or constructed dynamically with <code>rgb</code>, <code>rgba</code>, <code>hsl</code>, and <code>hsla</code>:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Function</th><th style="text-align:left">Parameter Ranges</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>rgb(r, g, b)</code></td><td style="text-align:left"><code>r, g, b</code>: <code>0</code>–<code>255</code></td><td style="text-align:left">Opaque RGB color</td></tr>
+<tr><td style="text-align:left"><code>rgba(r, g, b, a)</code></td><td style="text-align:left"><code>r, g, b</code>: <code>0</code>–<code>255</code>, <code>a</code>: <code>0.0</code>–<code>1.0</code></td><td style="text-align:left">RGB color with alpha transparency</td></tr>
+<tr><td style="text-align:left"><code>hsl(h, s, l)</code></td><td style="text-align:left"><code>h</code>: <code>0</code>–<code>360</code>, <code>s, l</code>: <code>0</code>–<code>100</code> (or <code>0.0</code>–<code>1.0</code>)</td><td style="text-align:left">Opaque HSL color</td></tr>
+<tr><td style="text-align:left"><code>hsla(h, s, l, a)</code></td><td style="text-align:left"><code>h</code>: <code>0</code>–<code>360</code>, <code>s, l</code>: <code>0</code>–<code>100</code>, <code>a</code>: <code>0.0</code>–<code>1.0</code></td><td style="text-align:left">HSL color with alpha transparency</td></tr>
+</tbody>
+</table></div>
+<p>Because <code>rgb</code> and <code>hsl</code> are ordinary expressions, color palettes can be computed directly in the DAG—for example, stepping hue across siblings:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Swatch(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">idx</span>: <span class="tok-type">Integer</span>) {
+    <span class="tok-component">\Rect</span>(
+        <span class="tok-prop">x</span>: x,
+        <span class="tok-prop">y</span>: <span class="tok-number">0</span>,
+        <span class="tok-prop">width</span>: <span class="tok-number">36px</span>,
+        <span class="tok-prop">height</span>: <span class="tok-number">36px</span>,
+        <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>,
+        <span class="tok-prop">color</span>: hsl(idx * <span class="tok-number">48</span>, <span class="tok-number">78</span>, <span class="tok-number">56</span>)
+    )
+}
+
+<span class="tok-keyword">\Component</span> SwatchRow {
+    <span class="tok-keyword">\Children</span>(
+        <span class="tok-prop">x</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.x + <span class="tok-number">44px</span> : <span class="tok-number">0</span>,
+        <span class="tok-prop">idx</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.idx + <span class="tok-number">1</span> : <span class="tok-number">0</span>
+    )
+}
+
+<span class="tok-component">\SwatchRow</span> {
+    <span class="tok-component">\Swatch</span>
+    <span class="tok-component">\Swatch</span>
+    <span class="tok-component">\Swatch</span>
+    <span class="tok-component">\Swatch</span>
+    <span class="tok-component">\Swatch</span>
+    <span class="tok-component">\Swatch</span>
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_1.png" alt="Example 1" width="292" height="72"></figure>
+<h2 id="units--dimensional-analysis">Units &amp; Dimensional Analysis<a class="dt-anchor" href="#units--dimensional-analysis" aria-label="Link to section">#</a></h2>
+<h3 id="distance-units">Distance Units<a class="dt-anchor" href="#distance-units" aria-label="Link to section">#</a></h3>
+<p>DirectedType distinguishes between logical screen pixels, font-relative units, and physical print units:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Unit</th><th style="text-align:left">Category</th><th style="text-align:left">Definition</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>px</code></td><td style="text-align:left">Screen / Logical</td><td style="text-align:left">1 device-independent pixel (scaled by display DPI/scale factor at render time)</td></tr>
+<tr><td style="text-align:left"><code>em</code></td><td style="text-align:left">Font-relative</td><td style="text-align:left">Equal to the current ambient <code>font.size</code> (requires an <code>env font</code> in scope)</td></tr>
+<tr><td style="text-align:left"><code>pt</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1/72 of an inch (PostScript point), scaled via <code>window.dpi</code></td></tr>
+<tr><td style="text-align:left"><code>pc</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1 pica = <code>12pt</code> = 1/6 of an inch</td></tr>
+<tr><td style="text-align:left"><code>in</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1 inch = <code>72pt</code> (<code>96px</code> at the default <code>96</code> DPI)</td></tr>
+<tr><td style="text-align:left"><code>mm</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1 millimeter = <code>72 / 25.4 pt</code></td></tr>
+<tr><td style="text-align:left"><code>cm</code></td><td style="text-align:left">Print / Physical</td><td style="text-align:left">1 centimeter = <code>10mm</code> = <code>72 / 2.54 pt</code></td></tr>
+</tbody>
+</table></div>
+<p>All distance units normalize to the same <code>Distance</code> type, so you can freely mix <code>1in - 16px</code> or <code>12pt + 0.5em</code> in a single expression.</p>
+<h3 id="duration-units">Duration Units<a class="dt-anchor" href="#duration-units" aria-label="Link to section">#</a></h3>
+<p>Time intervals have their own <code>Duration</code> type with two units:</p>
+<ul>
+  <li><code>s</code> — seconds (up to 6 decimal places, exact microsecond precision)</li>
+  <li><code>ms</code> — milliseconds (up to 3 decimal places, exact microsecond precision)</li>
+</ul>
+<p>Duration literals reject scientific notation and extra fractional digits beyond microsecond resolution so timing math stays deterministic across platforms.</p>
+<h3 id="dimensional-arithmetic-rules">Dimensional Arithmetic Rules<a class="dt-anchor" href="#dimensional-arithmetic-rules" aria-label="Link to section">#</a></h3>
+<p>The compiler checks physical dimensions at compile time, catching unit mistakes before layout ever runs:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Expression</th><th style="text-align:left">Result Type</th><th style="text-align:left">Notes</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>Distance ± Distance</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Lengths add and subtract</td></tr>
+<tr><td style="text-align:left"><code>Distance * Float</code> or <code>Float * Distance</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Scaling a length (<code>Integer</code> widens to <code>Float</code>)</td></tr>
+<tr><td style="text-align:left"><code>Distance / Float</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Dividing a length into equal parts</td></tr>
+<tr><td style="text-align:left"><code>Distance / Distance</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Ratio of two lengths is a unitless scalar</td></tr>
+<tr><td style="text-align:left"><code>Distance * Distance</code></td><td style="text-align:left"><code>Area</code></td><td style="text-align:left">Product of two lengths produces an <code>Area</code></td></tr>
+<tr><td style="text-align:left"><code>Area / Distance</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Dividing an area by a length recovers a <code>Distance</code></td></tr>
+<tr><td style="text-align:left"><code>Area / Area</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Ratio of two areas is unitless</td></tr>
+<tr><td style="text-align:left"><code>sqrt(Area)</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Square root of an area is a <code>Distance</code></td></tr>
+<tr><td style="text-align:left"><code>Duration ± Duration</code></td><td style="text-align:left"><code>Duration</code></td><td style="text-align:left">Time intervals add and subtract</td></tr>
+<tr><td style="text-align:left"><code>Duration * Float</code>, <code>Duration / Float</code></td><td style="text-align:left"><code>Duration</code></td><td style="text-align:left">Scaling a duration</td></tr>
+<tr><td style="text-align:left"><code>Duration / Duration</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Progress ratio (e.g., <code>elapsed / total</code>)</td></tr>
+</tbody>
+</table></div>
+<p>The integer literal <code>0</code> is polymorphic with <code>Distance</code>, <code>Area</code>, and <code>Duration</code>, so writing <code>x: 0</code> or <code>max(width, 0)</code> always works without requiring <code>0px</code>. Any other unitless number cannot be added to or subtracted from a <code>Distance</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> bad = <span class="tok-number">16px</span> + <span class="tok-number">4</span>;</code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Type mismatch: expected 'Distance', found 'Integer' (1:19)</code></pre>
+</div>
+<p>Multiplying two distances gives an <code>Area</code>, which can be divided back into a <code>Distance</code> or passed to <code>sqrt()</code> to preserve exact dimensions:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> <span class="tok-prop">box_area</span>: <span class="tok-type">Area</span> = <span class="tok-number">120px</span> * <span class="tok-number">30px</span>;
+<span class="tok-keyword">\let</span> <span class="tok-prop">side</span>: <span class="tok-type">Distance</span> = sqrt(box_area);          <span class="tok-comment">// 60px</span>
+<span class="tok-keyword">\let</span> <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = box_area / <span class="tok-number">80px</span>;       <span class="tok-comment">// 45px</span>
+<span class="tok-keyword">\let</span> <span class="tok-prop">aspect</span>: <span class="tok-type">Float</span> = <span class="tok-number">120px</span> / <span class="tok-number">30px</span>;             <span class="tok-comment">// 4.0</span></code></pre>
+</div>
+<h3 id="converting-units--types">Converting Units &amp; Types<a class="dt-anchor" href="#converting-units--types" aria-label="Link to section">#</a></h3>
+<p>When you need the raw numeric <code>Float</code> value of a <code>Distance</code> or <code>Duration</code> in a specific unit—for instance, to format a label or pass a number to a math function—use the built-in conversion methods (which can also be called as standalone functions):</p>
+<ul>
+  <li><strong>Distance to <code>Float</code>:</strong> <code>.to_px()</code>, <code>.to_pt()</code>, <code>.to_in()</code>, <code>.to_pc()</code>, <code>.to_mm()</code>, <code>.to_cm()</code> (or <code>to_px(d)</code>, <code>to_pt(d)</code>, etc.)</li>
+  <li><strong>Duration to <code>Float</code>:</strong> <code>.to_seconds()</code>, <code>.to_ms()</code></li>
+  <li><strong>Scalar casts:</strong> <code>.to_float()</code> (alias <code>.to_number()</code>), <code>.to_integer()</code></li>
+</ul>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+<span class="tok-keyword">\let</span> bar_w = <span class="tok-number">2in</span>;
+
+<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: bar_w, <span class="tok-prop">height</span>: <span class="tok-number">28px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e0f2fe"></span>#e0f2fe</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0284c7"></span>#0284c7</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+<span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(
+    <span class="tok-prop">x</span>: (bar_w - lbl.width) / <span class="tok-number">2</span>,
+    <span class="tok-prop">y</span>: (<span class="tok-number">28px</span> - lbl.height) / <span class="tok-number">2</span>,
+    <span class="tok-prop">text</span>: bar_w.to_in().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;in = &quot;</span> + bar_w.to_px().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;px = &quot;</span> + bar_w.to_pt().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;pt&quot;</span>
+)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_2.png" alt="Example 2" width="228" height="64"></figure>
+<h2 id="strict-compile-time-typing---vs-">Strict Compile-Time Typing &amp; <code>:</code> vs. <code>=</code><a class="dt-anchor" href="#strict-compile-time-typing---vs-" aria-label="Link to section">#</a></h2>
+<p>DirectedType uses a consistent punctuation convention to separate <strong>types and port bindings</strong> from <strong>assignments and defaults</strong>:</p>
+<ul>
+  <li><strong><code>:</code> (colon)</strong> is used for <strong>type annotations</strong> (<code>name: Type</code>) and <strong>binding ports</strong> when instantiating a component or configuring <code>\Children</code> (<code>\Rect(x: 0, y: 0)</code>).</li>
+  <li><strong><code>=</code> (equals)</strong> is used for <strong>default values and assignments</strong> (<code>= expr</code>).</li>
+</ul>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Construct</th><th style="text-align:left">Syntax</th><th style="text-align:left">Type Annotation</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>\Component</code> parameter</td><td style="text-align:left"><code>name: Type</code> or <code>name: Type = expr</code></td><td style="text-align:left"><strong>Required</strong></td></tr>
+<tr><td style="text-align:left"><code>\Component</code> env parameter</td><td style="text-align:left"><code>env name: Type</code> or <code>env name: Type = expr</code></td><td style="text-align:left"><strong>Required</strong></td></tr>
+<tr><td style="text-align:left"><code>\state</code> declaration</td><td style="text-align:left"><code>\state name: Type = expr;</code></td><td style="text-align:left"><strong>Required</strong> (both type and initial value)</td></tr>
+<tr><td style="text-align:left"><code>\let</code> declaration</td><td style="text-align:left"><code>\let name: Type = expr;</code> or <code>\let name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
+<tr><td style="text-align:left"><code>\alias</code> declaration</td><td style="text-align:left"><code>\alias name: Type = expr;</code> or <code>\alias name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
+<tr><td style="text-align:left"><code>\env</code> declaration</td><td style="text-align:left"><code>\env name: Type = expr;</code> or <code>\env name = expr;</code></td><td style="text-align:left">Optional (inferred from <code>expr</code>)</td></tr>
+<tr><td style="text-align:left">Port argument</td><td style="text-align:left"><code>port: expr</code> or shorthand <code>port</code></td><td style="text-align:left">Checked against target port's type</td></tr>
+</tbody>
+</table></div>
+<p>When a local variable or parameter has the same name as a port you are passing it to, you can use <strong>property shorthand</strong>: <code>\Rect(x, y, width, height, color)</code> is equivalent to <code>\Rect(x: x, y: y, width: width, height: height, color: color)</code>.</p>
+<h2 id="operators--value-expressions">Operators &amp; Value Expressions<a class="dt-anchor" href="#operators--value-expressions" aria-label="Link to section">#</a></h2>
+<p>Operators follow standard mathematical precedence, from highest (<code>1</code>) to lowest (<code>10</code>):</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:center">Precedence</th><th style="text-align:left">Operator(s)</th><th style="text-align:left">Description</th><th style="text-align:center">Associativity</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:center">1</td><td style="text-align:left"><code>( expr )</code></td><td style="text-align:left">Grouping parentheses</td><td style="text-align:center">—</td></tr>
+<tr><td style="text-align:center">2</td><td style="text-align:left"><code>target.port</code>, <code>target.method(...)</code></td><td style="text-align:left">Port access, enum variant access, method call</td><td style="text-align:center">Left-to-right</td></tr>
+<tr><td style="text-align:center">3</td><td style="text-align:left"><code>-expr</code>, <code>!expr</code></td><td style="text-align:left">Unary negation (<code>Distance</code>, <code>Area</code>, <code>Float</code>, <code>Integer</code>, <code>Duration</code>), logical NOT (<code>Boolean</code>)</td><td style="text-align:center">Right-to-left</td></tr>
+<tr><td style="text-align:center">4</td><td style="text-align:left"><code>*</code>, <code>/</code>, <code>%</code></td><td style="text-align:left">Multiplication, division, remainder</td><td style="text-align:center">Left-to-right</td></tr>
+<tr><td style="text-align:center">5</td><td style="text-align:left"><code>+</code>, <code>-</code></td><td style="text-align:left">Addition (or <code>String</code> concatenation if either operand is <code>String</code>), subtraction</td><td style="text-align:center">Left-to-right</td></tr>
+<tr><td style="text-align:center">6</td><td style="text-align:left"><code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></td><td style="text-align:left">Relational comparisons (yields <code>Boolean</code>)</td><td style="text-align:center">Left-to-right</td></tr>
+<tr><td style="text-align:center">7</td><td style="text-align:left"><code>==</code>, <code>!=</code></td><td style="text-align:left">Equality and inequality across matching types</td><td style="text-align:center">Left-to-right</td></tr>
+<tr><td style="text-align:center">8</td><td style="text-align:left"><code>&amp;&amp;</code></td><td style="text-align:left">Logical AND</td><td style="text-align:center">Left-to-right</td></tr>
+<tr><td style="text-align:center">9</td><td style="text-align:left">`\</td><td style="text-align:left">\</td><td style="text-align:center">`</td></tr>
+<tr><td style="text-align:center">10</td><td style="text-align:left"><code>cond ? then_expr : else_expr</code></td><td style="text-align:left">Conditional ternary expression</td><td style="text-align:center">Right-to-left</td></tr>
+</tbody>
+</table></div>
+<h3 id="compile-time-ternary-specialization">Compile-Time Ternary Specialization<a class="dt-anchor" href="#compile-time-ternary-specialization" aria-label="Link to section">#</a></h3>
+<p>When the condition of a ternary expression <code>cond ? a : b</code> can be decided during expansion—such as checking whether <code>prev</code> or <code>next</code> exists, checking <code>children.len &gt; 0</code>, or comparing a compile-time enum parameter—the compiler evaluates the condition statically and <strong>prunes the untaken branch</strong> before constructing the DAG.</p>
+<p>This is why sibling recurrence expressions like <code>prev ? prev.bottom + gap : top</code> work safely on the first child: for child <code>0</code>, <code>prev</code> does not exist, so the compiler drops <code>prev.bottom + gap</code> entirely instead of failing on a missing node or introducing a spurious dependency edge.</p>
+<h2 id="enumerations-enum--value-match-expressions">Enumerations (<code>\Enum</code>) &amp; Value <code>match</code> Expressions<a class="dt-anchor" href="#enumerations-enum--value-match-expressions" aria-label="Link to section">#</a></h2>
+<p>Rather than passing raw strings or magic integers for discrete options (like alignment, severity levels, or button sizes), you can declare a strongly-typed enumeration with <code>\Enum</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-component">\Enum</span> &lt;Name&gt; {
+    VariantA,
+    VariantB,
+    VariantC,
+}</code></pre>
+</div>
+<p>Enum variants are referenced with dot syntax (<code>BadgeTone.Info</code>), and matched using a value <code>match</code> expression. Inside a <code>match</code> on an enum value, you can write either bare variant names (<code>Info</code>) or qualified names (<code>BadgeTone.Info</code>), combine multiple variants with <code>|</code>, and use <code>_</code> as a catch-all wildcard:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-component">\Enum</span> BadgeTone {
+    Info,
+    Success,
+    Warning,
+    Danger,
+}
+
+<span class="tok-keyword">\Component</span> Badge(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">tone</span>: BadgeTone) {
+    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">600</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
+
+    <span class="tok-keyword">\let</span> bg = match tone {
+        Info =&gt; <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>,
+        Success =&gt; <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>,
+        Warning | Danger =&gt; <span class="tok-color"><span class="tok-swatch" style="background:#dc2626"></span>#dc2626</span>,
+    };
+
+    <span class="tok-keyword">\alias</span> width = t.width + <span class="tok-number">20px</span>;
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">26px</span>;
+
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: bg, <span class="tok-prop">radius</span>: <span class="tok-number">13px</span>)
+    <span class="tok-keyword">\let</span> t = <span class="tok-component">\Text</span>(
+        <span class="tok-prop">x</span>: x + <span class="tok-number">10px</span>,
+        <span class="tok-prop">y</span>: y + (height - t.height) / <span class="tok-number">2</span>,
+        <span class="tok-prop">text</span>: label
+    )
+}
+
+<span class="tok-keyword">\Component</span> Row {
+    <span class="tok-keyword">\Children</span>(
+        <span class="tok-prop">x</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.right + <span class="tok-number">8px</span> : <span class="tok-number">0</span>,
+        <span class="tok-prop">y</span>: <span class="tok-number">0</span>
+    )
+}
+
+<span class="tok-component">\Row</span> {
+    <span class="tok-component">\Badge</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Info&quot;</span>, <span class="tok-prop">tone</span>: BadgeTone.Info)
+    <span class="tok-component">\Badge</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Saved&quot;</span>, <span class="tok-prop">tone</span>: BadgeTone.Success)
+    <span class="tok-component">\Badge</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Warning&quot;</span>, <span class="tok-prop">tone</span>: BadgeTone.Warning)
+    <span class="tok-component">\Badge</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Error&quot;</span>, <span class="tok-prop">tone</span>: BadgeTone.Danger)
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_3.png" alt="Example 3" width="305" height="62"></figure>
+<h3 id="boolean-guard-match">Boolean Guard <code>match</code><a class="dt-anchor" href="#boolean-guard-match" aria-label="Link to section">#</a></h3>
+<p>You can also omit the scrutinee and write <code>match { ... }</code> as a clean multi-way alternative to nested ternary expressions. Each arm holds a <code>Boolean</code> condition evaluated top to bottom, ending with a <code>_</code> fallback arm:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> ScoreBar(<span class="tok-prop">score</span>: <span class="tok-type">Integer</span>) {
+    <span class="tok-keyword">\let</span> label = match {
+        score &gt;= <span class="tok-number">90</span> =&gt; <span class="tok-string">&quot;Excellent&quot;</span>,
+        score &gt;= <span class="tok-number">70</span> =&gt; <span class="tok-string">&quot;Good&quot;</span>,
+        score &gt;= <span class="tok-number">50</span> =&gt; <span class="tok-string">&quot;Fair&quot;</span>,
+        _ =&gt; <span class="tok-string">&quot;Needs Work&quot;</span>,
+    };
+}</code></pre>
+</div>
+<blockquote>
+<p><strong>Note:</strong> Value <code>match</code> selects a <em>property value</em> (like a <code>Color</code>, <code>Distance</code>, or <code>String</code>). DirectedType also has a <em>structural</em> <code>\match</code> (with a leading backslash) for swapping entire DOM subtrees—covered in the Structural Switches chapter.</p>
+</blockquote>
+<h2 id="built-in-functions--formatting">Built-in Functions &amp; Formatting<a class="dt-anchor" href="#built-in-functions--formatting" aria-label="Link to section">#</a></h2>
+<p>DirectedType includes a set of built-in functions available everywhere without any <code>\use</code> import.</p>
+<h3 id="scalar-math-functions">Scalar Math Functions<a class="dt-anchor" href="#scalar-math-functions" aria-label="Link to section">#</a></h3>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Function</th><th style="text-align:left">Return Type</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>min(a, b, ...)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Smallest of one or more <code>Distance</code>, <code>Area</code>, <code>Duration</code>, <code>Float</code>, or <code>Integer</code> values</td></tr>
+<tr><td style="text-align:left"><code>max(a, b, ...)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Largest of one or more matching values</td></tr>
+<tr><td style="text-align:left"><code>sum(a, b, ...)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Sum of all arguments</td></tr>
+<tr><td style="text-align:left"><code>clamp(val, lo, hi)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Clamps <code>val</code> into the inclusive range <code>[lo, hi]</code></td></tr>
+<tr><td style="text-align:left"><code>abs(val)</code></td><td style="text-align:left">Matching type</td><td style="text-align:left">Absolute value</td></tr>
+<tr><td style="text-align:left"><code>round(val)</code></td><td style="text-align:left"><code>Distance</code> / <code>Area</code> / <code>Integer</code></td><td style="text-align:left">Rounds to nearest whole unit or integer</td></tr>
+<tr><td style="text-align:left"><code>floor(val)</code></td><td style="text-align:left"><code>Distance</code> / <code>Area</code> / <code>Integer</code></td><td style="text-align:left">Rounds down toward negative infinity</td></tr>
+<tr><td style="text-align:left"><code>ceil(val)</code></td><td style="text-align:left"><code>Distance</code> / <code>Area</code> / <code>Integer</code></td><td style="text-align:left">Rounds up toward positive infinity</td></tr>
+<tr><td style="text-align:left"><code>sqrt(val)</code></td><td style="text-align:left"><code>Distance</code> (for <code>Area</code>) / <code>Float</code></td><td style="text-align:left">Square root (<code>sqrt(Area)</code> returns a <code>Distance</code>)</td></tr>
+<tr><td style="text-align:left"><code>hypot(a, b)</code></td><td style="text-align:left"><code>Distance</code> (if either is <code>Distance</code>) / <code>Float</code></td><td style="text-align:left">Euclidean hypotenuse <code>√(a² + b²)</code></td></tr>
+<tr><td style="text-align:left"><code>pow(base, exp)</code>, <code>exp(x)</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Exponentiation (<code>base^exp</code>) and <code>e^x</code></td></tr>
+<tr><td style="text-align:left"><code>sin(r)</code>, <code>cos(r)</code>, <code>tan(r)</code>, <code>atan2(y, x)</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Trigonometry in radians</td></tr>
+<tr><td style="text-align:left"><code>cubic_bezier(x1, y1, x2, y2, t)</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left">Evaluates a CSS-style cubic Bézier easing curve at <code>t</code></td></tr>
+</tbody>
+</table></div>
+<h3 id="number-formatting--string-concatenation">Number Formatting &amp; String Concatenation<a class="dt-anchor" href="#number-formatting--string-concatenation" aria-label="Link to section">#</a></h3>
+<p>Adding a <code>String</code> to another <code>String</code> with <code>+</code> concatenates them. To include numbers in dynamic labels, format them with <code>to_fixed(val, decimals)</code> or <code>to_precision(val, sig_figs)</code> (either as standalone functions or as methods on any numeric value):</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+
+<span class="tok-keyword">\Component</span> Meter(<span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">value</span>: <span class="tok-type">Float</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\let</span> clamped = clamp(value, <span class="tok-number">0.0</span>, <span class="tok-number">1.0</span>);
+    <span class="tok-keyword">\let</span> pct = (clamped * <span class="tok-number">100.0</span>).to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;%&quot;</span>;
+    <span class="tok-keyword">\let</span> track_w = <span class="tok-number">180px</span>;
+
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: track_w, <span class="tok-prop">height</span>: <span class="tok-number">18px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e2e8f0"></span>#e2e8f0</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: track_w * clamped, <span class="tok-prop">height</span>: <span class="tok-number">18px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+    <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(
+        <span class="tok-prop">x</span>: track_w + <span class="tok-number">10px</span>,
+        <span class="tok-prop">y</span>: y + (<span class="tok-number">18px</span> - lbl.height) / <span class="tok-number">2</span>,
+        <span class="tok-prop">text</span>: pct
+    )
+}
+
+<span class="tok-component">\Meter</span>(<span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">value</span>: <span class="tok-number">0.25</span>)
+<span class="tok-component">\Meter</span>(<span class="tok-prop">y</span>: <span class="tok-number">26px</span>, <span class="tok-prop">value</span>: <span class="tok-number">0.72</span>)
+<span class="tok-component">\Meter</span>(<span class="tok-prop">y</span>: <span class="tok-number">52px</span>, <span class="tok-prop">value</span>: <span class="tok-number">1.4</span>)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_4.png" alt="Example 4" width="264" height="106"></figure>
+<p>Notice how <code>value: 1.4</code> on the third bar is safely clamped to <code>100%</code> by <code>clamp(value, 0.0, 1.0)</code>.</p>
+<h3 id="child-collection-aggregates">Child Collection Aggregates<a class="dt-anchor" href="#child-collection-aggregates" aria-label="Link to section">#</a></h3>
+<p>As introduced in the <a href="intro.html">Introduction</a>, <code>children.&lt;port&gt;</code> can be passed into <code>sum(...)</code>, <code>max(...)</code>, <code>min(...)</code>, and <code>only(...)</code>, and <code>children.len</code> gives the compile-time <code>Integer</code> count of direct children.</p>
+<p><code>sum</code>, <code>max</code>, and <code>min</code> also accept a mix of scalar values and <code>children.&lt;port&gt;</code> expressions—handy for enforcing minimum container sizes:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Card(<span class="tok-prop">min_width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">120px</span>, <span class="tok-prop">padding</span>: <span class="tok-type">Distance</span> = <span class="tok-number">16px</span>) {
+    <span class="tok-keyword">\alias</span> width = <span class="tok-fn">max</span>(min_width, <span class="tok-fn">max</span>(<span class="tok-keyword">children</span>.width) + <span class="tok-number">2</span> * padding);
+    <span class="tok-keyword">\alias</span> height = <span class="tok-fn">sum</span>(<span class="tok-keyword">children</span>.height) + <span class="tok-number">2</span> * padding;
+    <span class="tok-keyword">\Children</span>
+}</code></pre>
+</div>
+<p>When a component has <code>0</code> children, <code>sum(children.x)</code>, <code>max(children.x)</code>, and <code>min(children.x)</code> evaluate to <code>0</code>, whereas <code>only(children.x)</code> produces a compile-time error because it requires <code>children.len == 1</code>.</p>
+<h3 id="font--text-measurement-functions">Font &amp; Text Measurement Functions<a class="dt-anchor" href="#font--text-measurement-functions" aria-label="Link to section">#</a></h3>
+<p>DirectedType also exposes low-level measurement helpers—<code>text_width</code>, <code>text_height</code>, <code>text_baseline_offset</code>, <code>font_cap_height</code>, <code>font_x_height</code>, <code>font_ascent</code>, <code>font_descent</code>, and <code>font_line_height</code>—which power <code>\Text</code> and <code>\Font</code> under the hood. You'll rarely need to call these manually, since <code>\Text</code> and <code>\Font</code> expose their metrics as ports; we'll explore them in detail in the Text &amp; Fonts chapter.</p>
+<h2 id="scoping-implicit-variables--spatial-aliases">Scoping, Implicit Variables &amp; Spatial Aliases<a class="dt-anchor" href="#scoping-implicit-variables--spatial-aliases" aria-label="Link to section">#</a></h2>
+<h3 id="the-four-scopes">The Four Scopes<a class="dt-anchor" href="#the-four-scopes" aria-label="Link to section">#</a></h3>
+<p>Where an expression appears determines which implicit variables are available:</p>
+<ol>
+  <li><strong>Top-Level Document Scope</strong> — outside any <code>\Component</code>, directly in a <code>.dt</code> file.</li>
+  <li><strong>Component Body Scope</strong> — inside <code>\Component Name(...) { ... }</code> (parameter defaults, <code>\let</code>, <code>\alias</code>, <code>\env</code>, <code>\assert</code>, and internal child elements).</li>
+  <li><strong>Ambient <code>\Children</code> Scope</strong> — inside <code>\Children(...)</code> within a <code>\Component</code>.</li>
+  <li><strong>Element Instance Scope</strong> — inside the port arguments or child block of a component literal (<code>\Foo(...) { ... }</code>).</li>
+</ol>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Identifier</th><th style="text-align:center">Top-Level</th><th style="text-align:center"><code>\Component</code> Body &amp; Directives</th><th style="text-align:center"><code>\Children(...)</code></th><th style="text-align:center">Element Instance <code>\Foo(...)</code></th><th style="text-align:left">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>window</code></td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:left">Root viewport node (<code>window.width</code>, <code>window.height</code>, <code>window.dpi</code>, <code>window.is_print</code>, ...)</td></tr>
+<tr><td style="text-align:left"><code>parent</code></td><td style="text-align:center"><code>window</code></td><td style="text-align:center">Caller's enclosing parent</td><td style="text-align:center">Immediate parent of <code>\Children</code></td><td style="text-align:center">Immediate enclosing container</td><td style="text-align:left">Parent node in the expanded DOM; chainable (<code>parent.parent.x</code>)</td></tr>
+<tr><td style="text-align:left"><code>child</code></td><td style="text-align:center">—</td><td style="text-align:center">—</td><td style="text-align:center">Each child being configured</td><td style="text-align:center">—</td><td style="text-align:left">The specific external child receiving the <code>\Children(...)</code> default (e.g., <code>x: (width - child.width) / 2</code>)</td></tr>
+<tr><td style="text-align:left"><code>prev</code> / <code>next</code></td><td style="text-align:center">Sibling</td><td style="text-align:center">Sibling in component body</td><td style="text-align:center">Previous / next external child</td><td style="text-align:center">Sibling in same block</td><td style="text-align:left">Immediately adjacent sibling node, or absent at the ends (check with <code>? :</code>)</td></tr>
+<tr><td style="text-align:left"><code>children</code></td><td style="text-align:center">—</td><td style="text-align:center">Caller's external children</td><td style="text-align:center">Caller's external children</td><td style="text-align:center">Direct children in <code>{ ... }</code></td><td style="text-align:left">Collection pseudo-variable for <code>sum</code>/<code>max</code>/<code>min</code>/<code>only</code> and <code>children.len</code></td></tr>
+<tr><td style="text-align:left"><code>&lt;param&gt;</code></td><td style="text-align:center">—</td><td style="text-align:center">Own port/parameter</td><td style="text-align:center">Own port/parameter</td><td style="text-align:center">—</td><td style="text-align:left">Direct unqualified access to the enclosing <code>\Component</code>'s parameters and synthesized ports</td></tr>
+<tr><td style="text-align:left"><code>self.&lt;port&gt;</code></td><td style="text-align:center">—</td><td style="text-align:center">Shadowed port or <code>on_*</code></td><td style="text-align:center">Shadowed port or <code>on_*</code></td><td style="text-align:center"><code>on_*</code> method only</td><td style="text-align:left">Uncovers a shadowed component port, or binds an element's own companion method</td></tr>
+<tr><td style="text-align:left"><code>env.&lt;name&gt;</code></td><td style="text-align:center">Top-level <code>\env</code></td><td style="text-align:center">Bound <code>\env</code></td><td style="text-align:center">Bound <code>\env</code></td><td style="text-align:center">Bound <code>\env</code></td><td style="text-align:left">Reads an environmental value in scope</td></tr>
+</tbody>
+</table></div>
+<h3 id="identifier-resolution-order">Identifier Resolution Order<a class="dt-anchor" href="#identifier-resolution-order" aria-label="Link to section">#</a></h3>
+<p>When you write a bare identifier <code>foo</code>, DirectedType resolves it in strict order—it <strong>never</strong> silently falls back to <code>parent.foo</code> or <code>window.foo</code>:</p>
+<ol>
+  <li><strong>Reserved keywords:</strong> <code>window</code>, <code>parent</code>, <code>self</code>, <code>child</code>, <code>prev</code>, <code>next</code>, <code>children</code>, <code>env</code>, <code>true</code>, <code>false</code>, <code>unset</code>.</li>
+  <li><strong>Local lexical bindings:</strong> <code>\let</code>, <code>\alias</code>, <code>\state</code>, and <code>\env</code> in the current block or component (inner scopes shadow outer scopes and component parameters).</li>
+  <li><strong>Enclosing <code>\Component</code> ports &amp; synthesized boundaries:</strong> declared parameters and synthesized <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>, <code>clip</code> ports on the current component.</li>
+  <li><strong>Companion event methods (in <code>on_*</code> ports only):</strong> resolves to a method on the enclosing component's companion struct.</li>
+</ol>
+<h3 id="when-to-use-self">When to Use <code>self</code><a class="dt-anchor" href="#when-to-use-self" aria-label="Link to section">#</a></h3>
+<p>Inside a <code>\Component</code>, your own parameters and ports are already in scope as bare names (<code>x</code>, <code>width</code>, <code>color</code>). Because of this, DirectedType <strong>disallows</strong> redundant <code>self.</code> prefixes unless you are actually resolving an ambiguity:</p>
+<ol>
+  <li><strong>Uncovering a shadowed port:</strong> If you declare a local <code>\let</code> or <code>\env</code> with the same name as one of the component's own parameters, <code>self.&lt;name&gt;</code> reaches through the shadow to the public parameter:</li>
+</ol>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> TintedBox(<span class="tok-prop">color</span>: <span class="tok-type">Color</span>, <span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>) {
+    <span class="tok-keyword">\env</span> color = self.color;   <span class="tok-comment">// reads the public parameter `color`</span>
+    <span class="tok-component">\Rect</span>(x, y, <span class="tok-prop">width</span>: <span class="tok-number">40px</span>, <span class="tok-prop">height</span>: <span class="tok-number">40px</span>, <span class="tok-prop">color</span>: self.color)
+    <span class="tok-keyword">\Children</span>
+}</code></pre>
+</div>
+<ol>
+  <li><strong>Binding a child element's own event handler:</strong> Inside an <code>on_*</code> port on a child element, bare <code>act</code> refers to the enclosing component's method, while <code>self.act</code> refers to the child element's own method.</li>
+</ol>
+<p>Writing <code>self.x</code> when <code>x</code> is <strong>not</strong> shadowed is a compile-time error:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: self.x, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: <span class="tok-number">40px</span>, <span class="tok-prop">height</span>: <span class="tok-number">40px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>)
+}
+<span class="tok-component">\Box</span></code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Cannot use 'self.x' because property 'x' is not shadowed by a local '\let' or '\env' binding; use 'x' directly (2:14)</code></pre>
+</div>
+<h3 id="automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases<a class="dt-anchor" href="#automatic-spatial-boundary-aliases" aria-label="Link to section">#</a></h3>
+<p>All built-in spatial primitives (<code>\Rect</code>, <code>\Text</code>, <code>\Image</code>, <code>\Line</code>, <code>\Box</code>, <code>\Clip</code>) expose <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code> along with four boundary aliases:</p>
+<ul>
+  <li><code>left</code> = <code>x</code></li>
+  <li><code>top</code> = <code>y</code></li>
+  <li><code>right</code> = <code>x + width</code></li>
+  <li><code>bottom</code> = <code>y + height</code></li>
+</ul>
+<p>Custom <code>\Component</code> definitions do <strong>not</strong> get spatial ports automatically—that way pure data/style components like <code>\CardStyle</code> stay clean and non-spatial. Whenever a <code>\Component</code> <em>does</em> declare <code>x</code>/<code>y</code>/<code>width</code>/<code>height</code> (as parameters or <code>\alias</code> properties) without manually defining the corresponding boundary names, the compiler synthesizes <code>left</code>, <code>top</code>, <code>right</code>, and <code>bottom</code> automatically:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Panel(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">200px</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = <span class="tok-number">80px</span>) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: left, <span class="tok-prop">y</span>: top, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f1f5f9"></span>#f1f5f9</span>)
+}
+
+<span class="tok-keyword">\let</span> p = <span class="tok-component">\Panel</span>
+<span class="tok-keyword">\let</span> next_x = p.right + <span class="tok-number">16px</span>;   <span class="tok-comment">// `right` was synthesized as x + width (200px)</span>
+<span class="tok-keyword">\let</span> next_y = p.bottom + <span class="tok-number">12px</span>;  <span class="tok-comment">// `bottom` was synthesized as y + height (80px)</span></code></pre>
+</div>
+<h2 id="compile-time-assertions-assert">Compile-Time Assertions (<code>\assert</code>)<a class="dt-anchor" href="#compile-time-assertions-assert" aria-label="Link to section">#</a></h2>
+<p>You can encode structural and geometric invariants directly inside a component using <code>\assert</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\assert</span> &lt;boolean_expression&gt; <span class="tok-keyword">as</span> <span class="tok-string">&quot;&lt;error message&gt;&quot;</span>;</code></pre>
+</div>
+<p>Both <code>as &quot;&lt;error message&gt;&quot;</code> and the trailing semicolon are optional, though providing a clear message makes component misuse immediately obvious to callers.</p>
+<p>Assertions are commonly used to enforce child-count contracts (<code>\assert children.len == 1</code>) or minimum layout constraints:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> SingleChildFrame(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\assert</span> <span class="tok-keyword">children</span>.len == <span class="tok-number">1</span> <span class="tok-keyword">as</span> <span class="tok-string">&quot;SingleChildFrame requires exactly one child.&quot;</span>;
+    <span class="tok-keyword">\assert</span> width &gt;= <span class="tok-number">50px</span> <span class="tok-keyword">as</span> <span class="tok-string">&quot;SingleChildFrame width must be at least 50px.&quot;</span>;
+    <span class="tok-keyword">\Children</span>
+}
+
+<span class="tok-component">\SingleChildFrame</span>(<span class="tok-prop">width</span>: <span class="tok-number">20px</span>) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">20px</span>, <span class="tok-prop">height</span>: <span class="tok-number">20px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ef4444"></span>#ef4444</span>)
+}</code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Assertion failed: SingleChildFrame width must be at least 50px. (3:5)</code></pre>
+</div>
+<p>When an assertion fails, compilation stops with your message and the exact source location of the offending component instance.</p>
+<hr>
+<p>With types, units, expressions, enums, scoping, and assertions in place, you have the complete expression language used throughout DirectedType. Next, we'll look at organizing larger documents with <code>\use</code> modules, component overloading, styling objects, and the standard layout library.</p>
+
+      </article>
+    </main>
+  </div>
+  <script>
+    (function () {
+      // 1. Light/dark theme toggle
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('dt-theme-btn');
+      const storedTheme = (() => {
+        try { return localStorage.getItem('dt-doc-theme'); } catch (_) { return null; }
+      })();
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        root.setAttribute('data-theme', storedTheme);
+      }
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const current = root.getAttribute('data-theme') || (prefersDark ? 'dark' : 'light');
+          const next = current === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('dt-doc-theme', next); } catch (_) {}
+        });
+      }
+
+      // 2. Mobile drawer toggle
+      const sidebar = document.getElementById('dt-sidebar');
+      const menuBtn = document.getElementById('dt-menu-btn');
+      const backdrop = document.getElementById('dt-backdrop');
+      function setSidebarOpen(open) {
+        if (!sidebar) return;
+        sidebar.classList.toggle('is-open', open);
+        if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (backdrop) backdrop.hidden = !open;
+      }
+      if (menuBtn) {
+        menuBtn.addEventListener('click', () => {
+          setSidebarOpen(!sidebar.classList.contains('is-open'));
+        });
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', () => setSidebarOpen(false));
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setSidebarOpen(false);
+      });
+
+      // 3. Active-section scroll-spy for floating sidebar TOC
+      const tocLinks = Array.from(document.querySelectorAll('.dt-toc-link'));
+      if (tocLinks.length > 0) {
+        const sections = tocLinks
+          .map((link) => {
+            const id = link.getAttribute('data-target');
+            const el = id ? document.getElementById(id) : null;
+            return el ? { id, el, link } : null;
+          })
+          .filter(Boolean);
+
+        let activeId = null;
+        function setActive(id) {
+          if (id === activeId) return;
+          activeId = id;
+          for (const s of sections) {
+            const match = s.id === id;
+            s.link.classList.toggle('is-active', match);
+            if (match && sidebar) {
+              const linkRect = s.link.getBoundingClientRect();
+              const sideRect = sidebar.getBoundingClientRect();
+              if (linkRect.top < sideRect.top + 40 || linkRect.bottom > sideRect.bottom - 40) {
+                s.link.scrollIntoView({ block: 'nearest' });
+              }
+            }
+          }
+        }
+
+        function updateActiveFromScroll() {
+          const offset = 110;
+          let current = sections[0]?.id || null;
+          for (const s of sections) {
+            if (s.el.getBoundingClientRect().top <= offset) {
+              current = s.id;
+            } else {
+              break;
+            }
+          }
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+            current = sections[sections.length - 1]?.id || current;
+          }
+          setActive(current);
+        }
+
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(() => {
+              updateActiveFromScroll();
+              ticking = false;
+            });
+          }
+        }, { passive: true });
+        updateActiveFromScroll();
+
+        for (const s of sections) {
+          s.link.addEventListener('click', () => {
+            setActive(s.id);
+            setSidebarOpen(false);
+          });
+        }
+      }
+
+      // 4. Copy buttons on code blocks
+      for (const btn of document.querySelectorAll('.dt-copy-btn')) {
+        btn.addEventListener('click', async () => {
+          const block = btn.closest('.dt-code-block');
+          const code = block ? block.querySelector('pre code') : null;
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch (_) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
