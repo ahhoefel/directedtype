@@ -395,7 +395,6 @@ impl ResolvedNode {
             || self.name == "Link"
             || !self.fragments.is_empty()
             || self.text_content.is_some()
-            || self.properties.contains_key("text")
     }
 
     /// Returns the text span associated with a child node, if any.

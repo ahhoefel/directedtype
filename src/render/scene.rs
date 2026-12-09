@@ -753,9 +753,7 @@ pub fn build_scene(
                 .parent
                 .and_then(|pid| layout.get_node(pid))
                 .map_or(false, |p| p.text_content.is_some());
-        let is_text_primitive = node.name == "Text"
-            || is_standalone_span_text
-            || (node.children.is_empty() && node.properties.contains_key("text"));
+        let is_text_primitive = node.name == "Text" || is_standalone_span_text;
         if !is_text_primitive {
             continue;
         }

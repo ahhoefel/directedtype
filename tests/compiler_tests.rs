@@ -1509,6 +1509,36 @@ fn test_box_and_clip_non_drawing_primitives() {
 }
 
 #[test]
+fn test_custom_component_with_text_param_is_not_paint_primitive() {
+    let input = r#"
+    \Component TextContainer(text: String) {}
+    \TextContainer(text: "Should not paint itself")
+    "#;
+    let doc = parse(input).expect("Failed to parse");
+    let (expanded, _) = compile_to_graph(&doc).expect("Should compile");
+    let exp_node = expanded
+        .nodes
+        .iter()
+        .find(|n| n.name == "TextContainer")
+        .unwrap();
+    assert!(
+        !exp_node.is_paint_primitive(),
+        "Custom component with a `text` parameter should not be an expanded paint primitive"
+    );
+
+    let layout = directedtype::evaluate_document(&doc).expect("Layout evaluation should succeed");
+    let node = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "TextContainer")
+        .unwrap();
+    assert!(
+        !node.is_paint_primitive(),
+        "Custom component with a `text` parameter should not be a resolved paint primitive"
+    );
+}
+
+#[test]
 fn test_clip_with_box_inline_expansion() {
     let input = r##"
     \Component ScrollView(x: Distance = 0, y: Distance = 0, width: Distance = 0, height: Distance = 0) {

@@ -109,9 +109,7 @@ pub(super) fn is_text_primitive(node: &ResolvedNode, layout: &ResolvedLayout) ->
             .parent
             .and_then(|pid| layout.get_node(pid))
             .is_some_and(|p| p.text_content.is_some());
-    node.name == "Text"
-        || is_standalone_span_text
-        || (node.children.is_empty() && node.properties.contains_key("text"))
+    node.name == "Text" || is_standalone_span_text
 }
 
 /// Lowers a `\Text` primitive (or standalone text span) onto the `krilla` `Surface`.

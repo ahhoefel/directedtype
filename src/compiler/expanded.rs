@@ -452,7 +452,6 @@ impl ExpandedNode {
             || self.name == "Text"
             || self.name == "Image"
             || self.text_content.is_some()
-            || self.ports.contains_key("text")
     }
 }
 
