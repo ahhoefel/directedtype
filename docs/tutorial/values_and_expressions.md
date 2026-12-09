@@ -17,10 +17,12 @@
   - [Number Formatting & String Concatenation](#number-formatting--string-concatenation)
   - [Child Collection Aggregates](#child-collection-aggregates)
   - [Font & Text Measurement Functions](#font--text-measurement-functions)
-- [Scoping, Implicit Variables & Spatial Aliases](#scoping-implicit-variables--spatial-aliases)
+- [Scoping & Spatial Aliases](#scoping--spatial-aliases)
   - [The Four Scopes](#the-four-scopes)
-  - [Identifier Resolution Order](#identifier-resolution-order)
-  - [When to Use self](#when-to-use-self)
+  - [Un-prefixed Parameters & Name Resolution](#un-prefixed-parameters--name-resolution)
+  - [parent](#parent)
+  - [child](#child)
+  - [self](#self)
   - [Automatic Spatial Boundary Aliases](#automatic-spatial-boundary-aliases)
 - [Compile-Time Assertions (\assert)](#compile-time-assertions-assert)
 
@@ -393,40 +395,125 @@ When a component has `0` children, `sum(children.x)`, `max(children.x)`, and `mi
 
 DirectedType also exposes low-level measurement helpers—`text_width`, `text_height`, `text_baseline_offset`, `font_cap_height`, `font_x_height`, `font_ascent`, `font_descent`, and `font_line_height`—which power `\Text` and `\Font` under the hood. You'll rarely need to call these manually, since `\Text` and `\Font` expose their metrics as ports; we'll explore them in detail in the Text & Fonts chapter.
 
-## Scoping, Implicit Variables & Spatial Aliases
+## Scoping & Spatial Aliases
 
 ### The Four Scopes
 
-Where an expression appears determines which implicit variables are available:
+Where an expression appears determines what names and implicit variables are in scope. DirectedType has four scopes:
 
-1. **Top-Level Document Scope** — outside any `\Component`, directly in a `.dt` file.
-2. **Component Body Scope** — inside `\Component Name(...) { ... }` (parameter defaults, `\let`, `\alias`, `\env`, `\assert`, and internal child elements).
-3. **Ambient `\Children` Scope** — inside `\Children(...)` within a `\Component`.
-4. **Element Instance Scope** — inside the port arguments or child block of a component literal (`\Foo(...) { ... }`).
+1. **Top-Level Document Scope** — outside any `\Component`, directly at the root of a `.dt` file.
+2. **Component Body Scope** — inside `\Component Name(...) { ... }`, covering parameter defaults, `\let`, `\alias`, `\env`, `\assert`, and elements written inside the definition.
+3. **Ambient `\Children` Scope** — inside the port list of a `\Children(...)` directive.
+4. **Element Instance Scope** — inside the port arguments or `{ ... }` block where a component is instantiated.
 
-| Identifier | Top-Level | `\Component` Body & Directives | `\Children(...)` | Element Instance `\Foo(...)` | Meaning |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| `window` | Yes | Yes | Yes | Yes | Root viewport node (`window.width`, `window.height`, `window.dpi`, `window.is_print`, ...) |
-| `parent` | `window` | Caller's enclosing parent | Immediate parent of `\Children` | Immediate enclosing container | Parent node in the expanded DOM; chainable (`parent.parent.x`) |
-| `child` | — | — | Each child being configured | — | The specific external child receiving the `\Children(...)` default (e.g., `x: (width - child.width) / 2`) |
-| `prev` / `next` | Sibling | Sibling in component body | Previous / next external child | Sibling in same block | Immediately adjacent sibling node, or absent at the ends (check with `? :`) |
-| `children` | — | Caller's external children | Caller's external children | Direct children in `{ ... }` | Collection pseudo-variable for `sum`/`max`/`min`/`only` and `children.len` |
-| `<param>` | — | Own port/parameter | Own port/parameter | — | Direct unqualified access to the enclosing `\Component`'s parameters and synthesized ports |
-| `self.<port>` | — | Shadowed port or `on_*` | Shadowed port or `on_*` | `on_*` method only | Uncovers a shadowed component port, or binds an element's own companion method |
-| `env.<name>` | Top-level `\env` | Bound `\env` | Bound `\env` | Bound `\env` | Reads an environmental value in scope |
+Here is a single snippet showing all four scopes in context:
 
-### Identifier Resolution Order
+```dt
+// 1. Top-Level Document Scope
+\let page_width = 240px;
 
-When you write a bare identifier `foo`, DirectedType resolves it in strict order—it **never** silently falls back to `parent.foo` or `window.foo`:
+\Component Card(width: Distance = parent.width, pad: Distance = 12px) {
+    // 2. Component Body Scope
+    \alias height = sum(children.height) + 2 * pad;
+    \Rect(x: 0, y: 0, width: width, height: height, color: #f8fafc)
 
-1. **Reserved keywords:** `window`, `parent`, `self`, `child`, `prev`, `next`, `children`, `env`, `true`, `false`, `unset`.
-2. **Local lexical bindings:** `\let`, `\alias`, `\state`, and `\env` in the current block or component (inner scopes shadow outer scopes and component parameters).
-3. **Enclosing `\Component` ports & synthesized boundaries:** declared parameters and synthesized `left`, `top`, `right`, `bottom`, `clip` ports on the current component.
-4. **Companion event methods (in `on_*` ports only):** resolves to a method on the enclosing component's companion struct.
+    // 3. Ambient \Children Scope
+    \Children(
+        x: pad,
+        y: prev ? prev.bottom + 8px : pad,
+        width: width - 2 * pad
+    )
+}
 
-### When to Use `self`
+// 4. Element Instance Scope
+\Card(width: page_width) {
+    \Rect(height: 24px, color: #cbd5e1)
+    \Rect(height: 24px, color: #94a3b8)
+}
+```
 
-Inside a `\Component`, your own parameters and ports are already in scope as bare names (`x`, `width`, `color`). Because of this, DirectedType **disallows** redundant `self.` prefixes unless you are actually resolving an ambiguity:
+### Un-prefixed Parameters & Name Resolution
+
+Inside a `\Component`, the component's own parameters, `\let` bindings, `\alias` properties, `\state` properties, and synthesized boundary aliases (`left`, `top`, `right`, `bottom`) are all referenced directly by their bare names—no prefix is needed.
+
+When the compiler looks up a bare name `foo`, it checks in strict order:
+
+1. **Local bindings** (`\let`, `\alias`, `\state`) in the current block or component—so an inner `\let` shadows a component parameter of the same name.
+2. **Enclosing `\Component` parameters and synthesized ports** (`x`, `y`, `width`, `height`, `left`, `top`, `right`, `bottom`).
+
+Bare names **never** silently fall back to `parent.foo` or `window.foo`. If you want a property from the enclosing container or the window, you always write `parent.width` or `window.width` explicitly:
+
+```dt
+\Component Banner(width: Distance, pad: Distance = 16px) {
+    \let inner_width = width - 2 * pad;   // `width` and `pad` are bare component parameters
+    \alias height = 40px;
+
+    \Rect(x: 0, y: 0, width: width, height: height, color: #e2e8f0)
+    \Rect(x: pad, y: 8px, width: inner_width, height: 24px, color: #3b82f6)
+}
+
+\Banner(width: window.width)              // `window.width` must be qualified explicitly
+```
+
+### `parent`
+
+`parent` always refers to the immediately enclosing container in the expanded DOM:
+
+* At the **top level** of a document, `parent` refers to `window`.
+* In a **component's parameter defaults or body directives** (`\let`, `\alias`, `\assert`), `parent` refers to whatever container the caller placed that component inside.
+* On an **element nested inside another element** (even inside a `\Component` body), `parent` refers to that immediately enclosing element—and you can chain `parent.parent` to walk further up.
+
+```dt
+\Component Frame(x: Distance = 0, y: Distance = 0, width: Distance = 200px, height: Distance = 60px) {
+    // Here `parent` would be Frame's caller, while bare `x`/`width` are Frame's own ports.
+    \Rect(x: x, y: y, width: width, height: height, color: #e0f2fe, border_color: #0284c7, border_width: 1px) {
+        // Inside this \Rect's block, `parent` is the \Rect above!
+        \Rect(
+            x: parent.x + 12px,
+            y: parent.y + 12px,
+            width: parent.width - 24px,
+            height: parent.height - 24px,
+            color: #38bdf8
+        )
+    }
+}
+
+\Frame
+```
+
+<img src="images/values_and_expressions/example_5.png" alt="Example 5" width="236" height="96">
+
+### `child`
+
+`child` is valid **only** inside a `\Children(...)` directive. When a component passes default ports to its children, `child` refers to the specific child currently being configured—allowing a container to position each child based on that child's own computed `width` or `height`.
+
+For example, a centered vertical column can center differently sized children using `x: (width - child.width) / 2`:
+
+```dt
+\Component CenteredColumn(width: Distance) {
+    \alias height = max(children.bottom) + 12px;
+
+    \Rect(x: 0, y: 0, width: width, height: height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px)
+    \Children(
+        x: (width - child.width) / 2,
+        y: prev ? prev.bottom + 8px : 12px
+    )
+}
+
+\CenteredColumn(width: 180px) {
+    \Rect(width: 60px, height: 18px, color: #3b82f6, radius: 4px)
+    \Rect(width: 140px, height: 18px, color: #6366f1, radius: 4px)
+    \Rect(width: 96px, height: 18px, color: #8b5cf6, radius: 4px)
+}
+```
+
+<img src="images/values_and_expressions/example_6.png" alt="Example 6" width="216" height="130">
+
+Referencing `child` outside of `\Children(...)` is a compile-time error.
+
+### `self`
+
+Because a component's own parameters are already in scope without a prefix, DirectedType **disallows** redundant `self.` prefixes except in two disambiguation cases:
 
 1. **Uncovering a shadowed port:** If you declare a local `\let` or `\env` with the same name as one of the component's own parameters, `self.<name>` reaches through the shadow to the public parameter:
 

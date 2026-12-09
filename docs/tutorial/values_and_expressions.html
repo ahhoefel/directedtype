@@ -716,10 +716,12 @@
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#number-formatting--string-concatenation" data-target="number-formatting--string-concatenation">Number Formatting &amp; String Concatenation</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#child-collection-aggregates" data-target="child-collection-aggregates">Child Collection Aggregates</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#font--text-measurement-functions" data-target="font--text-measurement-functions">Font &amp; Text Measurement Functions</a></li>
-      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#scoping-implicit-variables--spatial-aliases" data-target="scoping-implicit-variables--spatial-aliases">Scoping, Implicit Variables &amp; Spatial Aliases</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#scoping--spatial-aliases" data-target="scoping--spatial-aliases">Scoping &amp; Spatial Aliases</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#the-four-scopes" data-target="the-four-scopes">The Four Scopes</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#identifier-resolution-order" data-target="identifier-resolution-order">Identifier Resolution Order</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#when-to-use-self" data-target="when-to-use-self">When to Use self</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#un-prefixed-parameters--name-resolution" data-target="un-prefixed-parameters--name-resolution">Un-prefixed Parameters &amp; Name Resolution</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#parent" data-target="parent">parent</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#child" data-target="child">child</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#self" data-target="self">self</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#automatic-spatial-boundary-aliases" data-target="automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#compile-time-assertions-assert" data-target="compile-time-assertions-assert">Compile-Time Assertions (\assert)</a></li>
     </ul>
@@ -749,10 +751,12 @@
     <li class="dt-inline-toc-depth-1"><a href="#number-formatting--string-concatenation">Number Formatting &amp; String Concatenation</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#child-collection-aggregates">Child Collection Aggregates</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#font--text-measurement-functions">Font &amp; Text Measurement Functions</a></li>
-    <li class="dt-inline-toc-depth-0"><a href="#scoping-implicit-variables--spatial-aliases">Scoping, Implicit Variables &amp; Spatial Aliases</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#scoping--spatial-aliases">Scoping &amp; Spatial Aliases</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#the-four-scopes">The Four Scopes</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#identifier-resolution-order">Identifier Resolution Order</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#when-to-use-self">When to Use self</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#un-prefixed-parameters--name-resolution">Un-prefixed Parameters &amp; Name Resolution</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#parent">parent</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#child">child</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#self">self</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#compile-time-assertions-assert">Compile-Time Assertions (\assert)</a></li>
   </ul>
@@ -1105,40 +1109,111 @@
 <p>When a component has <code>0</code> children, <code>sum(children.x)</code>, <code>max(children.x)</code>, and <code>min(children.x)</code> evaluate to <code>0</code>, whereas <code>only(children.x)</code> produces a compile-time error because it requires <code>children.len == 1</code>.</p>
 <h3 id="font--text-measurement-functions">Font &amp; Text Measurement Functions<a class="dt-anchor" href="#font--text-measurement-functions" aria-label="Link to section">#</a></h3>
 <p>DirectedType also exposes low-level measurement helpers—<code>text_width</code>, <code>text_height</code>, <code>text_baseline_offset</code>, <code>font_cap_height</code>, <code>font_x_height</code>, <code>font_ascent</code>, <code>font_descent</code>, and <code>font_line_height</code>—which power <code>\Text</code> and <code>\Font</code> under the hood. You'll rarely need to call these manually, since <code>\Text</code> and <code>\Font</code> expose their metrics as ports; we'll explore them in detail in the Text &amp; Fonts chapter.</p>
-<h2 id="scoping-implicit-variables--spatial-aliases">Scoping, Implicit Variables &amp; Spatial Aliases<a class="dt-anchor" href="#scoping-implicit-variables--spatial-aliases" aria-label="Link to section">#</a></h2>
+<h2 id="scoping--spatial-aliases">Scoping &amp; Spatial Aliases<a class="dt-anchor" href="#scoping--spatial-aliases" aria-label="Link to section">#</a></h2>
 <h3 id="the-four-scopes">The Four Scopes<a class="dt-anchor" href="#the-four-scopes" aria-label="Link to section">#</a></h3>
-<p>Where an expression appears determines which implicit variables are available:</p>
+<p>Where an expression appears determines what names and implicit variables are in scope. DirectedType has four scopes:</p>
 <ol>
-  <li><strong>Top-Level Document Scope</strong> — outside any <code>\Component</code>, directly in a <code>.dt</code> file.</li>
-  <li><strong>Component Body Scope</strong> — inside <code>\Component Name(...) { ... }</code> (parameter defaults, <code>\let</code>, <code>\alias</code>, <code>\env</code>, <code>\assert</code>, and internal child elements).</li>
-  <li><strong>Ambient <code>\Children</code> Scope</strong> — inside <code>\Children(...)</code> within a <code>\Component</code>.</li>
-  <li><strong>Element Instance Scope</strong> — inside the port arguments or child block of a component literal (<code>\Foo(...) { ... }</code>).</li>
+  <li><strong>Top-Level Document Scope</strong> — outside any <code>\Component</code>, directly at the root of a <code>.dt</code> file.</li>
+  <li><strong>Component Body Scope</strong> — inside <code>\Component Name(...) { ... }</code>, covering parameter defaults, <code>\let</code>, <code>\alias</code>, <code>\env</code>, <code>\assert</code>, and elements written inside the definition.</li>
+  <li><strong>Ambient <code>\Children</code> Scope</strong> — inside the port list of a <code>\Children(...)</code> directive.</li>
+  <li><strong>Element Instance Scope</strong> — inside the port arguments or <code>{ ... }</code> block where a component is instantiated.</li>
 </ol>
-<div class="dt-table-wrap"><table>
-<thead>
-<tr><th style="text-align:left">Identifier</th><th style="text-align:center">Top-Level</th><th style="text-align:center"><code>\Component</code> Body &amp; Directives</th><th style="text-align:center"><code>\Children(...)</code></th><th style="text-align:center">Element Instance <code>\Foo(...)</code></th><th style="text-align:left">Meaning</th></tr>
-</thead>
-<tbody>
-<tr><td style="text-align:left"><code>window</code></td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td style="text-align:left">Root viewport node (<code>window.width</code>, <code>window.height</code>, <code>window.dpi</code>, <code>window.is_print</code>, ...)</td></tr>
-<tr><td style="text-align:left"><code>parent</code></td><td style="text-align:center"><code>window</code></td><td style="text-align:center">Caller's enclosing parent</td><td style="text-align:center">Immediate parent of <code>\Children</code></td><td style="text-align:center">Immediate enclosing container</td><td style="text-align:left">Parent node in the expanded DOM; chainable (<code>parent.parent.x</code>)</td></tr>
-<tr><td style="text-align:left"><code>child</code></td><td style="text-align:center">—</td><td style="text-align:center">—</td><td style="text-align:center">Each child being configured</td><td style="text-align:center">—</td><td style="text-align:left">The specific external child receiving the <code>\Children(...)</code> default (e.g., <code>x: (width - child.width) / 2</code>)</td></tr>
-<tr><td style="text-align:left"><code>prev</code> / <code>next</code></td><td style="text-align:center">Sibling</td><td style="text-align:center">Sibling in component body</td><td style="text-align:center">Previous / next external child</td><td style="text-align:center">Sibling in same block</td><td style="text-align:left">Immediately adjacent sibling node, or absent at the ends (check with <code>? :</code>)</td></tr>
-<tr><td style="text-align:left"><code>children</code></td><td style="text-align:center">—</td><td style="text-align:center">Caller's external children</td><td style="text-align:center">Caller's external children</td><td style="text-align:center">Direct children in <code>{ ... }</code></td><td style="text-align:left">Collection pseudo-variable for <code>sum</code>/<code>max</code>/<code>min</code>/<code>only</code> and <code>children.len</code></td></tr>
-<tr><td style="text-align:left"><code>&lt;param&gt;</code></td><td style="text-align:center">—</td><td style="text-align:center">Own port/parameter</td><td style="text-align:center">Own port/parameter</td><td style="text-align:center">—</td><td style="text-align:left">Direct unqualified access to the enclosing <code>\Component</code>'s parameters and synthesized ports</td></tr>
-<tr><td style="text-align:left"><code>self.&lt;port&gt;</code></td><td style="text-align:center">—</td><td style="text-align:center">Shadowed port or <code>on_*</code></td><td style="text-align:center">Shadowed port or <code>on_*</code></td><td style="text-align:center"><code>on_*</code> method only</td><td style="text-align:left">Uncovers a shadowed component port, or binds an element's own companion method</td></tr>
-<tr><td style="text-align:left"><code>env.&lt;name&gt;</code></td><td style="text-align:center">Top-level <code>\env</code></td><td style="text-align:center">Bound <code>\env</code></td><td style="text-align:center">Bound <code>\env</code></td><td style="text-align:center">Bound <code>\env</code></td><td style="text-align:left">Reads an environmental value in scope</td></tr>
-</tbody>
-</table></div>
-<h3 id="identifier-resolution-order">Identifier Resolution Order<a class="dt-anchor" href="#identifier-resolution-order" aria-label="Link to section">#</a></h3>
-<p>When you write a bare identifier <code>foo</code>, DirectedType resolves it in strict order—it <strong>never</strong> silently falls back to <code>parent.foo</code> or <code>window.foo</code>:</p>
+<p>Here is a single snippet showing all four scopes in context:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-comment">// 1. Top-Level Document Scope</span>
+<span class="tok-keyword">\let</span> page_width = <span class="tok-number">240px</span>;
+
+<span class="tok-keyword">\Component</span> Card(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.width, <span class="tok-prop">pad</span>: <span class="tok-type">Distance</span> = <span class="tok-number">12px</span>) {
+    <span class="tok-comment">// 2. Component Body Scope</span>
+    <span class="tok-keyword">\alias</span> height = <span class="tok-fn">sum</span>(<span class="tok-keyword">children</span>.height) + <span class="tok-number">2</span> * pad;
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>)
+
+    <span class="tok-comment">// 3. Ambient \Children Scope</span>
+    <span class="tok-keyword">\Children</span>(
+        <span class="tok-prop">x</span>: pad,
+        <span class="tok-prop">y</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.bottom + <span class="tok-number">8px</span> : pad,
+        <span class="tok-prop">width</span>: width - <span class="tok-number">2</span> * pad
+    )
+}
+
+<span class="tok-comment">// 4. Element Instance Scope</span>
+<span class="tok-component">\Card</span>(<span class="tok-prop">width</span>: page_width) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-number">24px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>)
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-number">24px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#94a3b8"></span>#94a3b8</span>)
+}</code></pre>
+</div>
+<h3 id="un-prefixed-parameters--name-resolution">Un-prefixed Parameters &amp; Name Resolution<a class="dt-anchor" href="#un-prefixed-parameters--name-resolution" aria-label="Link to section">#</a></h3>
+<p>Inside a <code>\Component</code>, the component's own parameters, <code>\let</code> bindings, <code>\alias</code> properties, <code>\state</code> properties, and synthesized boundary aliases (<code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>) are all referenced directly by their bare names—no prefix is needed.</p>
+<p>When the compiler looks up a bare name <code>foo</code>, it checks in strict order:</p>
 <ol>
-  <li><strong>Reserved keywords:</strong> <code>window</code>, <code>parent</code>, <code>self</code>, <code>child</code>, <code>prev</code>, <code>next</code>, <code>children</code>, <code>env</code>, <code>true</code>, <code>false</code>, <code>unset</code>.</li>
-  <li><strong>Local lexical bindings:</strong> <code>\let</code>, <code>\alias</code>, <code>\state</code>, and <code>\env</code> in the current block or component (inner scopes shadow outer scopes and component parameters).</li>
-  <li><strong>Enclosing <code>\Component</code> ports &amp; synthesized boundaries:</strong> declared parameters and synthesized <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>, <code>clip</code> ports on the current component.</li>
-  <li><strong>Companion event methods (in <code>on_*</code> ports only):</strong> resolves to a method on the enclosing component's companion struct.</li>
+  <li><strong>Local bindings</strong> (<code>\let</code>, <code>\alias</code>, <code>\state</code>) in the current block or component—so an inner <code>\let</code> shadows a component parameter of the same name.</li>
+  <li><strong>Enclosing <code>\Component</code> parameters and synthesized ports</strong> (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>, <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>).</li>
 </ol>
-<h3 id="when-to-use-self">When to Use <code>self</code><a class="dt-anchor" href="#when-to-use-self" aria-label="Link to section">#</a></h3>
-<p>Inside a <code>\Component</code>, your own parameters and ports are already in scope as bare names (<code>x</code>, <code>width</code>, <code>color</code>). Because of this, DirectedType <strong>disallows</strong> redundant <code>self.</code> prefixes unless you are actually resolving an ambiguity:</p>
+<p>Bare names <strong>never</strong> silently fall back to <code>parent.foo</code> or <code>window.foo</code>. If you want a property from the enclosing container or the window, you always write <code>parent.width</code> or <code>window.width</code> explicitly:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Banner(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">pad</span>: <span class="tok-type">Distance</span> = <span class="tok-number">16px</span>) {
+    <span class="tok-keyword">\let</span> inner_width = width - <span class="tok-number">2</span> * pad;   <span class="tok-comment">// `width` and `pad` are bare component parameters</span>
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">40px</span>;
+
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e2e8f0"></span>#e2e8f0</span>)
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: pad, <span class="tok-prop">y</span>: <span class="tok-number">8px</span>, <span class="tok-prop">width</span>: inner_width, <span class="tok-prop">height</span>: <span class="tok-number">24px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>)
+}
+
+<span class="tok-component">\Banner</span>(<span class="tok-prop">width</span>: window.width)              <span class="tok-comment">// `window.width` must be qualified explicitly</span></code></pre>
+</div>
+<h3 id="parent"><code>parent</code><a class="dt-anchor" href="#parent" aria-label="Link to section">#</a></h3>
+<p><code>parent</code> always refers to the immediately enclosing container in the expanded DOM:</p>
+<ul>
+  <li>At the <strong>top level</strong> of a document, <code>parent</code> refers to <code>window</code>.</li>
+  <li>In a <strong>component's parameter defaults or body directives</strong> (<code>\let</code>, <code>\alias</code>, <code>\assert</code>), <code>parent</code> refers to whatever container the caller placed that component inside.</li>
+  <li>On an <strong>element nested inside another element</strong> (even inside a <code>\Component</code> body), <code>parent</code> refers to that immediately enclosing element—and you can chain <code>parent.parent</code> to walk further up.</li>
+</ul>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Frame(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">200px</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = <span class="tok-number">60px</span>) {
+    <span class="tok-comment">// Here `parent` would be Frame's caller, while bare `x`/`width` are Frame's own ports.</span>
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e0f2fe"></span>#e0f2fe</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0284c7"></span>#0284c7</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>) {
+        <span class="tok-comment">// Inside this \Rect's block, `parent` is the \Rect above!</span>
+        <span class="tok-component">\Rect</span>(
+            <span class="tok-prop">x</span>: <span class="tok-keyword">parent</span>.x + <span class="tok-number">12px</span>,
+            <span class="tok-prop">y</span>: <span class="tok-keyword">parent</span>.y + <span class="tok-number">12px</span>,
+            <span class="tok-prop">width</span>: <span class="tok-keyword">parent</span>.width - <span class="tok-number">24px</span>,
+            <span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height - <span class="tok-number">24px</span>,
+            <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#38bdf8"></span>#38bdf8</span>
+        )
+    }
+}
+
+<span class="tok-component">\Frame</span></code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_5.png" alt="Example 5" width="236" height="96"></figure>
+<h3 id="child"><code>child</code><a class="dt-anchor" href="#child" aria-label="Link to section">#</a></h3>
+<p><code>child</code> is valid <strong>only</strong> inside a <code>\Children(...)</code> directive. When a component passes default ports to its children, <code>child</code> refers to the specific child currently being configured—allowing a container to position each child based on that child's own computed <code>width</code> or <code>height</code>.</p>
+<p>For example, a centered vertical column can center differently sized children using <code>x: (width - child.width) / 2</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> CenteredColumn(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\alias</span> height = <span class="tok-fn">max</span>(<span class="tok-keyword">children</span>.bottom) + <span class="tok-number">12px</span>;
+
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
+    <span class="tok-keyword">\Children</span>(
+        <span class="tok-prop">x</span>: (width - child.width) / <span class="tok-number">2</span>,
+        <span class="tok-prop">y</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.bottom + <span class="tok-number">8px</span> : <span class="tok-number">12px</span>
+    )
+}
+
+<span class="tok-component">\CenteredColumn</span>(<span class="tok-prop">width</span>: <span class="tok-number">180px</span>) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">width</span>: <span class="tok-number">60px</span>, <span class="tok-prop">height</span>: <span class="tok-number">18px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">width</span>: <span class="tok-number">140px</span>, <span class="tok-prop">height</span>: <span class="tok-number">18px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#6366f1"></span>#6366f1</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">width</span>: <span class="tok-number">96px</span>, <span class="tok-prop">height</span>: <span class="tok-number">18px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#8b5cf6"></span>#8b5cf6</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_6.png" alt="Example 6" width="216" height="130"></figure>
+<p>Referencing <code>child</code> outside of <code>\Children(...)</code> is a compile-time error.</p>
+<h3 id="self"><code>self</code><a class="dt-anchor" href="#self" aria-label="Link to section">#</a></h3>
+<p>Because a component's own parameters are already in scope without a prefix, DirectedType <strong>disallows</strong> redundant <code>self.</code> prefixes except in two disambiguation cases:</p>
 <ol>
   <li><strong>Uncovering a shadowed port:</strong> If you declare a local <code>\let</code> or <code>\env</code> with the same name as one of the component's own parameters, <code>self.&lt;name&gt;</code> reaches through the shadow to the public parameter:</li>
 </ol>
