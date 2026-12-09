@@ -50,11 +50,12 @@ pub enum SelfTarget {
     /// Outside any component definition or element literal (e.g., top-level `\let`/`\env`/`\assert`).
     None,
     /// Directly inside a `\Component` definition's signature defaults or body directives
-    /// (`\let`, `\alias`, `\env`, `\assert`, `\Children`). `self.<member>` is only permitted
+    /// (`\let`, `\alias`, `\env`, `\assert`). `self.<member>` is only permitted
     /// when `<member>` is shadowed by a local `\let` or `\env`.
     ComponentDirective(NodeId),
     /// Inside any component or primitive literal `\X(...)` (its port list or direct directives
-    /// inside its `{ ... }` content block). `self.<member>` always refers to `X`.
+    /// inside its `{ ... }` content block) or inside `\Children(...)` (where `self` is each
+    /// child receiving the ambient ports). `self.<member>` always refers to that node.
     Literal(NodeId),
 }
 

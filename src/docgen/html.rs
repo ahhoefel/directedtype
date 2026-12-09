@@ -985,7 +985,8 @@ pub fn highlight_dt_code(code: &str) -> String {
             let is_prop_key = look < len && chars[look] == ':';
 
             let class = match word.as_str() {
-                "env" | "as" | "true" | "false" | "parent" | "children" | "prev" | "next" => {
+                "env" | "as" | "true" | "false" | "parent" | "self" | "children" | "prev"
+                | "next" => {
                     Some("tok-keyword")
                 }
                 "only" | "min" | "max" | "sum" | "avg" | "count" => Some("tok-fn"),

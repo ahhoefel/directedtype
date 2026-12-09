@@ -417,6 +417,6 @@
 
     \Children(
         x: x + control_size + eff_gap,
-        y: y + max(0px, (resolved_h - child.height) / 2)
+        y: y + max(0px, (resolved_h - self.height) / 2)
     )
 }

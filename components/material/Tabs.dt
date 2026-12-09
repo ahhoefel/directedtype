@@ -155,7 +155,7 @@
     \Children(
         tab_index: prev ? (prev.tab_index + 1) : 0,
         x: is_vertical ? (x + padding_x) : (prev ? (prev.right + gap) : start_x),
-        y: is_vertical ? (prev ? (prev.bottom + gap) : (y + padding_y)) : (y + padding_y + max(0px, (inner_h - child.height) / 2))
+        y: is_vertical ? (prev ? (prev.bottom + gap) : (y + padding_y)) : (y + padding_y + max(0px, (inner_h - self.height) / 2))
     )
 
     \Rect(
@@ -286,7 +286,7 @@
     \Children(
         tab_index: prev ? (prev.tab_index + 1) : 0,
         x: is_vertical ? (x + padding_x) : (prev ? (prev.right + gap) : start_x),
-        y: is_vertical ? (prev ? (prev.bottom + gap) : (y + padding_y)) : (y + padding_y + max(0px, (inner_h - child.height) / 2))
+        y: is_vertical ? (prev ? (prev.bottom + gap) : (y + padding_y)) : (y + padding_y + max(0px, (inner_h - self.height) / 2))
     )
 
     \Rect(

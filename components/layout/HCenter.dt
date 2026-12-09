@@ -13,7 +13,7 @@
     \assert children.len == 1 as "Should have only one child.";
 
     \Children(
-        x: x + max(0, (width - child.width) / 2),
+        x: x + max(0, (width - self.width) / 2),
         y: y
     )
 }

@@ -143,8 +143,7 @@ Understanding which implicit variables are in scope at each point in a `.dt` fil
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | `window` | Yes | Yes | Yes | Yes | Yes | The root viewport container node (`NodeId::WINDOW`). |
 | `parent` | Resolves to `window` | Enclosing caller parent | Immediate parent of `\Children` (the component or nested `\Bar` wrapping `\Children`) | Immediate parent of the element (the component, nested `\Bar`, or enclosing element whose port holds an inline value node) | Immediate parent container (in both `\Elem(...)` ports and direct directives inside `\Elem { ... }`) | The enclosing parent container in the expanded hierarchy. Supports chaining (`parent.parent.x`). |
-| `self.<port>` | **Error** | Shadowed port only | Shadowed port on `\Component` (or enclosing literal in `\Bar { \Children(...) }`) | The element itself (ports like `self.x`, `self.width`, or `on_*` methods like `self.act`) | The element itself (in both `\Elem(...)` ports and direct directives inside `\Elem { ... }`) | Refers to the current node. In literals, always accesses the literal's own ports/methods; in `\Component` directives, only permitted to uncover a port shadowed by `\let` or `\env`. |
-| `child` | **Error** | **Error** | **Each child** receiving the default | **Error** | **Error** | Only valid in `\Children(...)`, where it refers to the specific child node being configured (e.g., `child.width`). |
+| `self.<port>` | **Error** | Shadowed port only | **Each child** receiving the default (ports like `self.width`, or `on_*` methods like `self.act`) | The element itself (ports like `self.x`, `self.width`, or `on_*` methods like `self.act`) | The element itself (in both `\Elem(...)` ports and direct directives inside `\Elem { ... }`) | Refers to the current node. In element literals and `\Children(...)`, always accesses the target node's own ports/methods; in `\Component` directives, only permitted to uncover a port shadowed by `\let` or `\env`. |
 | `prev` | Previous top-level sibling | — | **Previous sibling** of each child | Previous sibling in component body | Previous sibling in the same block | Refers to the immediately preceding sibling node (or `None` for the first child). |
 | `children` | — | Direct children passed by caller | Direct children passed by caller | — | Direct children inside `{ ... }` | Collection pseudo-variable used in aggregates (`sum(children.height)`) and `children.len`. |
 | `children.len` | `0` | Number of caller children | Number of caller children | Number of element's children | Number of direct children | Compile-time `Integer` literal equal to the count of direct children. |
@@ -156,7 +155,7 @@ Understanding which implicit variables are in scope at each point in a `.dt` fil
 
 When you write an unqualified identifier `foo` in an expression, the compiler resolves it in the following strict order without ever implicitly falling back to `parent.foo` or `window.foo`:
 
-1. **Reserved Keywords**: `window`, `parent`, `self`, `child`, `prev`, `children`, `env` (and `true` / `false` / `unset`).
+1. **Reserved Keywords**: `window`, `parent`, `self`, `prev`, `children`, `env` (and `true` / `false` / `unset`).
 2. **Lexical Scope (`\let`, `\alias`, `\state`, `\env`)**: Any local binding declared in the current component or block (shadowing component parameters and outer lexical scopes).
 3. **Enclosing Component Ports & Synthesized Boundaries**: Inside a `\Component` (including signature defaults, `\let`, `\alias`, `\env`, `\assert`, `\Children`, and internal elements), any declared parameter or synthesized port (`left`, `top`, `right`, `bottom`, `clip`) of that component.
 4. **Enclosing Component Method (in `on_*` event ports only)**: In an `on_*` callback port (such as `on_click: act`), an unqualified identifier that does not match a local variable or port resolves to the enclosing component's companion method (`Outer.act`).
@@ -167,8 +166,8 @@ For **any node `X`** — whether a `\Component X(...) { ... }` definition or an 
 * In any nested literal `\Y(...)` — whether inside `X`'s `{ ... }` body or inside `X`'s port list (such as `\Text(font: \Font(...))`) — the exact same rule applies to `Y`: **`self`** is `\Y` and **`parent`** is `X`. (Element ports never pollute lexical scope, so bare identifiers inside `\Y(...)` still resolve in the enclosing lexical scope.)
 
 Because component parameters and companion methods already resolve as bare identifiers at `\Component` directive/signature level, `self.<member>` follows two clean rules:
-1. **Inside any element/value literal `\X(...)` (port list or direct `{ ... }` directives)**: `\X`'s own ports are not in bare lexical scope, so `self.<member>` is **always allowed** — for ports (`\Bar(x: 50px, y: self.x)`, `\Text(x: (parent.width - self.width) / 2)`), for direct body directives (`\Foo(x: 10px) { \let a = parent.x; \let b = self.x; ... }`), and for companion methods (`\Bar(on_click: self.act)` binds to `Bar.act`, whereas bare `on_click: act` binds to the enclosing component's `act`).
-2. **At `\Component` signature or directive level (`\let`, `\alias`, `\env`, `\assert`, `\Children`)**: `self.<member>` is **only allowed when `<member>` is shadowed** by a local `\let` or `\env` (e.g., `\env color = self.color;` or `\let on_click: Handler = disabled ? click : self.on_click;`). Using `self.<member>` when `<member>` is not shadowed (including in signature defaults like `on_click: Handler = self.click`) is a compile error; write `<member>` directly instead. Outside any component or element literal, `self.<member>` is always a compile error.
+1. **Inside any element/value literal `\X(...)` (port list or direct `{ ... }` directives) or inside `\Children(...)`**: the target node's own ports are not in bare lexical scope, so `self.<member>` is **always allowed** — for ports (`\Bar(x: 50px, y: self.x)`, `\Text(x: (parent.width - self.width) / 2)`, `\Children(x: (width - self.width) / 2)`), for direct body directives (`\Foo(x: 10px) { \let a = parent.x; \let b = self.x; ... }`), and for companion methods (`\Bar(on_click: self.act)` binds to `Bar.act`, whereas bare `on_click: act` binds to the enclosing component's `act`).
+2. **At `\Component` signature or directive level (`\let`, `\alias`, `\env`, `\assert`)**: `self.<member>` is **only allowed when `<member>` is shadowed** by a local `\let` or `\env` (e.g., `\env color = self.color;` or `\let on_click: Handler = disabled ? click : self.on_click;`). Using `self.<member>` when `<member>` is not shadowed (including in signature defaults like `on_click: Handler = self.click`) is a compile error; write `<member>` directly instead. Outside any component or element literal, `self.<member>` is always a compile error.
 
 ### 3.3 The `prev` Sibling Recurrence Pattern
 
@@ -520,7 +519,7 @@ Any non-painting element name (conventionally `\Box(x: ..., y: ..., width: ..., 
 | `name` | **Required Input** | `String` | — | Local identifier for the anchor or scope segment. |
 | `path` | Output (`\AnchorScope` only) | `String` | Canonical `/`-joined scope path | Full resolved path of the scope in the document's `ScopeTree`. |
 | `x`, `y` | Optional Input / Forwarded | `Distance` | Forwarded to child | Child's `(x, y)` defaults to the anchor's `(x, y)`. |
-| `width`, `height` | Optional Input / Computed | `Distance` | `child.width`, `child.height` | Inherited from the wrapped child if not explicitly set. |
+| `width`, `height` | Optional Input / Computed | `Distance` | Wrapped child's `width`, `height` | Inherited from the wrapped child if not explicitly set. |
 
 ---
 
@@ -660,7 +659,7 @@ A component places caller-provided children into its hierarchy using `\Children`
 Inside a `\Children(...)` directive:
 * The enclosing component's parameters, `\let`s, `\alias`es, `\state`s, and synthesized ports (`left`, `top`, `right`, `bottom`, `clip`) can be referenced directly as **bare identifiers**.
 * `parent` refers to the immediate parent node around `\Children(...)`—for example, in `\Component MyComp() { \Children(x: parent.x) }`, `parent` refers to `\MyComp` (and `parent.parent` refers to the parent of `\MyComp`), while in `\Component MyComp() { \Bar { \Children(x: parent.x) } }`, `parent` refers to `\Bar` (and `parent.parent` refers to `\MyComp`). Similarly, on internal elements such as `\Component MyComp() { \Bar { \Foo(x: parent.x) } }`, `parent` on `\Foo` refers to `\Bar`.
-* `child` refers to the individual child receiving the port (allowing alignment formulas like `left + (width - child.width) / 2`). `child` is **only** valid inside `\Children(...)`.
+* `self` refers to the individual child receiving the port (allowing alignment formulas like `left + (width - self.width) / 2`), matching how `self` works inside any element literal's port list.
 * `prev` refers to the child's immediately preceding sibling.
 
 ---

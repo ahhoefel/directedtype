@@ -412,7 +412,7 @@
 }
 
 // Collision-avoiding margin column for `\Collect(from: sidenotes[page])`.
-// Each child starts at its desired `child.target_y`, clamped below `y` and `prev.bottom + gap`.
+// Each child starts at its desired `self.target_y`, clamped below `y` and `prev.bottom + gap`.
 \Component SidenoteColumn(
     x: Distance,
     y: Distance,
@@ -427,7 +427,7 @@
     \Children(
         x: x,
         width: width,
-        y: prev ? max(child.target_y, prev.bottom + gap) : max(y, child.target_y)
+        y: prev ? max(self.target_y, prev.bottom + gap) : max(y, self.target_y)
     )
 }
 

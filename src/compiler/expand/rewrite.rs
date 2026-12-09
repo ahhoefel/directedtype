@@ -1597,7 +1597,6 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
                 && id.name != Symbol::WINDOW
                 && id.name != Symbol::PREV
                 && id.name != Symbol::NEXT
-                && id.name != Symbol::CHILD
             {
                 if let Some(binding) = ctx.lexical_scope.get(&id.name) {
                     match binding {
@@ -1644,7 +1643,6 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
                 && id.name != Symbol::WINDOW
                 && id.name != Symbol::PREV
                 && id.name != Symbol::NEXT
-                && id.name != Symbol::CHILD
                 && id.node_id().is_none()
             {
                 let target_id = ctx.enclosing_component.unwrap_or(ctx.current_node);
@@ -1663,20 +1661,9 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
             }
             if id.name == Symbol::SELF {
                 return Err(CompileError::Custom {
-                    message: "Bare 'self' is not allowed; use 'self.<method>' in an event handler or 'self.<property>' to access a shadowed component property".to_string(),
+                    message: "Bare 'self' is not allowed; use 'self.<property>' or 'self.<method>'".to_string(),
                     span: id.span,
                 });
-            }
-            if id.name == Symbol::CHILD {
-                if let Some(cid) = ctx.child_node {
-                    return Ok(Expr::Ident(Ident::from_node(cid, id.span)));
-                } else {
-                    return Err(CompileError::Custom {
-                        message: "'child' can only be used inside a '\\Children(...)' block"
-                            .to_string(),
-                        span: id.span,
-                    });
-                }
             }
             if id.name == Symbol::PARENT {
                 if let Some(parent) = ctx.parent_node {
@@ -1971,16 +1958,6 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
                             });
                         }
                     }
-                } else if target_sym == Symbol::CHILD {
-                    if let Some(cid) = ctx.child_node {
-                        Expr::Ident(Ident::from_node(cid, m.target.span()))
-                    } else {
-                        return Err(CompileError::Custom {
-                            message: "'child' can only be used inside a '\\Children(...)' block"
-                                .to_string(),
-                            span: m.target.span(),
-                        });
-                    }
                 } else if let Some(LexicalBinding::Node(node_id)) =
                     ctx.lexical_scope.get(&target_sym)
                 {
@@ -2147,7 +2124,6 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
                 && call.callee.name != Symbol::WINDOW
                 && call.callee.name != Symbol::PREV
                 && call.callee.name != Symbol::NEXT
-                && call.callee.name != Symbol::CHILD
             {
                 if let Some(binding) = ctx.lexical_scope.get(&call.callee.name) {
                     match binding {

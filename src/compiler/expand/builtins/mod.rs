@@ -1645,7 +1645,7 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                 )
                 .with_siblings(self.last_child_id, has_next_sibling)
                 .with_child_node(Some(child_node_id))
-                .with_self_target(SelfTarget::Literal(self.node_id))
+                .with_self_target(SelfTarget::Literal(child_node_id))
                 .with_env_scope(content_env_scope);
                 for ambient in &dir.ports {
                     ambient_scope_ctx.is_event_port = ambient.name.as_str().starts_with("on_");

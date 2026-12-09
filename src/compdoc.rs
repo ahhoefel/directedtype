@@ -1371,7 +1371,7 @@ fn infer_expr_in_scope(
                 "self" => self_comp.map(str::to_string),
                 "window" => Some("ViewPort".to_string()),
                 "page" => Some("Page".to_string()),
-                "parent" | "prev" | "next" | "child" | "children" => Some("Node".to_string()),
+                "parent" | "prev" | "next" | "children" => Some("Node".to_string()),
                 "left" | "top" | "right" | "bottom" | "x" | "y" | "width" | "height"
                 | "baseline" => Some("Distance".to_string()),
                 _ => None,

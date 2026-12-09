@@ -1059,10 +1059,7 @@ pub(super) fn apply_forwarded_directives(
             env_scope: &fwd.env_scope,
             node_fonts,
             enclosing_component: fwd.enclosing_component_id,
-            self_target: match fwd.enclosing_component_id {
-                Some(cid) if cid == fwd.parent_id => SelfTarget::ComponentDirective(cid),
-                _ => SelfTarget::Literal(fwd.parent_id),
-            },
+            self_target: SelfTarget::Literal(child_node_id),
             comp_ports: fwd.comp_ports,
             declared_state_names: fwd.declared_state_names,
             enums,
@@ -1421,7 +1418,7 @@ pub(super) fn expand_block_consumer_children(
             .with_child_node(Some(child_node_id))
             .with_shadowed_ports(Some(comp_shadowed_ports))
             .with_enclosing_component(Some(ctx.comp_node_id))
-            .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
+            .with_self_target(SelfTarget::Literal(child_node_id))
             .with_comp_state(Some(comp_ports), Some(declared_state_names));
             ambient_scope_ctx.current_node = child_node_id;
 
@@ -2254,7 +2251,7 @@ fn expand_single_wired_child_in_arm<'a>(
         .with_child_node(Some(child_node_id))
         .with_shadowed_ports(Some(comp_shadowed_ports))
         .with_enclosing_component(Some(ctx.comp_node_id))
-        .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
+        .with_self_target(SelfTarget::Literal(child_node_id))
         .with_comp_state(Some(comp_ports), Some(declared_state_names));
         ambient_scope_ctx.current_node = child_node_id;
 

@@ -290,8 +290,8 @@
     )
 
     \Children(
-        x: x + width - resolved_pad_x - child.width,
-        y: is_top ? (y + resolved_pad_y) : (y + (height - child.height) / 2)
+        x: x + width - resolved_pad_x - self.width,
+        y: is_top ? (y + resolved_pad_y) : (y + (height - self.height) / 2)
     )
 }
 
@@ -432,8 +432,8 @@
     )
 
     \Children(
-        x: x + resolved_width - resolved_pad_x - child.width,
-        y: is_top ? (y + resolved_pad_y) : (y + (height - child.height) / 2)
+        x: x + resolved_width - resolved_pad_x - self.width,
+        y: is_top ? (y + resolved_pad_y) : (y + (height - self.height) / 2)
     )
 }
 
@@ -498,9 +498,9 @@
             : (next
                 ? (prev.right + gap)
                 : (has_trailing_child
-                    ? max(prev.right + gap, x + width - resolved_pad_x - child.width)
+                    ? max(prev.right + gap, x + width - resolved_pad_x - self.width)
                     : (prev.right + gap))),
-        y: is_top ? (y + resolved_pad_y) : (y + (height - child.height) / 2)
+        y: is_top ? (y + resolved_pad_y) : (y + (height - self.height) / 2)
     )
 }
 
@@ -562,7 +562,7 @@
 
     \Children(
         x: prev ? (prev.right + gap) : (x + resolved_pad_x),
-        y: is_top ? (y + resolved_pad_y) : (y + (height - child.height) / 2)
+        y: is_top ? (y + resolved_pad_y) : (y + (height - self.height) / 2)
     )
 }
 
@@ -767,8 +767,8 @@
     )
 
     \Children(
-        x: x + width - resolved_pad_x - child.width,
-        y: is_top ? (y + resolved_pad_y) : (y + (height - child.height) / 2)
+        x: x + width - resolved_pad_x - self.width,
+        y: is_top ? (y + resolved_pad_y) : (y + (height - self.height) / 2)
     )
 }
 
@@ -973,8 +973,8 @@
     )
 
     \Children(
-        x: x + resolved_width - resolved_pad_x - child.width,
-        y: is_top ? (y + resolved_pad_y) : (y + (height - child.height) / 2)
+        x: x + resolved_width - resolved_pad_x - self.width,
+        y: is_top ? (y + resolved_pad_y) : (y + (height - self.height) / 2)
     )
 }
 
@@ -1097,9 +1097,9 @@
             : (next
                 ? (prev.right + gap)
                 : (has_trailing_child
-                    ? max(prev.right + gap, x + width - resolved_pad_x - child.width)
+                    ? max(prev.right + gap, x + width - resolved_pad_x - self.width)
                     : (prev.right + gap))),
-        y: is_top ? (y + resolved_pad_y) : (y + (height - child.height) / 2)
+        y: is_top ? (y + resolved_pad_y) : (y + (height - self.height) / 2)
     )
 }
 
@@ -1226,9 +1226,9 @@
             : (next
                 ? (prev.right + gap)
                 : (has_trailing_child
-                    ? max(prev.right + gap, x + resolved_width - resolved_pad_x - child.width)
+                    ? max(prev.right + gap, x + resolved_width - resolved_pad_x - self.width)
                     : (prev.right + gap))),
-        y: is_top ? (y + resolved_pad_y) : (y + (height - child.height) / 2)
+        y: is_top ? (y + resolved_pad_y) : (y + (height - self.height) / 2)
     )
 }
 

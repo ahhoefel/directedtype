@@ -3987,20 +3987,50 @@ fn test_children_len_and_removed_child_count_aliases() {
 }
 
 #[test]
-fn test_child_restricted_to_children_block() {
-    let bad_child = r#"
-    \Component Bad(x: Distance = 0, y: Distance = 0, width: Distance = 100px, height: Distance = 100px) {
-        \Rect(x: x, y: y, width: child.width, height: height, color: #000)
-        \Children()
+fn test_self_in_children_and_child_keyword_removed() {
+    // 1. Inside \Children(...), `self.<prop>` refers to each child receiving the ambient ports
+    let centered = r#"
+    \Component CenteredCol(x: Distance = 0, y: Distance = 0, width: Distance = 200px) {
+        \Children(
+            x: x + (width - self.width) / 2,
+            y: prev ? prev.bottom + 10px : y
+        )
     }
-    \Bad { \Rect(x: 0, y: 0, width: 50px, height: 50px, color: #111) }
+    \CenteredCol {
+        \Rect(width: 60px, height: 20px, color: #111)
+        \Rect(width: 120px, height: 30px, color: #222)
+    }
     "#;
-    let err = directedtype::evaluate_document(&parse(bad_child).unwrap()).unwrap_err();
+    let layout = directedtype::evaluate_document(&parse(centered).unwrap())
+        .expect("self.<prop> inside \\Children(...) should refer to each child");
+    let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 2);
+    assert_eq!(rects[0].rect.x, 70.0); // (200 - 60) / 2
+    assert_eq!(rects[0].rect.y, 0.0);
+    assert_eq!(rects[1].rect.x, 40.0); // (200 - 120) / 2
+    assert_eq!(rects[1].rect.y, 30.0);
+
+    // 2. `child` is no longer a reserved keyword: referencing `child.width` without a binding fails
+    let bad_child = r#"
+    \Component Bad(width: Distance = 100px) {
+        \Children(x: (width - child.width) / 2, y: 0)
+    }
+    \Bad { \Rect(width: 50px, height: 50px, color: #111) }
+    "#;
     assert!(
-        err.to_string().contains("'child' can only be used inside a '\\Children(...)' block"),
-        "Unexpected error: {}",
-        err
+        directedtype::evaluate_document(&parse(bad_child).unwrap()).is_err(),
+        "Unbound `child.width` should fail now that `child` is no longer a keyword"
     );
+
+    // 3. `child` can now be used as an ordinary variable name
+    let let_child = r#"
+    \let child = \Rect(x: 10px, y: 20px, width: 50px, height: 30px, color: #111);
+    \Rect(x: child.right, y: child.y, width: 20px, height: 30px, color: #222)
+    "#;
+    let layout_var = directedtype::evaluate_document(&parse(let_child).unwrap())
+        .expect("`child` should be usable as an ordinary variable name");
+    let rects_var: Vec<_> = layout_var.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects_var[1].rect.x, 60.0);
 }
 
 #[test]

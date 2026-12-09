@@ -1819,7 +1819,6 @@ fn try_compile_self_template(
                 || id.name == Symbol::PAGE
                 || id.name == Symbol::PREV
                 || id.name == Symbol::NEXT
-                || id.name == Symbol::CHILD
                 || id.name == Symbol::CHILDREN
                 || id.name == Symbol::ENV
                 || id.name == Symbol::UNSET

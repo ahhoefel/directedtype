@@ -362,7 +362,7 @@
 
     \Children(
         x: prev ? (prev.right + gap) : actions_start_x,
-        y: y + (resolved_height - child.height) / 2
+        y: y + (resolved_height - self.height) / 2
     )
 }
 
@@ -525,7 +525,7 @@
 
     \Children(
         x: prev ? (prev.right + gap) : actions_start_x,
-        y: y + (resolved_height - child.height) / 2
+        y: y + (resolved_height - self.height) / 2
     )
 }
 
@@ -583,9 +583,9 @@
             : (next
                 ? (prev.right + gap)
                 : (secondary_action
-                    ? max(prev.right + gap, x + width - resolved_pad_x - child.width)
+                    ? max(prev.right + gap, x + width - resolved_pad_x - self.width)
                     : (prev.right + gap))),
-        y: y + (resolved_height - child.height) / 2
+        y: y + (resolved_height - self.height) / 2
     )
 }
 
@@ -639,8 +639,8 @@
             : (next
                 ? (prev.right + gap)
                 : (secondary_action
-                    ? max(prev.right + gap, x + resolved_width - resolved_pad_x - child.width)
+                    ? max(prev.right + gap, x + resolved_width - resolved_pad_x - self.width)
                     : (prev.right + gap))),
-        y: y + (resolved_height - child.height) / 2
+        y: y + (resolved_height - self.height) / 2
     )
 }

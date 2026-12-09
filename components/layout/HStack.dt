@@ -14,8 +14,8 @@
 ) {
     \Children(
         x: prev ? prev.right + gap : x,
-        y: align == Align.Center ? (y + (height - child.height) / 2) : (
-            align == Align.Bottom ? (y + height - child.height) : (
+        y: align == Align.Center ? (y + (height - self.height) / 2) : (
+            align == Align.Bottom ? (y + height - self.height) : (
                 y
             )
         )

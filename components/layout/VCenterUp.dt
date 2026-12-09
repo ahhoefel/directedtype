@@ -14,6 +14,6 @@
 
     \Children(
         x: x,
-        y: y + max(0, (height - child.height) / 2)
+        y: y + max(0, (height - self.height) / 2)
     )
 }

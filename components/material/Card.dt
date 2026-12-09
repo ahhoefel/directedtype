@@ -246,8 +246,8 @@
     );
 
     \Children(
-        x: x + width - padding_x - child.width,
-        y: y + (height - child.height) / 2
+        x: x + width - padding_x - self.width,
+        y: y + (height - self.height) / 2
     )
 }
 
@@ -357,8 +357,8 @@
     );
 
     \Children(
-        x: x + resolved_width - padding_x - child.width,
-        y: y + (height - child.height) / 2
+        x: x + resolved_width - padding_x - self.width,
+        y: y + (height - self.height) / 2
     )
 }
 
@@ -612,7 +612,7 @@
 
     \Children(
         x: prev ? prev.right + resolved_gap : start_x,
-        y: y + (height - child.height) / 2
+        y: y + (height - self.height) / 2
     )
 }
 
@@ -647,6 +647,6 @@
 
     \Children(
         x: prev ? prev.right + resolved_gap : (x + padding_x),
-        y: y + (height - child.height) / 2
+        y: y + (height - self.height) / 2
     )
 }

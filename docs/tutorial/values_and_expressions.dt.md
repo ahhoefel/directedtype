@@ -456,37 +456,11 @@ Because `parent.<port>` always reads the parent node's **public** port, a child 
 }
 ```
 
-### `child`
-
-`child` is valid **only** inside a `\Children(...)` directive. When a component passes default ports to its children, `child` refers to the specific child currently being configured—allowing a container to position each child based on that child's own computed `width` or `height`.
-
-For example, a centered vertical column can center differently sized children using `x: (width - child.width) / 2`:
-
-```dt render
-\Component CenteredColumn(width: Distance) {
-    \alias height = max(children.bottom) + 12px;
-
-    \Rect(x: 0, y: 0, width: width, height: height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px)
-    \Children(
-        x: (width - child.width) / 2,
-        y: prev ? prev.bottom + 8px : 12px
-    )
-}
-
-\CenteredColumn(width: 180px) {
-    \Rect(width: 60px, height: 18px, color: #3b82f6, radius: 4px)
-    \Rect(width: 140px, height: 18px, color: #6366f1, radius: 4px)
-    \Rect(width: 96px, height: 18px, color: #8b5cf6, radius: 4px)
-}
-```
-
-Referencing `child` outside of `\Children(...)` is a compile-time error.
-
 ### `self`
 
-`self` follows the same uniform rule: inside any node `X` (its port list and direct body directives), `self` refers to `X` itself. How you use `self` depends on whether `X` is an element literal or a `\Component` definition:
+`self` follows the same uniform rule: inside any node `X` (its port list and direct body directives), `self` refers to `X` itself. And because `\Children(...)` is a port-list template applied to each child, `self` inside `\Children(...)` refers to each child receiving those ports—so `self`, `parent`, `prev`, and `next` all work identically in `\Children(...)` and in regular element literals.
 
-1. **Inside any element or value literal (`\Rect(...)`, `\Bar(...) { ... }`)**: the literal's own ports are *not* in bare lexical scope, so `self.<port>` is always available to reference the literal's own properties or methods—just as if you had bound it with `\let b = \Bar(...)` and written `b.<port>`:
+1. **Inside any element/value literal (`\Rect(...)`, `\Bar(...) { ... }`) or inside `\Children(...)`**: the target node's own ports are *not* in bare lexical scope, so `self.<port>` is always available to reference that node's own properties or methods—just as if you had bound it with `\let b = \Bar(...)` and written `b.<port>`:
 
 ```dt render
 // Center a \Text node horizontally inside its parent using `self.width` without a \let binding
@@ -496,6 +470,26 @@ Referencing `child` outside of `\Children(...)` is a compile-time error.
         y: (parent.height - self.height) / 2,
         font: \Font(size: 16px, weight: 600, color: #0f172a)
     ) { Centered with self }
+}
+```
+
+And the exact same `self.width` expression works inside `\Children(...)` to center differently sized children in a column:
+
+```dt render
+\Component CenteredColumn(width: Distance) {
+    \alias height = max(children.bottom) + 12px;
+
+    \Rect(x: 0, y: 0, width: width, height: height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px)
+    \Children(
+        x: (width - self.width) / 2,
+        y: prev ? prev.bottom + 8px : 12px
+    )
+}
+
+\CenteredColumn(width: 180px) {
+    \Rect(width: 60px, height: 18px, color: #3b82f6, radius: 4px)
+    \Rect(width: 140px, height: 18px, color: #6366f1, radius: 4px)
+    \Rect(width: 96px, height: 18px, color: #8b5cf6, radius: 4px)
 }
 ```
 
@@ -516,7 +510,7 @@ Similarly, in an event handler port on a child element (`\Bar(on_click: ...)`), 
 }
 ```
 
-2. **At a `\Component` definition's signature or directive level** (`\let`, `\alias`, `\env`, `\assert`, `\Children`): the component's own parameters and companion methods are already in bare scope, so `self.<name>` is **only** permitted when `<name>` is shadowed by a local `\let` or `\env`:
+2. **At a `\Component` definition's signature or directive level** (`\let`, `\alias`, `\env`, `\assert`): the component's own parameters and companion methods are already in bare scope, so `self.<name>` is **only** permitted when `<name>` is shadowed by a local `\let` or `\env`:
 
 ```dt compiles
 \Component TintedBox(color: Color, x: Distance = 0, y: Distance = 0) {
