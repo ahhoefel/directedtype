@@ -780,6 +780,13 @@ fn expand_standalone_deposit_payload(
     let dep_start = pages_doc.nodes.len();
     let dep_lb = pages_doc.local_bindings.len();
     let dep_lex_cell = RefCell::new(payload.caller_lexical_scope);
+    let top_level_cell = RefCell::new(
+        pages_doc
+            .paged_top_level_scope
+            .as_deref()
+            .cloned()
+            .unwrap_or_default(),
+    );
     let sub_lex_cells: Vec<std::rc::Rc<RefCell<HashMap<Symbol, LexicalBinding>>>> = payload
         .outer_consumer_children
         .iter()
@@ -817,6 +824,7 @@ fn expand_standalone_deposit_payload(
         has_next_sibling: false,
         parent_ports: window_scope_ports,
         lexical_scope: &dep_lex_cell,
+        top_level_scope: &top_level_cell,
         env_scope: &payload.caller_env_scope,
         enclosing_component_id: payload.caller_enclosing_component_id,
         enclosing_num_children: payload.caller_enclosing_num_children,
@@ -911,6 +919,13 @@ fn instantiate_page_in_doc(
         );
 
         let lex_cell = RefCell::new(tmpl.caller_lexical_scope.clone());
+        let top_level_cell = RefCell::new(
+            pages_doc
+                .paged_top_level_scope
+                .as_deref()
+                .cloned()
+                .unwrap_or_default(),
+        );
         let window_scope_ports = vec![
             "x".to_string(),
             "y".to_string(),
@@ -938,6 +953,7 @@ fn instantiate_page_in_doc(
             has_next_sibling: false,
             parent_ports: &window_scope_ports,
             lexical_scope: &lex_cell,
+            top_level_scope: &top_level_cell,
             env_scope: &tmpl.caller_env_scope,
             enclosing_component_id: tmpl.caller_enclosing_component_id,
             enclosing_num_children: tmpl.caller_enclosing_num_children,

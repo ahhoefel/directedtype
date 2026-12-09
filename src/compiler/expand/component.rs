@@ -101,7 +101,7 @@ impl<'a> ComponentExpander<'a> {
         let schema = ComponentSchema::for_def(comp_def)?;
         schema.validate_caller_ports(comp_def, instance)?;
         let templates =
-            schema.ensure_templates(comp_def, ctx.enums, registry, &lexical_scope.borrow());
+            schema.ensure_templates(comp_def, ctx.enums, registry, &ctx.top_level_scope.borrow());
         reset_agg_emitted_count(ctx.comp_node_id);
         let is_single_text_context = schema.is_single_text_context(comp_def, registry);
         if schema.is_span_def {
@@ -115,7 +115,7 @@ impl<'a> ComponentExpander<'a> {
 
         let mut has_node_arg_on_value_param = false;
         if !templates.inlined_caller_exprs.is_empty() {
-            let scope_ref = lexical_scope.borrow();
+            let scope_ref = ctx.top_level_scope.borrow();
             for (sym, expected_span) in &templates.inlined_caller_exprs {
                 let matches_expected = matches!(
                     scope_ref.get(sym),
@@ -261,6 +261,7 @@ impl<'a> ComponentExpander<'a> {
                         has_next_sibling: false,
                         parent_ports: &self.comp_scope_ports,
                         lexical_scope: self.lexical_scope,
+                        top_level_scope: ctx.top_level_scope,
                         env_scope: self.caller_env_scope,
                         enclosing_component_id: ctx.enclosing_component_id,
                         enclosing_num_children: ctx.enclosing_num_children,
@@ -334,9 +335,9 @@ impl<'a> ComponentExpander<'a> {
             {
                 let param_scope_storage;
                 let effective_lex = if self.comp_ports.is_empty() {
-                    self.lexical_scope
+                    ctx.top_level_scope
                 } else {
-                    let mut cloned = self.lexical_scope.borrow().clone();
+                    let mut cloned = ctx.top_level_scope.borrow().clone();
                     for k in self.comp_ports.keys() {
                         cloned.insert(
                             Symbol::new(k),
@@ -357,6 +358,7 @@ impl<'a> ComponentExpander<'a> {
                     has_next_sibling: false,
                     parent_ports: &self.comp_scope_ports,
                     lexical_scope: effective_lex,
+                    top_level_scope: ctx.top_level_scope,
                     env_scope: self.caller_env_scope,
                     enclosing_component_id: Some(ctx.comp_node_id),
                     enclosing_num_children: self.num_consumer_children,
@@ -448,11 +450,11 @@ impl<'a> ComponentExpander<'a> {
             if id.node_id().is_some() {
                 Some(font_expr)
             } else {
-                let caller_scope_borrow = self.lexical_scope.borrow();
+                let top_scope_borrow = self.ctx.top_level_scope.borrow();
                 let temp_ctx = ScopeContext::from_instance(
                     self.ctx,
                     &self.doc.nodes,
-                    &caller_scope_borrow,
+                    &top_scope_borrow,
                     self.caller_env_scope,
                     self.node_fonts,
                     &empty_children,
@@ -463,11 +465,11 @@ impl<'a> ComponentExpander<'a> {
                 rewrite_expr(&font_expr, &temp_ctx).ok()
             }
         } else {
-            let caller_scope_borrow = self.lexical_scope.borrow();
+            let top_scope_borrow = self.ctx.top_level_scope.borrow();
             let temp_ctx = ScopeContext::from_instance(
                 self.ctx,
                 &self.doc.nodes,
-                &caller_scope_borrow,
+                &top_scope_borrow,
                 self.caller_env_scope,
                 self.node_fonts,
                 &empty_children,
@@ -856,7 +858,8 @@ impl<'a> ComponentExpander<'a> {
         let comp_def = self.comp_def;
         let empty_children: [NodeId; 0] = [];
 
-        let mut local_scope: HashMap<Symbol, LexicalBinding> = self.lexical_scope.borrow().clone();
+        let mut local_scope: HashMap<Symbol, LexicalBinding> =
+            ctx.top_level_scope.borrow().clone();
         local_scope.reserve(
             self.comp_scope_ports.len() + self.schema.all_lets.len() + self.schema.all_envs.len(),
         );
@@ -1270,6 +1273,7 @@ impl<'a> ComponentExpander<'a> {
                 has_next_sibling: false,
                 parent_ports: &self.internal_scope_ports,
                 lexical_scope: &self.local_scope,
+                top_level_scope: ctx.top_level_scope,
                 env_scope: &self.internal_body_env_scope,
                 enclosing_component_id: Some(ctx.comp_node_id),
                 enclosing_num_children: self.num_consumer_children,
@@ -1435,6 +1439,7 @@ impl<'a> ComponentExpander<'a> {
                         has_next_sibling: false,
                         parent_ports: &self.internal_scope_ports,
                         lexical_scope: &self.local_scope,
+                        top_level_scope: ctx.top_level_scope,
                         env_scope: &self.internal_body_env_scope,
                         enclosing_component_id: Some(ctx.comp_node_id),
                         enclosing_num_children: self.num_consumer_children,
@@ -1576,6 +1581,7 @@ impl<'a> ComponentExpander<'a> {
             has_next_sibling: false,
             parent_ports: &self.internal_scope_ports,
             lexical_scope: &self.local_scope,
+            top_level_scope: self.ctx.top_level_scope,
             env_scope: &self.internal_body_env_scope,
             enclosing_component_id: Some(self.ctx.comp_node_id),
             enclosing_num_children: self.num_consumer_children,
@@ -1620,6 +1626,7 @@ impl<'a> ComponentExpander<'a> {
             prev_sibling_id: self.ctx.prev_sibling_id,
             has_next_sibling: self.ctx.has_next_sibling,
             parent_ports: self.ctx.parent_ports,
+            top_level_scope: self.ctx.top_level_scope,
             ambient_authored_ports: self.ctx.ambient_authored_ports,
             enclosing_component_id: self.ctx.enclosing_component_id,
             enclosing_num_children: self.ctx.enclosing_num_children,
@@ -1757,6 +1764,7 @@ impl<'a> ComponentExpander<'a> {
                 prev_sibling_id: self.ctx.prev_sibling_id,
                 has_next_sibling: self.ctx.has_next_sibling,
                 parent_ports: self.ctx.parent_ports,
+                top_level_scope: self.ctx.top_level_scope,
                 ambient_authored_ports: self.ctx.ambient_authored_ports,
                 enclosing_component_id: self.ctx.enclosing_component_id,
                 enclosing_num_children: self.ctx.enclosing_num_children,

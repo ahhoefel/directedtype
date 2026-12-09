@@ -84,6 +84,7 @@ pub(super) fn pre_resolve_primitive_font(
                     has_next_sibling: false,
                     parent_ports: primitive_scope_ports,
                     lexical_scope: ctx.lexical_scope,
+                    top_level_scope: ctx.top_level_scope,
                     env_scope: ctx.env_scope,
                     enclosing_component_id: ctx.enclosing_component_id,
                     enclosing_num_children: ctx.enclosing_num_children,

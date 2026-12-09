@@ -171,6 +171,8 @@ pub fn expand_document_with_options<R: crate::compiler::module::FileResolver>(
     if !expanded_doc.paged_flows.is_empty() || !expanded_doc.deposits.is_empty() {
         expanded_doc.paged_registry = Some(std::sync::Arc::new(registry.clone()));
         expanded_doc.paged_enums = Some(std::sync::Arc::new(known_enums.clone()));
+        expanded_doc.paged_top_level_scope =
+            Some(std::sync::Arc::new(global_scope.borrow().clone()));
     }
 
     typecheck_expanded_document(&mut expanded_doc, &known_enums, &registry)?;
@@ -443,6 +445,7 @@ fn expand_top_level_items(
                             has_next_sibling: false,
                             parent_ports: window_scope_ports,
                             lexical_scope: global_scope,
+                            top_level_scope: global_scope,
                             env_scope: global_env_scope,
                             enclosing_component_id: None,
                             enclosing_num_children: 0,
@@ -529,6 +532,7 @@ fn expand_top_level_items(
                     has_next_sibling: false,
                     parent_ports: window_scope_ports,
                     lexical_scope: global_scope,
+                    top_level_scope: global_scope,
                     env_scope: global_env_scope,
                     enclosing_component_id: None,
                     enclosing_num_children: 0,
@@ -615,6 +619,7 @@ fn expand_top_level_items(
                         has_next_sibling: false,
                         parent_ports: window_scope_ports,
                         lexical_scope: global_scope,
+                        top_level_scope: global_scope,
                         env_scope: global_env_scope,
                         enclosing_component_id: None,
                         enclosing_num_children: 0,
@@ -649,6 +654,7 @@ fn expand_top_level_items(
                         enums,
                         registry,
                         global_scope,
+                        global_scope,
                         global_env_scope,
                         expanded_doc,
                         node_fonts,
@@ -663,6 +669,7 @@ fn expand_top_level_items(
                     window_scope_ports,
                     enums,
                     registry,
+                    global_scope,
                     global_scope,
                     global_env_scope,
                     expanded_doc,
@@ -1231,6 +1238,7 @@ pub(crate) fn expand_element(
             prev_sibling_id: ctx.prev_sibling_id,
             has_next_sibling: ctx.has_next_sibling,
             parent_ports: ctx.parent_ports,
+            top_level_scope: ctx.top_level_scope,
             ambient_authored_ports: ctx.ambient_authored_ports,
             enclosing_component_id: ctx.enclosing_component_id,
             enclosing_num_children: ctx.enclosing_num_children,

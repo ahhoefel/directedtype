@@ -1213,6 +1213,137 @@ fn test_visibility_child_explicit_parent_port_bypasses_internal_shadow() {
 }
 
 #[test]
+fn test_component_lexical_hermeticity_top_level_lets_vs_caller_locals() {
+    // 1. Top-level \let constants (and nodes) are visible inside \Component bodies even when
+    //    instantiated inside another \Component that shadows the same name locally.
+    //    Caller locals STILL work in call-site port arguments and caller `{ ... }` children.
+    let lexical_top_level = r#"
+    \let shared_gap = 12px;
+    \let shared_w = 80px;
+    \let shared_font = \Font(family: "Arial", size: 14px);
+
+    \Component Inner(extra: Distance = 0px) {
+        \Rect(x: shared_gap, y: extra, width: shared_w, height: shared_font.size, color: #111)
+        \Children
+    }
+
+    \Component ShadowedParam(shared_w: Distance = 200px) {
+        \let shared_gap = 4px;
+        \Rect(x: shared_gap, y: 0, width: shared_w, height: 10px, color: #222)
+    }
+
+    \Component Outer() {
+        \let shared_gap = 999px;
+        \let caller_only = 33px;
+        // Inner's body must see top-level shared_gap (12px), NOT Outer's 999px.
+        // Call-site arg `extra: caller_only` and consumer child `width: caller_only` DO see Outer's local.
+        \Inner(extra: caller_only) {
+            \Rect(x: 0, y: 0, width: caller_only, height: 10px, color: #333)
+        }
+        \ShadowedParam()
+    }
+
+    \Outer()
+    "#;
+    let layout = directedtype::evaluate_document(&parse(lexical_top_level).unwrap())
+        .expect("Top-level \\let fallback with caller-local shadowing should compile");
+    let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 3);
+    // Rect 0 (inside Inner): x = top-level shared_gap (12), y = extra (33), width = shared_w (80), height = 14
+    assert_eq!(rects[0].rect.x, 12.0);
+    assert_eq!(rects[0].rect.y, 33.0);
+    assert_eq!(rects[0].rect.width, 80.0);
+    assert_eq!(rects[0].rect.height, 14.0);
+    // Rect 1 (consumer child passed from Outer into Inner): width = Outer's caller_only (33)
+    assert_eq!(rects[1].rect.width, 33.0);
+    // Rect 2 (inside ShadowedParam): own \let (4) and param (200) shadow top-level \lets
+    assert_eq!(rects[2].rect.x, 4.0);
+    assert_eq!(rects[2].rect.width, 200.0);
+
+    // 2. Caller component's private \let does NOT leak into a callee component's body.
+    let leak_body = r#"
+    \Component Inner() {
+        \Rect(x: 0, y: 0, width: secret, height: 10px, color: #000)
+    }
+    \Component Outer() {
+        \let secret = 100px;
+        \Inner()
+    }
+    \Outer()
+    "#;
+    let err_body = directedtype::evaluate_document(&parse(leak_body).unwrap())
+        .expect_err("Caller private \\let must not leak into callee body");
+    assert!(
+        err_body.to_string().contains("secret"),
+        "Unexpected error: {}",
+        err_body
+    );
+
+    // 3. Caller component's parameter does NOT leak into a callee's parameter default expression
+    //    or inline node default.
+    let leak_param_default = r#"
+    \Component Inner(w: Distance = secret) {
+        \Rect(x: 0, y: 0, width: w, height: 10px, color: #000)
+    }
+    \Component Outer(secret: Distance = 50px) {
+        \Inner()
+    }
+    \Outer()
+    "#;
+    let err_default = directedtype::evaluate_document(&parse(leak_param_default).unwrap())
+        .expect_err("Caller parameter must not leak into callee parameter default");
+    assert!(
+        err_default.to_string().contains("secret"),
+        "Unexpected error: {}",
+        err_default
+    );
+
+    let leak_node_default = r#"
+    \Component Inner(f: Font = \Font(family: "Arial", size: secret_size)) {
+        \Rect(x: 0, y: 0, width: f.size, height: 10px, color: #000)
+    }
+    \Component Outer() {
+        \let secret_size = 24px;
+        \Inner()
+    }
+    \Outer()
+    "#;
+    let err_node_default = directedtype::evaluate_document(&parse(leak_node_default).unwrap())
+        .expect_err("Caller local must not leak into callee node parameter default");
+    assert!(
+        err_node_default.to_string().contains("secret_size"),
+        "Unexpected error: {}",
+        err_node_default
+    );
+
+    // 4. Local \let inside a top-level \match arm does NOT leak into a callee component's body,
+    //    while top-level \let outside the \match DOES remain visible.
+    let leak_match_arm = r#"
+    \Enum Mode { A, B }
+    \let mode = Mode.A;
+    \Component Inner() {
+        \Rect(x: 0, y: 0, width: arm_only, height: 10px, color: #000)
+    }
+    \match mode {
+        Mode.A => {
+            \let arm_only = 40px;
+            \Inner()
+        },
+        Mode.B => {
+            \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)
+        },
+    }
+    "#;
+    let err_match = directedtype::evaluate_document(&parse(leak_match_arm).unwrap())
+        .expect_err("Top-level \\match arm local \\let must not leak into callee component body");
+    assert!(
+        err_match.to_string().contains("arm_only"),
+        "Unexpected error: {}",
+        err_match
+    );
+}
+
+#[test]
 fn test_component_let_order_independence_element_before_let() {
     let input = r#"
     \Component Card {
