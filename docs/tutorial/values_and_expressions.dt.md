@@ -554,8 +554,7 @@ we do need to use the `self` prefix to access the original value.
 In fact, if you use `self.<prop>` in the parameters or at the top of the body of a component definition
 and property `<prop>` is not shadowing a parameter (or a synthesized property), you'll get a compiler error.
 
-TODO: should be "dt compile-error"
-```dt compiles
+```dt compile-error
 \Component Foo(width: Distance, height: Distance = self.width) {}
 ```
 

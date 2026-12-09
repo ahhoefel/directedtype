@@ -4496,6 +4496,92 @@ fn test_self_requires_shadowed_port_or_event_handler() {
 }
 
 #[test]
+fn test_definition_time_unshadowed_self_validation() {
+    // Unshadowed `self.<member>` in parameter defaults and direct body directives must fail
+    // at component registration time—even when the component is never instantiated or the default is overridden.
+    for (src, expected_member) in [
+        (
+            r#"\Component Foo(width: Distance, height: Distance = self.width) {}"#,
+            "width",
+        ),
+        (
+            r#"
+            \Component Foo(width: Distance, height: Distance = self.width) {}
+            \Foo(width: 10px, height: 20px)
+            "#,
+            "width",
+        ),
+        (
+            r#"
+            \Component BadLet(width: Distance) {
+                \let h = self.width;
+            }
+            "#,
+            "width",
+        ),
+        (
+            r#"
+            \Component BadAlias(width: Distance) {
+                \alias h = self.width;
+            }
+            "#,
+            "width",
+        ),
+        (
+            r#"
+            \Component BadAssert(width: Distance) {
+                \assert self.width > 0px;
+            }
+            "#,
+            "width",
+        ),
+        (
+            r#"\Component BadHandler(on_click: Handler = self.click) {}"#,
+            "click",
+        ),
+    ] {
+        let doc = parse(src).expect("Should parse");
+        let err = directedtype::evaluate_document(&doc).expect_err("Should reject unshadowed self.<member>");
+        let expected_msg = format!(
+            "Cannot use 'self.{expected_member}' because property '{expected_member}' is not shadowed by a local '\\let' or '\\env' binding; use '{expected_member}' directly"
+        );
+        assert!(
+            err.to_string().contains(&expected_msg),
+            "For source:\n{}\nExpected error containing '{}', got: {}",
+            src,
+            expected_msg,
+            err
+        );
+    }
+
+    // Valid uninstantiated uses of `self.<member>` must still pass definition-time validation:
+    // - shadowed via direct `\let` or `\env`
+    // - inside nested element/value literals (including inline node parameter defaults)
+    // - inside `\Children(...)`
+    // - inside `\Expr` bodies (where `self` binds at the call site)
+    let valid_uninstantiated = r#"
+    \Component ShadowedLet(width: Distance) {
+        \let width = 30px;
+        \let orig = self.width;
+    }
+    \Component ShadowedEnv(env font: Font) {
+        \env font = self.font;
+    }
+    \Component LiteralSelf(width: Distance) {
+        \Rect(x: 0, y: 0, width: 30px, height: self.width, color: #000)
+        \Children(x: (width - self.width) / 2)
+    }
+    \Component InlineNodeDefault(font: Font = \Font(size: 16px, line_height: self.size * 1.5)) {}
+    \Component ExprSelfHelper() {
+        \let half_self = \Expr() { self.width / 2 };
+    }
+    "#;
+    let doc_ok = parse(valid_uninstantiated).expect("Valid defs should parse");
+    directedtype::evaluate_document(&doc_ok)
+        .expect("Valid uninstantiated self.<member> patterns should compile");
+}
+
+#[test]
 fn test_strict_static_typing_and_number_removal() {
     // 1. `Number` type annotation is rejected with helpful guidance
     let bad_number = r#"

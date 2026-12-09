@@ -1135,7 +1135,203 @@ pub fn validate_registered_component_def(
             });
         }
     }
+    validate_component_def_self_usage(comp_def)?;
     Ok(())
+}
+
+/// Statically rejects unshadowed `self.<member>` references in a `\Component` definition's
+/// parameter defaults and direct body directives (`\let`, `\alias`, `\env`, `\state`, `\assert`,
+/// and direct `\match` headers/arms), without requiring the component to be instantiated.
+/// Stops at nested element/value literal boundaries (where `self` refers to the literal) and
+/// `\Expr` bodies (where `self` is bound at the call site).
+fn validate_component_def_self_usage(comp_def: &ComponentDef) -> Result<(), CompileError> {
+    let direct_lets = collect_direct_component_lets(comp_def);
+    let mut direct_let_names: HashSet<&str> = HashSet::with_capacity(direct_lets.len());
+    for l in &direct_lets {
+        direct_let_names.insert(l.name.as_str());
+    }
+    let mut direct_env_names: HashSet<&str> = HashSet::new();
+    for item in &comp_def.body {
+        if let ComponentBodyItem::Env(e) = item {
+            direct_env_names.insert(e.name.as_str());
+        }
+    }
+
+    let mut shadowed_ports: HashSet<&str> = HashSet::new();
+    for p in comp_def
+        .params
+        .iter()
+        .map(|p| p.name.as_str())
+        .chain(["clip", "pagination", "left", "top", "right", "bottom"])
+    {
+        if direct_let_names.contains(p) || direct_env_names.contains(p) {
+            shadowed_ports.insert(p);
+        }
+    }
+
+    let empty_shadowed: HashSet<&str> = HashSet::new();
+    for param in &comp_def.params {
+        if let Some(default_expr) = &param.default_edge {
+            let is_handler_or_expr_param = param.name.as_str().starts_with("on_")
+                || param.type_annotation.as_ref().is_some_and(|t| {
+                    matches!(t.name.as_str(), "Handler" | "Expr" | "Expression")
+                })
+                || matches!(default_expr, Expr::ExprDef(_));
+            let allowed = if is_handler_or_expr_param {
+                &empty_shadowed
+            } else {
+                &shadowed_ports
+            };
+            validate_component_directive_self_in_expr(default_expr, allowed)?;
+        }
+    }
+
+    validate_component_directive_self_in_body(&comp_def.body, &shadowed_ports)
+}
+
+fn validate_component_directive_self_in_body(
+    items: &[ComponentBodyItem],
+    shadowed_ports: &HashSet<&str>,
+) -> Result<(), CompileError> {
+    for item in items {
+        match item {
+            ComponentBodyItem::Let(l) => match &l.value {
+                Some(LetValue::Expr(e)) => {
+                    validate_component_directive_self_in_expr(e, shadowed_ports)?;
+                }
+                Some(LetValue::Match(m)) => {
+                    validate_component_directive_self_in_match(m, shadowed_ports)?;
+                }
+                Some(LetValue::Node(_)) | None => {}
+            },
+            ComponentBodyItem::Env(e) => {
+                if let Some(raw_expr) = &e.value {
+                    validate_component_directive_self_in_expr(raw_expr, shadowed_ports)?;
+                }
+            }
+            ComponentBodyItem::Alias(a) => {
+                if let Some(val) = &a.value {
+                    validate_component_directive_self_in_expr(val, shadowed_ports)?;
+                }
+            }
+            ComponentBodyItem::State(s) => {
+                if let Some(default_expr) = &s.default {
+                    validate_component_directive_self_in_expr(default_expr, shadowed_ports)?;
+                }
+            }
+            ComponentBodyItem::Assert(a) => {
+                validate_component_directive_self_in_expr(&a.condition, shadowed_ports)?;
+            }
+            ComponentBodyItem::Match(m) => {
+                validate_component_directive_self_in_match(m, shadowed_ports)?;
+            }
+            // Nested element literals and `\Children(...)` introduce their own `self` target.
+            ComponentBodyItem::Node(_)
+            | ComponentBodyItem::Children(_)
+            | ComponentBodyItem::Text(_)
+            | ComponentBodyItem::ParagraphBreak(_) => {}
+        }
+    }
+    Ok(())
+}
+
+fn validate_component_directive_self_in_match(
+    m: &StructuralMatchNode,
+    shadowed_ports: &HashSet<&str>,
+) -> Result<(), CompileError> {
+    if let Some(scrutinee) = &m.scrutinee {
+        validate_component_directive_self_in_expr(scrutinee, shadowed_ports)?;
+    }
+    for arm in &m.arms {
+        if let MatchPattern::Condition(cond) = &arm.pattern {
+            validate_component_directive_self_in_expr(cond, shadowed_ports)?;
+        }
+        validate_component_directive_self_in_body(&arm.body, shadowed_ports)?;
+    }
+    Ok(())
+}
+
+fn validate_component_directive_self_in_expr(
+    expr: &Expr,
+    shadowed_ports: &HashSet<&str>,
+) -> Result<(), CompileError> {
+    match expr {
+        Expr::MemberAccess(m) => {
+            if let Expr::Ident(target_id) = m.target.as_ref() {
+                if target_id.name == Symbol::SELF {
+                    if !shadowed_ports.contains(m.member.as_str()) {
+                        return Err(CompileError::Custom {
+                            message: format!(
+                                "Cannot use 'self.{}' because property '{}' is not shadowed by a local '\\let' or '\\env' binding; use '{}' directly",
+                                m.member, m.member, m.member
+                            ),
+                            span: m.span,
+                        });
+                    }
+                    return Ok(());
+                }
+            }
+            validate_component_directive_self_in_expr(&m.target, shadowed_ports)
+        }
+        Expr::Binary(b) => {
+            validate_component_directive_self_in_expr(&b.left, shadowed_ports)?;
+            validate_component_directive_self_in_expr(&b.right, shadowed_ports)
+        }
+        Expr::Unary(u) => validate_component_directive_self_in_expr(&u.operand, shadowed_ports),
+        Expr::Paren(inner, _) => validate_component_directive_self_in_expr(inner, shadowed_ports),
+        Expr::Ternary(t) => {
+            validate_component_directive_self_in_expr(&t.condition, shadowed_ports)?;
+            validate_component_directive_self_in_expr(&t.then_expr, shadowed_ports)?;
+            validate_component_directive_self_in_expr(&t.else_expr, shadowed_ports)
+        }
+        Expr::Call(c) => {
+            for arg in &c.args {
+                validate_component_directive_self_in_expr(arg, shadowed_ports)?;
+            }
+            Ok(())
+        }
+        Expr::MethodCall(mc) => {
+            validate_component_directive_self_in_expr(&mc.target, shadowed_ports)?;
+            for arg in &mc.args {
+                validate_component_directive_self_in_expr(arg, shadowed_ports)?;
+            }
+            Ok(())
+        }
+        Expr::Index(idx) => {
+            validate_component_directive_self_in_expr(&idx.target, shadowed_ports)?;
+            validate_component_directive_self_in_expr(&idx.index, shadowed_ports)
+        }
+        Expr::Match(m) => {
+            if let Some(scrutinee) = &m.scrutinee {
+                validate_component_directive_self_in_expr(scrutinee, shadowed_ports)?;
+            }
+            for arm in &m.arms {
+                if let MatchPattern::Condition(cond) = &arm.pattern {
+                    validate_component_directive_self_in_expr(cond, shadowed_ports)?;
+                }
+                validate_component_directive_self_in_expr(&arm.body, shadowed_ports)?;
+            }
+            Ok(())
+        }
+        Expr::SlotMux(m) => {
+            for (_, arm_expr) in &m.arms {
+                validate_component_directive_self_in_expr(arm_expr, shadowed_ports)?;
+            }
+            Ok(())
+        }
+        // Stop at element/value literals (where `self` refers to the literal itself),
+        // except Timer/IndefiniteTimer/Transition which evaluate ports in the enclosing scope.
+        Expr::Node(n) => {
+            if super::is_value_node_name(n.name.as_str()) {
+                for port in &n.ports {
+                    validate_component_directive_self_in_expr(&port.expr, shadowed_ports)?;
+                }
+            }
+            Ok(())
+        }
+        // Stop at `\Expr` bodies (where `self` is evaluated at the call site).
+        Expr::ExprDef(_) | Expr::Ident(_) | Expr::Literal(_) | Expr::DomNodeRef(_, _) => Ok(()),
+    }
 }
 
 pub(super) fn collect_nested_aliases<'a>(items: &'a [ContentItem], out: &mut Vec<&'a AliasBinding>) {

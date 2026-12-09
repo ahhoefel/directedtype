@@ -599,9 +599,12 @@ we do need to use the `self` prefix to access the original value.
 In fact, if you use `self.<prop>` in the parameters or at the top of the body of a component definition
 and property `<prop>` is not shadowing a parameter (or a synthesized property), you'll get a compiler error.
 
-TODO: should be "dt compile-error"
 ```dt
 \Component Foo(width: Distance, height: Distance = self.width) {}
+```
+
+```text
+Compile error: Cannot use 'self.width' because property 'width' is not shadowed by a local '\let' or '\env' binding; use 'width' directly (1:52)
 ```
 
 The `self` prefix can also be used inside the properties of `\Children` to refer to the specific child being added to the DOM. In the next example, we use `self.width` to center differently sized children in a column:

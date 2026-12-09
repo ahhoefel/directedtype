@@ -1280,10 +1280,13 @@
 </div>
 <figure class="dt-figure"><img src="images/values_and_expressions/example_9.png" alt="Example 9" width="66" height="96"></figure>
 <p>In fact, if you use <code>self.&lt;prop&gt;</code> in the parameters or at the top of the body of a component definition and property <code>&lt;prop&gt;</code> is not shadowing a parameter (or a synthesized property), you'll get a compiler error.</p>
-<p>TODO: should be &quot;dt compile-error&quot;</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">self</span>.width) {}</code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Cannot use 'self.width' because property 'width' is not shadowed by a local '\let' or '\env' binding; use 'width' directly (1:52)</code></pre>
 </div>
 <p>The <code>self</code> prefix can also be used inside the properties of <code>\Children</code> to refer to the specific child being added to the DOM. In the next example, we use <code>self.width</code> to center differently sized children in a column:</p>
 <div class="dt-code-block">
