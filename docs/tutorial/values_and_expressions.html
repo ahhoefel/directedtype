@@ -718,7 +718,7 @@
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#font--text-measurement-functions" data-target="font--text-measurement-functions">Font &amp; Text Measurement Functions</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#scoping--spatial-aliases" data-target="scoping--spatial-aliases">Scoping &amp; Spatial Aliases</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#the-four-scopes" data-target="the-four-scopes">The Four Scopes</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#un-prefixed-parameters--name-resolution" data-target="un-prefixed-parameters--name-resolution">Un-prefixed Parameters &amp; Name Resolution</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#un-prefixed-names" data-target="un-prefixed-names">Un-prefixed Names</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#parent" data-target="parent">parent</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#self" data-target="self">self</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#automatic-spatial-boundary-aliases" data-target="automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases</a></li>
@@ -752,7 +752,7 @@
     <li class="dt-inline-toc-depth-1"><a href="#font--text-measurement-functions">Font &amp; Text Measurement Functions</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#scoping--spatial-aliases">Scoping &amp; Spatial Aliases</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#the-four-scopes">The Four Scopes</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#un-prefixed-parameters--name-resolution">Un-prefixed Parameters &amp; Name Resolution</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#un-prefixed-names">Un-prefixed Names</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#parent">parent</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#self">self</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases</a></li>
@@ -1141,80 +1141,151 @@
     <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-number">24px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#94a3b8"></span>#94a3b8</span>)
 }</code></pre>
 </div>
-<h3 id="un-prefixed-parameters--name-resolution">Un-prefixed Parameters &amp; Name Resolution<a class="dt-anchor" href="#un-prefixed-parameters--name-resolution" aria-label="Link to section">#</a></h3>
-<p>Inside a <code>\Component</code>, the component's own parameters, <code>\let</code> bindings, <code>\alias</code> properties, <code>\state</code> properties, and synthesized boundary aliases (<code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>) are all referenced directly by their bare names—no prefix is needed.</p>
-<p>When the compiler looks up a bare name <code>foo</code>, it checks in strict order:</p>
-<ol>
-  <li><strong>Local bindings</strong> (<code>\let</code>, <code>\alias</code>, <code>\state</code>) in the current block or component—so an inner <code>\let</code> shadows a component parameter of the same name.</li>
-  <li><strong>Enclosing <code>\Component</code> parameters and synthesized ports</strong> (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>, <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>).</li>
-</ol>
-<p>Bare names <strong>never</strong> silently fall back to <code>parent.foo</code> or <code>window.foo</code>. If you want a property from the enclosing container or the window, you always write <code>parent.width</code> or <code>window.width</code> explicitly:</p>
+<h3 id="un-prefixed-names">Un-prefixed Names<a class="dt-anchor" href="#un-prefixed-names" aria-label="Link to section">#</a></h3>
+<p>Inside a <code>\Component</code> definition, the component's own parameters, <code>\let</code> bindings, <code>\alias</code> properties, <code>\state</code> properties, and synthesized boundary aliases (<code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>) are all referenced directly by their bare names — no prefix is needed.</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Banner(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">pad</span>: <span class="tok-type">Distance</span> = <span class="tok-number">16px</span>) {
-    <span class="tok-keyword">\let</span> inner_width = width - <span class="tok-number">2</span> * pad;   <span class="tok-comment">// `width` and `pad` are bare component parameters</span>
+    <span class="tok-keyword">\let</span> inner_width = width - <span class="tok-number">2</span> * pad; <span class="tok-comment">// `width` and `pad` are bare component parameters</span>
     <span class="tok-keyword">\alias</span> height = <span class="tok-number">40px</span>;
 
     <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e2e8f0"></span>#e2e8f0</span>)
     <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: pad, <span class="tok-prop">y</span>: <span class="tok-number">8px</span>, <span class="tok-prop">width</span>: inner_width, <span class="tok-prop">height</span>: <span class="tok-number">24px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>)
 }
 
-<span class="tok-component">\Banner</span>(<span class="tok-prop">width</span>: window.width)              <span class="tok-comment">// `window.width` must be qualified explicitly</span></code></pre>
+<span class="tok-component">\Banner</span>(<span class="tok-prop">width</span>: window.width) <span class="tok-comment">// `window.width` must be qualified explicitly</span></code></pre>
 </div>
-<h3 id="parent"><code>parent</code><a class="dt-anchor" href="#parent" aria-label="Link to section">#</a></h3>
-<p><code>parent</code> follows one uniform rule for every node <code>X</code>—whether <code>X</code> is a <code>\Component</code> definition or an element/value literal <code>\X(...) { ... }</code>:</p>
-<ul>
-  <li>At the <strong>top level</strong> of a document, <code>parent</code> refers to <code>window</code>.</li>
-  <li>In <strong><code>X</code>'s port list and direct body directives</strong> (<code>\let</code>, <code>\alias</code>, <code>\env</code>, <code>\assert</code>, <code>\match</code>), <code>parent</code> refers to <code>X</code>'s parent container.</li>
-  <li>In any <strong>nested literal <code>\Y(...)</code></strong>—whether inside <code>X</code>'s <code>{ ... }</code> body or inside <code>X</code>'s port list (such as <code>\Text(font: \Font(...))</code> or <code>\env font = \Font(font: parent.font, italic: true);</code>)—<code>parent</code> refers to <code>X</code>, and you can chain <code>parent.parent</code> to walk further up.</li>
-</ul>
+<p>Bare names <strong>never</strong> silently fall back to values on the public or private properties on the parent. Bare names <strong>do</strong> fall back to top-level <code>\let</code> (and <code>\use</code>-imported) definitions, which lets you share constants, style tokens, and <code>\Expr</code> helpers across components:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Frame(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">200px</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = <span class="tok-number">60px</span>) {
-    <span class="tok-comment">// Here `parent` is Frame's caller, while bare `x`/`width` are Frame's own ports.</span>
-    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e0f2fe"></span>#e0f2fe</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0284c7"></span>#0284c7</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>) {
-        <span class="tok-comment">// Inside this \Rect's body, `parent` on a direct \let is Frame;</span>
-        <span class="tok-comment">// on the nested \Rect below, `parent` is the outer \Rect!</span>
-        <span class="tok-component">\Rect</span>(
-            <span class="tok-prop">x</span>: <span class="tok-keyword">parent</span>.x + <span class="tok-number">12px</span>,
-            <span class="tok-prop">y</span>: <span class="tok-keyword">parent</span>.y + <span class="tok-number">12px</span>,
-            <span class="tok-prop">width</span>: <span class="tok-keyword">parent</span>.width - <span class="tok-number">24px</span>,
-            <span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height - <span class="tok-number">24px</span>,
-            <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#38bdf8"></span>#38bdf8</span>
-        )
-    }
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> default_width = <span class="tok-number">40px</span>;
+
+<span class="tok-keyword">\Component</span> Foo() {
+    <span class="tok-keyword">\let</span> internal_width = default_width;  <span class="tok-comment">// reads top-level `default_width` (40px)</span>
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: internal_width, <span class="tok-prop">height</span>: <span class="tok-number">20px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>)
 }
 
-<span class="tok-component">\Frame</span></code></pre>
+<span class="tok-keyword">\Component</span> Outer() {
+    <span class="tok-keyword">\let</span> default_width = <span class="tok-number">999px</span>;  <span class="tok-comment">// local to Outer; does NOT affect Foo</span>
+    <span class="tok-component">\Foo</span>                         <span class="tok-comment">// Foo.internal_width reads top-level `default_width` (40px)</span>
+}
+
+<span class="tok-component">\Outer</span></code></pre>
 </div>
-<figure class="dt-figure"><img src="images/values_and_expressions/example_5.png" alt="Example 5" width="236" height="96"></figure>
-<p>Because <code>parent.&lt;port&gt;</code> always reads the parent node's <strong>public</strong> port, a child or value node inside a component can also read the component's original parameter even when a local <code>\let</code> or <code>\env</code> shadows that name:</p>
+<h3 id="parent"><code>parent</code><a class="dt-anchor" href="#parent" aria-label="Link to section">#</a></h3>
+<p>The <code>parent</code> prefix is used to refer to a public property on the parent component in the DOM.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Frame(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">100px</span>, <span class="tok-prop">text</span>: <span class="tok-type">String</span> = <span class="tok-string">&quot;Hello world.&quot;</span>) { <span class="tok-keyword">\Children</span> }
+<span class="tok-keyword">\Component</span> Icon(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) { 
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, width, <span class="tok-prop">height</span>: <span class="tok-number">42px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ececec"></span>#ececec</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0284c7"></span>#0284c7</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
+    <span class="tok-keyword">\Children</span> 
+}
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+
+<span class="tok-component">\Frame</span>{
+    <span class="tok-component">\Icon</span>(<span class="tok-prop">width</span>: <span class="tok-keyword">parent</span>.width) { <span class="tok-comment">// from \Frame's width</span>
+       <span class="tok-keyword">\let</span> text = <span class="tok-keyword">parent</span>.text; <span class="tok-comment">// from \Frame's text</span>
+       <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">4px</span>, <span class="tok-prop">y</span>: <span class="tok-number">4px</span>, text)  
+       <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">4px</span>, <span class="tok-prop">y</span>: <span class="tok-number">24px</span>, <span class="tok-prop">text</span>: <span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.text) <span class="tok-comment">// also from \Frame's text</span>
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_5.png" alt="Example 5" width="136" height="78"></figure>
+<p>The line <code>\let text = parent.text;</code> is evaluated in <code>\Icon</code>'s context, so <code>parent</code> refers to <code>\Frame</code>. Likewise, the <code>parent.parent.text</code> expression is inside of <code>\Text</code>, so the first <code>parent</code> there refers to <code>\Icon</code> and <code>parent.parent</code> is again the <code>\Frame</code>.</p>
+<p>In a <code>\Component</code> definition's top-level and parameter list, <code>parent</code> refers to the containing component wherever that component is instantiated.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> TextContainer(<span class="tok-prop">text</span>: <span class="tok-type">String</span>) { <span class="tok-keyword">\Children</span> }
+<span class="tok-keyword">\Component</span> TextFromParent(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\let</span> text = <span class="tok-keyword">parent</span>.text; <span class="tok-comment">// reads from the component containing \TextFromParent</span>
+    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, text)
+}
+
+<span class="tok-component">\TextContainer</span>(<span class="tok-prop">text</span>: <span class="tok-string">&quot;Hello world!&quot;</span>) {
+    <span class="tok-component">\TextFromParent</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>)
+}
+<span class="tok-component">\TextContainer</span>(<span class="tok-prop">text</span>: <span class="tok-string">&quot;Goodbye cruel world!&quot;</span>) {
+    <span class="tok-component">\TextFromParent</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">20px</span>)
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_6.png" alt="Example 6" width="188" height="68"></figure>
+<p>In the example above we could have replaced <code>\Text(x: x, y: y, text)</code> with <code>\Text(x: x, y: y, text: parent.parent.text)</code> because the <code>parent.parent.text</code> expression is in the context of the <code>\Text</code> literal. So, its parent's parent is the parent of <code>\TextFromParent</code>.</p>
+<p>Also, we could move the local <code>text</code> property in <code>\TextFromParent</code> to the signature in the following way and with the same effect:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> TextFromParent(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">text</span>: <span class="tok-type">String</span> = <span class="tok-keyword">parent</span>.text) { ... }</code></pre>
+</div>
+<p>Because <code>parent.&lt;port&gt;</code> always reads the parent node's <strong>public</strong> port, a child or value node inside a component can also read the component's original parameter even when a local <code>\let</code> or <code>\env</code> shadows that name.</p>
+<p>On the <code>font: parent.font</code> line of the next example, <code>parent</code> refers to the parent of the <code>\Font</code> component, which is the <code>\Italic</code> component (span) that's being defined. So <code>parent.font</code> is <code>\Italic</code>'s public font parameter and not the local <code>env</code> property being defined (which would be self-referential).</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-component">\Span</span> Italic(<span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
-    <span class="tok-comment">// Inside \Font(...), `parent` is Italic, so `parent.font` reads Italic's public `font` parameter</span>
-    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: <span class="tok-keyword">parent</span>.font, <span class="tok-prop">italic</span>: <span class="tok-keyword">true</span>);
+    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(
+        <span class="tok-prop">font</span>: <span class="tok-keyword">parent</span>.font,
+        <span class="tok-prop">italic</span>: <span class="tok-keyword">true</span>
+    );
     <span class="tok-keyword">\Children</span>
 }</code></pre>
 </div>
 <h3 id="self"><code>self</code><a class="dt-anchor" href="#self" aria-label="Link to section">#</a></h3>
-<p><code>self</code> follows the same uniform rule: inside any node <code>X</code> (its port list and direct body directives), <code>self</code> refers to <code>X</code> itself. And because <code>\Children(...)</code> is a port-list template applied to each child, <code>self</code> inside <code>\Children(...)</code> refers to each child receiving those ports—so <code>self</code>, <code>parent</code>, <code>prev</code>, and <code>next</code> all work identically in <code>\Children(...)</code> and in regular element literals.</p>
-<ol>
-  <li><strong>Inside any element/value literal (<code>\Rect(...)</code>, <code>\Bar(...) { ... }</code>) or inside <code>\Children(...)</code></strong>: the target node's own ports are <em>not</em> in bare lexical scope, so <code>self.&lt;port&gt;</code> is always available to reference that node's own properties or methods—just as if you had bound it with <code>\let b = \Bar(...)</code> and written <code>b.&lt;port&gt;</code>:</li>
-</ol>
+<p>The <code>self</code> prefix is used to refer to a public property on the current component.</p>
+<p>When <code>self</code> appears in the parameters of a component literal, it refers to the component being instantiated.</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-comment">// Center a \Text node horizontally inside its parent using `self.width` without a \let binding</span>
-<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">220px</span>, <span class="tok-prop">height</span>: <span class="tok-number">50px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>) {
-    <span class="tok-component">\Text</span>(
-        <span class="tok-prop">x</span>: (<span class="tok-keyword">parent</span>.width - <span class="tok-keyword">self</span>.width) / <span class="tok-number">2</span>,
-        <span class="tok-prop">y</span>: (<span class="tok-keyword">parent</span>.height - <span class="tok-keyword">self</span>.height) / <span class="tok-number">2</span>,
-        <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">size</span>: <span class="tok-number">16px</span>, <span class="tok-prop">weight</span>: <span class="tok-number">600</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)
-    ) { Centered with <span class="tok-keyword">self</span> }
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> width = <span class="tok-number">70px</span>
+<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, 
+    <span class="tok-prop">width</span>: <span class="tok-number">30px</span>,
+    <span class="tok-prop">height</span>: <span class="tok-keyword">self</span>.width, 
+    <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3e4f9b"></span>#3e4f9b</span>
+)
+<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">40px</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, 
+    <span class="tok-prop">width</span>: <span class="tok-number">30px</span>,
+    <span class="tok-prop">height</span>: width, 
+    <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#9b3e3e"></span>#9b3e3e</span>
+)
+<span class="tok-keyword">\let</span> r = <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">80px</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, 
+    <span class="tok-prop">width</span>: <span class="tok-number">30px</span>,
+    <span class="tok-prop">height</span>: r.width, 
+    <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3e9b52"></span>#3e9b52</span>
+)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_7.png" alt="Example 7" width="146" height="106"></figure>
+<p>The code for the green rectangle in the example above shows how we can capture a reference to a component and use it somewhere else in the same scope.</p>
+<p>When <code>self</code> appears in the body of a component literal, again it refers to that same component.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) { <span class="tok-keyword">\Children</span> }
+
+<span class="tok-component">\Foo</span>(<span class="tok-prop">width</span>: <span class="tok-number">50px</span>) {
+    <span class="tok-keyword">\let</span> width = <span class="tok-keyword">self</span>.width; <span class="tok-comment">// self refers to this instance of \Foo</span>
+    <span class="tok-keyword">\let</span> inner_width = <span class="tok-keyword">self</span>.width - <span class="tok-number">20px</span>; 
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: width, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>)
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">10px</span>, <span class="tok-prop">y</span>: <span class="tok-number">10px</span>, <span class="tok-prop">width</span>: inner_width, <span class="tok-prop">height</span>: inner_width, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0c1f9e"></span>#0c1f9e</span>)
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/values_and_expressions/example_6.png" alt="Example 6" width="256" height="86"></figure>
-<p>And the exact same <code>self.width</code> expression works inside <code>\Children(...)</code> to center differently sized children in a column:</p>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_8.png" alt="Example 8" width="86" height="86"></figure>
+<p>In the body of a component definition, <code>self</code> isn't needed to refer to properties of the component being defined because we can use bare property names. If a parameter in the component definition is shadowed by another variable, we do need to use the <code>self</code> prefix to access the original value.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\let</span> width = <span class="tok-number">30px</span>;
+    <span class="tok-keyword">\let</span> height = <span class="tok-keyword">self</span>.width;
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0c1f9e"></span>#0c1f9e</span>) 
+}
+
+<span class="tok-comment">// Draws rectangle with width: 30px, height: 60px</span>
+<span class="tok-component">\Foo</span>(<span class="tok-prop">width</span>: <span class="tok-number">60px</span>)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_9.png" alt="Example 9" width="66" height="96"></figure>
+<p>In fact, if you use <code>self.&lt;prop&gt;</code> in the parameters or at the top of the body of a component definition and property <code>&lt;prop&gt;</code> is not shadowing a parameter (or a synthesized property), you'll get a compiler error.</p>
+<p>TODO: should be &quot;dt compile-error&quot;</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">self</span>.width) {}</code></pre>
+</div>
+<p>The <code>self</code> prefix can also be used inside the properties of <code>\Children</code> to refer to the specific child being added to the DOM. In the next example, we use <code>self.width</code> to center differently sized children in a column:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\Component</span> CenteredColumn(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
@@ -1233,48 +1304,7 @@
     <span class="tok-component">\Rect</span>(<span class="tok-prop">width</span>: <span class="tok-number">96px</span>, <span class="tok-prop">height</span>: <span class="tok-number">18px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#8b5cf6"></span>#8b5cf6</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/values_and_expressions/example_7.png" alt="Example 7" width="216" height="130"></figure>
-<p>Similarly, in an event handler port on a child element (<code>\Bar(on_click: ...)</code>), bare <code>act</code> binds to the enclosing component's <code>act</code> method, whereas <code>self.act</code> binds to <code>\Bar</code>'s own <code>act</code> method. And in direct body directives inside a literal's <code>{ ... }</code> block, <code>self</code> refers to the literal while <code>parent</code> refers to the literal's parent:</p>
-<div class="dt-code-block">
-  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Wrapper(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>) { <span class="tok-keyword">\Children</span> }
-<span class="tok-keyword">\Component</span> Boxed(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
-    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: width, <span class="tok-prop">height</span>: <span class="tok-number">20px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>)
-}
-
-<span class="tok-component">\Wrapper</span>(<span class="tok-prop">x</span>: <span class="tok-number">100px</span>) {
-    <span class="tok-component">\Wrapper</span>(<span class="tok-prop">x</span>: <span class="tok-number">20px</span>) {
-        <span class="tok-keyword">\let</span> outer_x = <span class="tok-keyword">parent</span>.x;   <span class="tok-comment">// 100px (outer Wrapper)</span>
-        <span class="tok-keyword">\let</span> my_x = <span class="tok-keyword">self</span>.x;        <span class="tok-comment">// 20px  (inner Wrapper)</span>
-        <span class="tok-component">\Boxed</span>(<span class="tok-prop">x</span>: my_x, <span class="tok-prop">y</span>: <span class="tok-keyword">self</span>.x, <span class="tok-prop">width</span>: outer_x)  <span class="tok-comment">// `self.x` here is Boxed's own `x` (20px)</span>
-    }
-}</code></pre>
-</div>
-<ol>
-  <li><strong>At a <code>\Component</code> definition's signature or directive level</strong> (<code>\let</code>, <code>\alias</code>, <code>\env</code>, <code>\assert</code>): the component's own parameters and companion methods are already in bare scope, so <code>self.&lt;name&gt;</code> is <strong>only</strong> permitted when <code>&lt;name&gt;</code> is shadowed by a local <code>\let</code> or <code>\env</code>:</li>
-</ol>
-<div class="dt-code-block">
-  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> TintedBox(<span class="tok-prop">color</span>: <span class="tok-type">Color</span>, <span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>) {
-    <span class="tok-keyword">\let</span> x = <span class="tok-keyword">self</span>.x + <span class="tok-number">8px</span>;     <span class="tok-comment">// `x` is shadowed, so `self.x` reads the public parameter `x`</span>
-    <span class="tok-keyword">\env</span> color = <span class="tok-keyword">self</span>.color;   <span class="tok-comment">// `color` is shadowed, so `self.color` reads the public parameter `color`</span>
-    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: <span class="tok-number">40px</span>, <span class="tok-prop">height</span>: <span class="tok-number">40px</span>, <span class="tok-prop">color</span>: color)
-    <span class="tok-keyword">\Children</span>
-}</code></pre>
-</div>
-<p>Writing <code>self.&lt;name&gt;</code> at component directive level when <code>&lt;name&gt;</code> is <strong>not</strong> shadowed—or writing <code>self.&lt;name&gt;</code> at the top level outside any component or element—is a compile-time error:</p>
-<div class="dt-code-block">
-  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>) {
-    <span class="tok-keyword">\let</span> bad = <span class="tok-keyword">self</span>.x;   <span class="tok-comment">// Error: `x` is not shadowed; write `x` directly</span>
-    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: bad, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: <span class="tok-number">40px</span>, <span class="tok-prop">height</span>: <span class="tok-number">40px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>)
-}
-<span class="tok-component">\Box</span></code></pre>
-</div>
-<div class="dt-code-block dt-error-block">
-  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
-  <pre><code>Compile error: Cannot use 'self.x' because property 'x' is not shadowed by a local '\let' or '\env' binding; use 'x' directly (2:16)</code></pre>
-</div>
+<figure class="dt-figure"><img src="images/values_and_expressions/example_10.png" alt="Example 10" width="216" height="130"></figure>
 <h3 id="automatic-spatial-boundary-aliases">Automatic Spatial Boundary Aliases<a class="dt-anchor" href="#automatic-spatial-boundary-aliases" aria-label="Link to section">#</a></h3>
 <p>All built-in spatial primitives (<code>\Rect</code>, <code>\Text</code>, <code>\Image</code>, <code>\Line</code>, <code>\Clip</code>) expose <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code> along with four boundary aliases:</p>
 <ul>

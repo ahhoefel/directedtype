@@ -148,17 +148,18 @@ Understanding which implicit variables are in scope at each point in a `.dt` fil
 | `children` | — | Direct children passed by caller | Direct children passed by caller | — | Direct children inside `{ ... }` | Collection pseudo-variable used in aggregates (`sum(children.height)`) and `children.len`. |
 | `children.len` | `0` | Number of caller children | Number of caller children | Number of element's children | Number of direct children | Compile-time `Integer` literal equal to the count of direct children. |
 | `<param_name>` | — | Component parameter / port | Component parameter / port | Component parameter / port | — | Unqualified parameter and port names (`x`, `y`, `width`, `height`, `left`, `top`, `right`, `bottom`, `clip`, etc.) resolve directly on the enclosing `\Component`. |
-| `<let_name>` | Top-level `\let` / `\state` | Component `\let` / `\alias` / `\state` | Component `\let` / `\alias` / `\state` | Component `\let` / `\alias` / `\state` | Enclosing lexical `\let` / `\state` bindings | Lexical variable, reactive state, or named node in scope. |
+| `<let_name>` | Top-level `\let` / `\state` | Component `\let` / `\alias` / `\state`, then top-level `\let` / `\state` | Component `\let` / `\alias` / `\state`, then top-level `\let` / `\state` | Component `\let` / `\alias` / `\state`, then top-level `\let` / `\state` | Enclosing lexical `\let` / `\state` bindings | Lexical variable, reactive state, or named node in scope. Component bodies never inherit a caller component's private locals. |
 | `env.<name>` | Top-level `\env` | Bound `\env` in scope | Bound `\env` in scope | Bound `\env` in scope | Bound `\env` in scope | Accesses an environmental variable down the call tree. |
 
 ### 3.2 Identifier Resolution & `self` Rules
 
-When you write an unqualified identifier `foo` in an expression, the compiler resolves it in the following strict order without ever implicitly falling back to `parent.foo` or `window.foo`:
+When you write an unqualified identifier `foo` in an expression, the compiler resolves it in the following strict lexical order without ever implicitly falling back to `parent.foo`, `window.foo`, or a caller component's private locals:
 
 1. **Reserved Keywords**: `window`, `parent`, `self`, `prev`, `children`, `env` (and `true` / `false` / `unset`).
-2. **Lexical Scope (`\let`, `\alias`, `\state`, `\env`)**: Any local binding declared in the current component or block (shadowing component parameters and outer lexical scopes).
+2. **Local Scope (`\let`, `\alias`, `\state`, `\env`)**: Any local binding declared in the current component or block (shadowing component parameters and top-level bindings).
 3. **Enclosing Component Ports & Synthesized Boundaries**: Inside a `\Component` (including signature defaults, `\let`, `\alias`, `\env`, `\assert`, `\Children`, and internal elements), any declared parameter or synthesized port (`left`, `top`, `right`, `bottom`, `clip`) of that component.
-4. **Enclosing Component Method (in `on_*` event ports only)**: In an `on_*` callback port (such as `on_click: act`), an unqualified identifier that does not match a local variable or port resolves to the enclosing component's companion method (`Outer.act`).
+4. **Top-Level Document / Module Scope (`\let`, `\state`)**: Top-level definitions declared at document root or imported via `\use` (shared constants, style tokens, `\Expr` helpers). Component bodies are hermetically isolated from caller-component locals: instantiating `\Inner` inside `\Outer` never exposes `\Outer`'s private `\let`s or parameters to `\Inner`'s body or parameter defaults (though `\Outer`'s locals remain in scope for `\Inner(...)`'s call-site arguments and `{ ... }` children).
+5. **Enclosing Component Method (in `on_*` event ports only)**: In an `on_*` callback port (such as `on_click: act`), an unqualified identifier that does not match a local variable, port, or top-level binding resolves to the enclosing component's companion method (`Outer.act`).
 
 #### Unified `self` and `parent` Rules
 For **any node `X`** — whether a `\Component X(...) { ... }` definition or an element/value literal `\X(...) { ... }` (including `\Font`, `\Clip`, `\Box`, `\Rect`, `\Text`, or any custom component):

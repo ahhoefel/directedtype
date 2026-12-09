@@ -396,84 +396,170 @@ Here is a single snippet showing all four scopes in context:
 }
 ```
 
-### Un-prefixed Parameters & Name Resolution
+### Un-prefixed Names
 
-Inside a `\Component`, the component's own parameters, `\let` bindings, `\alias` properties, `\state` properties, and synthesized boundary aliases (`left`, `top`, `right`, `bottom`) are all referenced directly by their bare names—no prefix is needed.
-
-When the compiler looks up a bare name `foo`, it checks in strict order:
-
-1. **Local bindings** (`\let`, `\alias`, `\state`) in the current block or component—so an inner `\let` shadows a component parameter of the same name.
-2. **Enclosing `\Component` parameters and synthesized ports** (`x`, `y`, `width`, `height`, `left`, `top`, `right`, `bottom`).
-
-Bare names **never** silently fall back to `parent.foo` or `window.foo`. If you want a property from the enclosing container or the window, you always write `parent.width` or `window.width` explicitly:
+Inside a `\Component` definition, the component's own parameters, `\let` bindings, `\alias` properties, `\state` properties, and synthesized boundary aliases (`left`, `top`, `right`, `bottom`) are all referenced directly by their bare names — no prefix is needed.
 
 ```dt compiles
 \Component Banner(width: Distance, pad: Distance = 16px) {
-    \let inner_width = width - 2 * pad;   // `width` and `pad` are bare component parameters
+    \let inner_width = width - 2 * pad; // `width` and `pad` are bare component parameters
     \alias height = 40px;
 
     \Rect(x: 0, y: 0, width: width, height: height, color: #e2e8f0)
     \Rect(x: pad, y: 8px, width: inner_width, height: 24px, color: #3b82f6)
 }
 
-\Banner(width: window.width)              // `window.width` must be qualified explicitly
+\Banner(width: window.width) // `window.width` must be qualified explicitly
+```
+
+Bare names **never** silently fall back to values on the public or private properties on the parent.
+Bare names **do** fall back to top-level `\let` (and `\use`-imported) definitions, which lets you share constants, style tokens, and `\Expr` helpers across components:
+
+```dt compiles
+\let default_width = 40px;
+
+\Component Foo() {
+    \let internal_width = default_width;  // reads top-level `default_width` (40px)
+    \Rect(x: 0, y: 0, width: internal_width, height: 20px, color: #3b82f6)
+}
+
+\Component Outer() {
+    \let default_width = 999px;  // local to Outer; does NOT affect Foo
+    \Foo                         // Foo.internal_width reads top-level `default_width` (40px)
+}
+
+\Outer
 ```
 
 ### `parent`
 
-`parent` follows one uniform rule for every node `X`—whether `X` is a `\Component` definition or an element/value literal `\X(...) { ... }`:
-
-* At the **top level** of a document, `parent` refers to `window`.
-* In **`X`'s port list and direct body directives** (`\let`, `\alias`, `\env`, `\assert`, `\match`), `parent` refers to `X`'s parent container.
-* In any **nested literal `\Y(...)`**—whether inside `X`'s `{ ... }` body or inside `X`'s port list (such as `\Text(font: \Font(...))` or `\env font = \Font(font: parent.font, italic: true);`)—`parent` refers to `X`, and you can chain `parent.parent` to walk further up.
+The `parent` prefix is used to refer to a public property on the parent component in the DOM. 
 
 ```dt render
-\Component Frame(x: Distance = 0, y: Distance = 0, width: Distance = 200px, height: Distance = 60px) {
-    // Here `parent` is Frame's caller, while bare `x`/`width` are Frame's own ports.
-    \Rect(x: x, y: y, width: width, height: height, color: #e0f2fe, border_color: #0284c7, border_width: 1px) {
-        // Inside this \Rect's body, `parent` on a direct \let is Frame;
-        // on the nested \Rect below, `parent` is the outer \Rect!
-        \Rect(
-            x: parent.x + 12px,
-            y: parent.y + 12px,
-            width: parent.width - 24px,
-            height: parent.height - 24px,
-            color: #38bdf8
-        )
+\Component Frame(width: Distance = 100px, text: String = "Hello world.") { \Children }
+\Component Icon(width: Distance) { 
+    \Rect(x: 0, y: 0, width, height: 42px, color: #ececec, border_color: #0284c7, border_width: 1px)
+    \Children 
+}
+\env font = \Font(family: "Arial", size: 12pt, color: #0f172a);
+
+\Frame{
+    \Icon(width: parent.width) { // from \Frame's width
+       \let text = parent.text; // from \Frame's text
+       \Text(x: 4px, y: 4px, text)  
+       \Text(x: 4px, y: 24px, text: parent.parent.text) // also from \Frame's text
     }
 }
-
-\Frame
 ```
 
-Because `parent.<port>` always reads the parent node's **public** port, a child or value node inside a component can also read the component's original parameter even when a local `\let` or `\env` shadows that name:
+The line `\let text = parent.text;` is evaluated in `\Icon`'s context, so `parent` refers to `\Frame`. Likewise, the
+`parent.parent.text` expression is inside of `\Text`, so the first `parent` there refers to `\Icon` and `parent.parent` is again the `\Frame`.
+
+In a `\Component` definition's top-level and parameter list, `parent` refers to the containing component
+wherever that component is instantiated.
+
+```dt render
+\Component TextContainer(text: String) { \Children }
+\Component TextFromParent(x: Distance, y: Distance) {
+    \let text = parent.text; // reads from the component containing \TextFromParent
+    \env font = \Font(family: "Arial", size: 12pt, color: #0f172a);
+    \Text(x: x, y: y, text)
+}
+
+\TextContainer(text: "Hello world!") {
+    \TextFromParent(x: 0, y: 0)
+}
+\TextContainer(text: "Goodbye cruel world!") {
+    \TextFromParent(x: 0, y: 20px)
+}
+```
+In the example above we could have replaced `\Text(x: x, y: y, text)` with `\Text(x: x, y: y, text: parent.parent.text)` because the `parent.parent.text` expression is in the context of the `\Text` literal. So, its parent's parent is the parent of `\TextFromParent`.
+
+Also, we could move the local `text` property in `\TextFromParent` to the signature in the following way and with the same effect:
+
+```dt
+\Component TextFromParent(x: Distance, y: Distance, text: String = parent.text) { ... }
+```
+
+Because `parent.<port>` always reads the parent node's **public** port, a child or value node inside a component can also read the component's original parameter even when a local `\let` or `\env` shadows that name.
+
+On the `font: parent.font` line of the next example, `parent` refers to the parent of the `\Font` component,
+which is the `\Italic` component (span) that's being defined. So `parent.font` is `\Italic`'s public font parameter and not the
+local `env` property being defined (which would be self-referential).
 
 ```dt compiles
 \Span Italic(env font: Font) {
-    // Inside \Font(...), `parent` is Italic, so `parent.font` reads Italic's public `font` parameter
-    \env font = \Font(font: parent.font, italic: true);
+    \env font = \Font(
+        font: parent.font,
+        italic: true
+    );
     \Children
 }
 ```
 
 ### `self`
 
-`self` follows the same uniform rule: inside any node `X` (its port list and direct body directives), `self` refers to `X` itself. And because `\Children(...)` is a port-list template applied to each child, `self` inside `\Children(...)` refers to each child receiving those ports—so `self`, `parent`, `prev`, and `next` all work identically in `\Children(...)` and in regular element literals.
+The `self` prefix is used to refer to a public property on the current component.
 
-1. **Inside any element/value literal (`\Rect(...)`, `\Bar(...) { ... }`) or inside `\Children(...)`**: the target node's own ports are *not* in bare lexical scope, so `self.<port>` is always available to reference that node's own properties or methods—just as if you had bound it with `\let b = \Bar(...)` and written `b.<port>`:
+When `self` appears in the parameters of a component literal, it refers to the component being instantiated.
 
 ```dt render
-// Center a \Text node horizontally inside its parent using `self.width` without a \let binding
-\Rect(x: 0, y: 0, width: 220px, height: 50px, color: #f8fafc, border_color: #cbd5e1, border_width: 1px) {
-    \Text(
-        x: (parent.width - self.width) / 2,
-        y: (parent.height - self.height) / 2,
-        font: \Font(size: 16px, weight: 600, color: #0f172a)
-    ) { Centered with self }
+\let width = 70px
+\Rect(x: 0, y: 0, 
+    width: 30px,
+    height: self.width, 
+    color: #3e4f9b
+)
+\Rect(x: 40px, y: 0, 
+    width: 30px,
+    height: width, 
+    color: #9b3e3e
+)
+\let r = \Rect(x: 80px, y: 0, 
+    width: 30px,
+    height: r.width, 
+    color: #3e9b52
+)
+```
+The code for the green rectangle in the example above shows how we can capture a reference to a component and use it somewhere else in the same scope.
+
+When `self` appears in the body of a component literal, again it refers to that same component. 
+
+```dt render
+\Component Foo(width: Distance) { \Children }
+
+\Foo(width: 50px) {
+    \let width = self.width; // self refers to this instance of \Foo
+    \let inner_width = self.width - 20px; 
+    \Rect(x: 0, y: 0, width: width, height: width, color: #f8fafc, border_width: 1px, border_color: #cbd5e1)
+    \Rect(x: 10px, y: 10px, width: inner_width, height: inner_width, color: #0c1f9e)
 }
 ```
 
-And the exact same `self.width` expression works inside `\Children(...)` to center differently sized children in a column:
+In the body of a component definition, `self` isn't needed to refer to properties of the component being defined because
+we can use bare property names. If a parameter in the component definition is shadowed by another variable,
+we do need to use the `self` prefix to access the original value.
+
+```dt render
+\Component Foo(width: Distance) {
+    \let width = 30px;
+    \let height = self.width;
+    \Rect(x: 0, y: 0, width, height, color: #0c1f9e) 
+}
+
+// Draws rectangle with width: 30px, height: 60px
+\Foo(width: 60px)
+```
+
+In fact, if you use `self.<prop>` in the parameters or at the top of the body of a component definition
+and property `<prop>` is not shadowing a parameter (or a synthesized property), you'll get a compiler error.
+
+TODO: should be "dt compile-error"
+```dt compiles
+\Component Foo(width: Distance, height: Distance = self.width) {}
+```
+
+The `self` prefix can also be used inside the properties of `\Children` to refer to the specific child being added to the DOM. In the next example, we use `self.width` to center differently sized children in a column:
 
 ```dt render
 \Component CenteredColumn(width: Distance) {
@@ -491,44 +577,6 @@ And the exact same `self.width` expression works inside `\Children(...)` to cent
     \Rect(width: 140px, height: 18px, color: #6366f1, radius: 4px)
     \Rect(width: 96px, height: 18px, color: #8b5cf6, radius: 4px)
 }
-```
-
-Similarly, in an event handler port on a child element (`\Bar(on_click: ...)`), bare `act` binds to the enclosing component's `act` method, whereas `self.act` binds to `\Bar`'s own `act` method. And in direct body directives inside a literal's `{ ... }` block, `self` refers to the literal while `parent` refers to the literal's parent:
-
-```dt compiles
-\Component Wrapper(x: Distance) { \Children }
-\Component Boxed(x: Distance, y: Distance, width: Distance) {
-    \Rect(x: x, y: y, width: width, height: 20px, color: #3b82f6)
-}
-
-\Wrapper(x: 100px) {
-    \Wrapper(x: 20px) {
-        \let outer_x = parent.x;   // 100px (outer Wrapper)
-        \let my_x = self.x;        // 20px  (inner Wrapper)
-        \Boxed(x: my_x, y: self.x, width: outer_x)  // `self.x` here is Boxed's own `x` (20px)
-    }
-}
-```
-
-2. **At a `\Component` definition's signature or directive level** (`\let`, `\alias`, `\env`, `\assert`): the component's own parameters and companion methods are already in bare scope, so `self.<name>` is **only** permitted when `<name>` is shadowed by a local `\let` or `\env`:
-
-```dt compiles
-\Component TintedBox(color: Color, x: Distance = 0, y: Distance = 0) {
-    \let x = self.x + 8px;     // `x` is shadowed, so `self.x` reads the public parameter `x`
-    \env color = self.color;   // `color` is shadowed, so `self.color` reads the public parameter `color`
-    \Rect(x: x, y: y, width: 40px, height: 40px, color: color)
-    \Children
-}
-```
-
-Writing `self.<name>` at component directive level when `<name>` is **not** shadowed—or writing `self.<name>` at the top level outside any component or element—is a compile-time error:
-
-```dt compile-error
-\Component Box(x: Distance = 0, y: Distance = 0) {
-    \let bad = self.x;   // Error: `x` is not shadowed; write `x` directly
-    \Rect(x: bad, y: y, width: 40px, height: 40px, color: #3b82f6)
-}
-\Box
 ```
 
 ### Automatic Spatial Boundary Aliases
