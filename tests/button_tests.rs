@@ -118,7 +118,7 @@ fn test_disabled_button_suppresses_event_bubbling() {
     \use "theme/default.dt"
 
     \Component Card {
-        \Rect(x: 0, y: 0, width: 300px, height: 200px, color: #1e293b, on_click: self.on_parent_click) {
+        \Rect(x: 0, y: 0, width: 300px, height: 200px, color: #1e293b, on_click: on_parent_click) {
             \Button("active_btn"; style: button_primary, x: 20px, y: 20px, width: 100px, label: "Active", disabled: false)
             \Button("disabled_btn"; style: button_primary, x: 20px, y: 80px, width: 100px, label: "Disabled", disabled: true)
         }

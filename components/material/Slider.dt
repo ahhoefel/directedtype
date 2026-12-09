@@ -364,21 +364,21 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_move: Handler = self.pointer_move,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_move: Handler = pointer_move,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state current_value: Float = value;
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_small = size == SliderSize.Small;
     \let default_control_h: Distance = is_small ? 24px : 30px;

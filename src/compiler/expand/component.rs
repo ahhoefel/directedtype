@@ -20,6 +20,7 @@ use crate::compiler::expand::children::{
 };
 use crate::compiler::expand::context::{
     ConsumerChildEntry, ElementContext, EnvEntry, InstanceContext, LexicalBinding, ScopeContext,
+    SelfTarget,
 };
 use crate::compiler::expand::expand_element;
 use crate::compiler::expand::rewrite::{
@@ -255,10 +256,10 @@ impl<'a> ComponentExpander<'a> {
                 {
                     let child_ctx = ElementContext {
                         parent_id: Some(ctx.comp_node_id),
-                        parent_name: ctx.parent_name,
+                        parent_name: Some(self.comp_def.name.as_str()),
                         prev_sibling_id: ctx.prev_sibling_id,
                         has_next_sibling: false,
-                        parent_ports: ctx.parent_ports,
+                        parent_ports: &self.comp_scope_ports,
                         lexical_scope: self.lexical_scope,
                         env_scope: self.caller_env_scope,
                         enclosing_component_id: ctx.enclosing_component_id,
@@ -351,10 +352,10 @@ impl<'a> ComponentExpander<'a> {
                 };
                 let child_ctx = ElementContext {
                     parent_id: Some(ctx.comp_node_id),
-                    parent_name: ctx.parent_name,
+                    parent_name: Some(self.comp_def.name.as_str()),
                     prev_sibling_id: ctx.prev_sibling_id,
                     has_next_sibling: false,
-                    parent_ports: ctx.parent_ports,
+                    parent_ports: &self.comp_scope_ports,
                     lexical_scope: effective_lex,
                     env_scope: self.caller_env_scope,
                     enclosing_component_id: Some(ctx.comp_node_id),
@@ -457,7 +458,8 @@ impl<'a> ComponentExpander<'a> {
                     &empty_children,
                 )
                 .with_children(&empty_children, self.num_consumer_children)
-                .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports));
+                .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
+                .with_self_target(SelfTarget::ComponentDirective(self.ctx.comp_node_id));
                 rewrite_expr(&font_expr, &temp_ctx).ok()
             }
         } else {
@@ -471,7 +473,8 @@ impl<'a> ComponentExpander<'a> {
                 &empty_children,
             )
             .with_children(&empty_children, self.num_consumer_children)
-            .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports));
+            .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
+            .with_self_target(SelfTarget::ComponentDirective(self.ctx.comp_node_id));
             rewrite_expr(&font_expr, &temp_ctx).ok()
         };
         if let Some(Expr::Ident(id)) = resolved_font_expr {
@@ -927,6 +930,7 @@ impl<'a> ComponentExpander<'a> {
                     .with_children(&empty_children, self.num_consumer_children)
                     .with_shadowed_ports(None)
                     .with_enclosing_component(Some(ctx.comp_node_id))
+                    .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
                     .with_comp_state(
                         Some(&self.comp_ports),
                         Some(&self.schema.declared_state_names),
@@ -982,6 +986,7 @@ impl<'a> ComponentExpander<'a> {
                         .with_children(&empty_children, self.num_consumer_children)
                         .with_shadowed_ports(None)
                         .with_enclosing_component(Some(ctx.comp_node_id))
+                        .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
                         .with_comp_state(
                             Some(&self.comp_ports),
                             Some(&self.schema.declared_state_names),
@@ -1127,6 +1132,7 @@ impl<'a> ComponentExpander<'a> {
                             .with_children(&empty_children, self.num_consumer_children)
                             .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
                             .with_enclosing_component(Some(ctx.comp_node_id))
+                            .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
                             .with_comp_state(
                                 Some(&self.comp_ports),
                                 Some(&self.schema.declared_state_names),
@@ -1185,7 +1191,8 @@ impl<'a> ComponentExpander<'a> {
                                 )
                                 .with_children(&empty_children, self.num_consumer_children)
                                 .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
-                                .with_enclosing_component(Some(ctx.comp_node_id));
+                                .with_enclosing_component(Some(ctx.comp_node_id))
+                                .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id));
                                 rewrite_expr(raw_expr, &scope_ctx)
                             };
                             if try_preresolve_expr_binding(
@@ -1332,6 +1339,7 @@ impl<'a> ComponentExpander<'a> {
                     .with_children(&inst_borrow, self.num_consumer_children)
                     .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
                     .with_enclosing_component(Some(ctx.comp_node_id))
+                    .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
                     .with_comp_state(
                         Some(&self.comp_ports),
                         Some(&self.schema.declared_state_names),
@@ -1501,7 +1509,8 @@ impl<'a> ComponentExpander<'a> {
                         )
                         .with_children(&inst_borrow, self.num_consumer_children)
                         .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
-                        .with_enclosing_component(Some(ctx.comp_node_id));
+                        .with_enclosing_component(Some(ctx.comp_node_id))
+                        .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id));
                         let pre = super::typecheck::pre_coerce_ast_for_type(
                             raw_expr,
                             env_binding.type_annotation.as_ref(),
@@ -1697,6 +1706,7 @@ impl<'a> ComponentExpander<'a> {
                             .with_children(&inst_borrow, self.num_consumer_children)
                             .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
                             .with_enclosing_component(Some(self.ctx.comp_node_id))
+                            .with_self_target(SelfTarget::ComponentDirective(self.ctx.comp_node_id))
                             .with_comp_state(
                                 Some(&self.comp_ports),
                                 Some(&self.schema.declared_state_names),
@@ -1869,6 +1879,7 @@ impl<'a> ComponentExpander<'a> {
                 .with_children(&inst_ids, self.num_consumer_children)
                 .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
                 .with_enclosing_component(Some(ctx.comp_node_id))
+                .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
                 .with_comp_state(
                     Some(&self.comp_ports),
                     Some(&self.schema.declared_state_names),
@@ -2057,6 +2068,7 @@ impl<'a> ComponentExpander<'a> {
         .with_children(&inst_ids, self.num_consumer_children)
         .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
         .with_enclosing_component(Some(ctx.comp_node_id))
+        .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
         .with_comp_state(None, Some(&self.schema.declared_state_names));
 
         validate_and_coerce_component_param_types(
@@ -2252,11 +2264,6 @@ impl<'a> ComponentExpander<'a> {
                         self.node_fonts,
                         enc_child_ids,
                     )
-                    .with_parent(
-                        Some(ctx.comp_node_id),
-                        Some(comp_def.name.as_str()),
-                        &self.comp_scope_ports,
-                    )
                     .with_siblings(caller_prev, false);
                     for item in &content_slot.items {
                         if let crate::ast::ContentItem::Assert(assert_dir) = item {
@@ -2448,6 +2455,7 @@ impl<'a> ComponentExpander<'a> {
             .with_children(&inst_borrow, self.num_consumer_children)
             .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
             .with_enclosing_component(Some(self.ctx.comp_node_id))
+            .with_self_target(SelfTarget::ComponentDirective(self.ctx.comp_node_id))
             .with_comp_state(Some(&self.comp_ports), Some(&self.schema.declared_state_names));
             super::structural_match::rewrite_match_header(smatch, &scope_ctx)?
         };
@@ -2592,6 +2600,7 @@ impl<'a> ComponentExpander<'a> {
                 .with_children(&inst_borrow, self.num_consumer_children)
                 .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
                 .with_enclosing_component(Some(self.ctx.comp_node_id))
+                .with_self_target(SelfTarget::ComponentDirective(self.ctx.comp_node_id))
                 .with_comp_state(Some(&self.comp_ports), Some(&self.schema.declared_state_names));
                 let const_env = HashMap::new();
                 eval_or_defer_assert_directive(

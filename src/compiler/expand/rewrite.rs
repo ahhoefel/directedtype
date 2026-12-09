@@ -1,6 +1,6 @@
 use crate::ast::*;
 use crate::compiler::error::CompileError;
-use crate::compiler::expand::context::{EnvEntry, LexicalBinding, ScopeContext};
+use crate::compiler::expand::context::{EnvEntry, LexicalBinding, ScopeContext, SelfTarget};
 use crate::compiler::expand::typecheck::{
     infer_expr_literal_for_typecheck, is_handler_expr_unset, resolve_ident_or_member_to_literal,
 };
@@ -1048,14 +1048,20 @@ fn resolve_outer_chain(
 ) -> Result<Expr, CompileError> {
     let mut stripped_chain: Vec<Ident> = chain[k..].to_vec();
     if stripped_chain[0].name == Symbol::SELF && stripped_chain.len() > 1 {
-        if let Some(comp_id) = creation_ctx.enclosing_component {
-            if !creation_ctx.is_event_port
-                && !creation_ctx
-                    .shadowed_ports
-                    .is_some_and(|s| s.contains(stripped_chain[1].as_str()))
-            {
-                stripped_chain[0] = Ident::from_node(comp_id, stripped_chain[0].span);
+        match creation_ctx.self_target {
+            SelfTarget::Literal(node_id) => {
+                stripped_chain[0] = Ident::from_node(node_id, stripped_chain[0].span);
             }
+            SelfTarget::ComponentDirective(comp_id) => {
+                if !creation_ctx.is_event_port
+                    && !creation_ctx
+                        .shadowed_ports
+                        .is_some_and(|s| s.contains(stripped_chain[1].as_str()))
+                {
+                    stripped_chain[0] = Ident::from_node(comp_id, stripped_chain[0].span);
+                }
+            }
+            SelfTarget::None => {}
         }
     }
     let stripped_expr = build_member_chain(&stripped_chain, full_span);
@@ -1428,10 +1434,14 @@ fn eval_expr_def_call(
             arg_span = raw_arg.span();
             if let Expr::Ident(id) = raw_arg {
                 if id.name == Symbol::SELF {
-                    if let Some(comp_id) = ctx.enclosing_component {
-                        Expr::Ident(Ident::from_node(comp_id, id.span))
-                    } else {
-                        rewrite_expr(raw_arg, ctx)?
+                    match ctx.self_target {
+                        SelfTarget::Literal(node_id) => {
+                            Expr::Ident(Ident::from_node(node_id, id.span))
+                        }
+                        SelfTarget::ComponentDirective(comp_id) => {
+                            Expr::Ident(Ident::from_node(comp_id, id.span))
+                        }
+                        SelfTarget::None => rewrite_expr(raw_arg, ctx)?,
                     }
                 } else {
                     rewrite_expr(raw_arg, ctx)?
@@ -1917,49 +1927,49 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
             let resolved_target = if let Some(target_id) = target_ident {
                 let target_sym = target_id.name;
                 if target_sym == Symbol::SELF {
-                    if ctx.is_event_port {
-                        if let Some(shadowed) = ctx.shadowed_ports {
-                            if shadowed.contains(m.member.as_str()) {
-                                if let Some(comp_ports) = ctx.comp_ports {
-                                    if let Some(port_expr) = comp_ports.get(m.member.as_str()) {
-                                        if expr_has_unresolved_ident(port_expr) {
-                                            record_pending_fwd_node(ctx.current_node);
+                    match ctx.self_target {
+                        SelfTarget::Literal(node_id) => {
+                            Expr::Ident(Ident::from_node(node_id, m.target.span()))
+                        }
+                        SelfTarget::ComponentDirective(comp_id) => {
+                            let is_shadowed = ctx
+                                .shadowed_ports
+                                .is_some_and(|s| s.contains(m.member.as_str()));
+                            if is_shadowed {
+                                if ctx.is_event_port {
+                                    if let Some(comp_ports) = ctx.comp_ports {
+                                        if let Some(port_expr) = comp_ports.get(m.member.as_str()) {
+                                            if expr_has_unresolved_ident(port_expr) {
+                                                record_pending_fwd_node(ctx.current_node);
+                                            }
+                                            return Ok(if expr_has_template_self_ref(port_expr) {
+                                                instantiate_template_expr(port_expr, comp_id)
+                                            } else {
+                                                port_expr.clone()
+                                            });
                                         }
-                                        let target_node_id =
-                                            ctx.enclosing_component.unwrap_or(ctx.current_node);
-                                        return Ok(if expr_has_template_self_ref(port_expr) {
-                                            instantiate_template_expr(port_expr, target_node_id)
-                                        } else {
-                                            port_expr.clone()
-                                        });
                                     }
                                 }
+                                Expr::Ident(Ident::from_node(comp_id, m.target.span()))
+                            } else {
+                                return Err(CompileError::Custom {
+                                    message: format!(
+                                        "Cannot use 'self.{}' because property '{}' is not shadowed by a local '\\let' or '\\env' binding; use '{}' directly",
+                                        m.member, m.member, m.member
+                                    ),
+                                    span: m.span,
+                                });
                             }
                         }
-                        let target_node_id = ctx.enclosing_component.unwrap_or(ctx.current_node);
-                        Expr::Ident(Ident::from_node(target_node_id, m.target.span()))
-                    } else if let (Some(comp_id), Some(shadowed)) =
-                        (ctx.enclosing_component, ctx.shadowed_ports)
-                    {
-                        if shadowed.contains(m.member.as_str()) {
-                            Expr::Ident(Ident::from_node(comp_id, m.target.span()))
-                        } else {
+                        SelfTarget::None => {
                             return Err(CompileError::Custom {
                                 message: format!(
-                                    "Cannot use 'self.{}' because property '{}' is not shadowed by a local '\\let' or '\\env' binding; use '{}' directly",
-                                    m.member, m.member, m.member
+                                    "Cannot use 'self.{}' outside of a component or element",
+                                    m.member
                                 ),
                                 span: m.span,
                             });
                         }
-                    } else {
-                        return Err(CompileError::Custom {
-                            message: format!(
-                                "Cannot use 'self.{}' outside of a component; 'self' is only allowed in event handlers or to access a shadowed component property",
-                                m.member
-                            ),
-                            span: m.span,
-                        });
                     }
                 } else if target_sym == Symbol::CHILD {
                     if let Some(cid) = ctx.child_node {

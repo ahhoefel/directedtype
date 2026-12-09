@@ -19,7 +19,9 @@ use crate::ast::{
 };
 use crate::compiler::error::CompileError;
 use crate::compiler::expand::children::apply_forwarded_directives;
-use crate::compiler::expand::context::{ElementContext, EnvEntry, LexicalBinding, ScopeContext};
+use crate::compiler::expand::context::{
+    ElementContext, EnvEntry, LexicalBinding, ScopeContext, SelfTarget,
+};
 use crate::compiler::expand::expand_element;
 use crate::compiler::expand::rewrite::{extract_event_binding, rewrite_expr};
 use crate::compiler::expand::text_flow::{
@@ -1011,6 +1013,7 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
             node_id,
             elem,
             ctx,
+            &primitive_scope_ports,
             registry,
             doc,
             node_fonts,
@@ -1522,11 +1525,6 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                     self.node_fonts,
                     enc_child_ids,
                 )
-                .with_parent(
-                    Some(self.node_id),
-                    Some(self.elem.name.as_str()),
-                    &self.primitive_scope_ports,
-                )
                 .with_env_scope(content_env_scope);
                 let pre = crate::compiler::expand::typecheck::pre_coerce_ast_for_type(
                     raw_expr,
@@ -1647,6 +1645,7 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                 )
                 .with_siblings(self.last_child_id, has_next_sibling)
                 .with_child_node(Some(child_node_id))
+                .with_self_target(SelfTarget::Literal(self.node_id))
                 .with_env_scope(content_env_scope);
                 for ambient in &dir.ports {
                     ambient_scope_ctx.is_event_port = ambient.name.as_str().starts_with("on_");
@@ -1817,22 +1816,12 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                 Expr::Node(inline_elem)
                     if !super::is_value_node_name(inline_elem.name.as_str()) =>
                 {
-                    let parent_id = if self.ctx.is_let {
-                        self.ctx.parent_id
-                    } else {
-                        Some(self.node_id)
-                    };
-                    let parent_name = if self.ctx.is_let {
-                        self.ctx.parent_name
-                    } else {
-                        Some(self.elem.name.as_str())
-                    };
                     let child_ctx = ElementContext {
-                        parent_id,
-                        parent_name,
+                        parent_id: Some(self.node_id),
+                        parent_name: Some(self.elem.name.as_str()),
                         prev_sibling_id: self.last_child_id,
                         has_next_sibling: false,
-                        parent_ports: self.ctx.parent_ports,
+                        parent_ports: &self.primitive_scope_ports,
                         lexical_scope: self.ctx.lexical_scope,
                         env_scope: self.ctx.env_scope,
                         enclosing_component_id: self.ctx.enclosing_component_id,
@@ -1961,11 +1950,6 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                 if has_slot_assert {
                     let assert_scope_ctx = scope_ctx
                         .clone()
-                        .with_parent(
-                            Some(self.node_id),
-                            Some(self.elem.name.as_str()),
-                            &self.primitive_scope_ports,
-                        )
                         .with_siblings(self.last_child_id, false);
                     for item in &content_slot.items {
                         if let ContentItem::Assert(assert_dir) = item {

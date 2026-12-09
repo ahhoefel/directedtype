@@ -1,6 +1,6 @@
 use super::context::{
     ConsumerChildEntry, ElementContext, EnvEntry, ForwardedChildrenDirective, InstanceContext,
-    LexicalBinding, ScopeContext,
+    LexicalBinding, ScopeContext, SelfTarget,
 };
 use super::expand_element;
 use super::rewrite::rewrite_expr;
@@ -1059,6 +1059,10 @@ pub(super) fn apply_forwarded_directives(
             env_scope: &fwd.env_scope,
             node_fonts,
             enclosing_component: fwd.enclosing_component_id,
+            self_target: match fwd.enclosing_component_id {
+                Some(cid) if cid == fwd.parent_id => SelfTarget::ComponentDirective(cid),
+                _ => SelfTarget::Literal(fwd.parent_id),
+            },
             comp_ports: fwd.comp_ports,
             declared_state_names: fwd.declared_state_names,
             enums,
@@ -1162,11 +1166,6 @@ pub(super) fn expand_caller_slot_envs(
                                 children_env_scope,
                                 node_fonts,
                                 caller_child_ids,
-                            )
-                            .with_parent(
-                                Some(ctx.comp_node_id),
-                                Some(comp_def.name.as_str()),
-                                comp_scope_ports,
                             );
                             let pre = super::typecheck::pre_coerce_ast_for_type(
                                 raw_expr,
@@ -1224,11 +1223,6 @@ pub(super) fn expand_caller_slot_envs(
                             children_env_scope,
                             node_fonts,
                             caller_child_ids,
-                        )
-                        .with_parent(
-                            Some(ctx.comp_node_id),
-                            Some(comp_def.name.as_str()),
-                            comp_scope_ports,
                         );
                         let pre = super::typecheck::pre_coerce_ast_for_type(
                             raw_expr,
@@ -1427,6 +1421,7 @@ pub(super) fn expand_block_consumer_children(
             .with_child_node(Some(child_node_id))
             .with_shadowed_ports(Some(comp_shadowed_ports))
             .with_enclosing_component(Some(ctx.comp_node_id))
+            .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
             .with_comp_state(Some(comp_ports), Some(declared_state_names));
             ambient_scope_ctx.current_node = child_node_id;
 
@@ -1753,11 +1748,6 @@ fn expand_structural_match_in_block_container<'a>(
             node_fonts,
             &caller_inst,
         )
-        .with_parent(
-            Some(ctx.comp_node_id),
-            Some(comp_def.name.as_str()),
-            comp_scope_ports,
-        )
         .with_enclosing_component(entry.caller_enclosing_component_id)
         .with_shadowed_ports(entry.effective_shadowed_ports());
         super::structural_match::rewrite_match_header(smatch, &scope_ctx)?
@@ -1980,11 +1970,6 @@ fn expand_block_container_match_arm<'a>(
                             arm_env,
                             node_fonts,
                             &[],
-                        )
-                        .with_parent(
-                            Some(ctx.comp_node_id),
-                            Some(comp_def.name.as_str()),
-                            comp_scope_ports,
                         );
                         let pre = super::typecheck::pre_coerce_ast_for_type(
                             raw_expr,
@@ -2091,11 +2076,6 @@ fn expand_block_container_match_arm<'a>(
                             arm_env,
                             node_fonts,
                             &[],
-                        )
-                        .with_parent(
-                            Some(ctx.comp_node_id),
-                            Some(comp_def.name.as_str()),
-                            comp_scope_ports,
                         );
                         let pre = super::typecheck::pre_coerce_ast_for_type(
                             raw_expr,
@@ -2124,11 +2104,6 @@ fn expand_block_container_match_arm<'a>(
                     arm_env,
                     node_fonts,
                     &[],
-                )
-                .with_parent(
-                    Some(ctx.comp_node_id),
-                    Some(comp_def.name.as_str()),
-                    comp_scope_ports,
                 );
                 let const_env = HashMap::new();
                 super::builtins::eval_or_defer_assert_directive(
@@ -2279,6 +2254,7 @@ fn expand_single_wired_child_in_arm<'a>(
         .with_child_node(Some(child_node_id))
         .with_shadowed_ports(Some(comp_shadowed_ports))
         .with_enclosing_component(Some(ctx.comp_node_id))
+        .with_self_target(SelfTarget::ComponentDirective(ctx.comp_node_id))
         .with_comp_state(Some(comp_ports), Some(declared_state_names));
         ambient_scope_ctx.current_node = child_node_id;
 

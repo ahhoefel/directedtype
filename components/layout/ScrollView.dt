@@ -16,7 +16,7 @@
     scrollbar_color: Color = #64748b80,
     scrollbar_width: Distance = 6px,
     env clip: Clip = window.clip,
-    on_scroll: Handler = self.on_scroll
+    on_scroll: Handler = on_scroll
 ) {
     \state scroll_y: Distance = 0;
     \state scroll_x: Distance = 0;
@@ -101,11 +101,11 @@
         width: scrollbar_hit_width,
         height: scrollbar_hit_height,
         color: #00000000,
-        on_pointer_down: self.on_scrollbar_pointer_down,
-        on_pointer_move: self.on_scrollbar_pointer_move,
-        on_pointer_up: self.on_scrollbar_pointer_up,
-        on_pointer_enter: self.on_scrollbar_pointer_enter,
-        on_pointer_leave: self.on_scrollbar_pointer_leave,
+        on_pointer_down: on_scrollbar_pointer_down,
+        on_pointer_move: on_scrollbar_pointer_move,
+        on_pointer_up: on_scrollbar_pointer_up,
+        on_pointer_enter: on_scrollbar_pointer_enter,
+        on_pointer_leave: on_scrollbar_pointer_leave,
         on_scroll: on_scroll
     )
 }

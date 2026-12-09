@@ -96,7 +96,7 @@
     \let v_line_height = typography_variant_line_height(variant);
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: v_size,
         weight: v_weight,
         line_height: v_line_height,
@@ -137,7 +137,7 @@
     \let v_line_height = typography_variant_line_height(variant);
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: v_size,
         weight: v_weight,
         line_height: v_line_height,

@@ -11,7 +11,7 @@
 \use "AliceStyle.dt"
 
 \Span RomanParen(env font: Font) {
-    \env font = \Font(font: self.font, italic: false);
+    \env font = \Font(font: parent.font, italic: false);
     \Children
 }
 

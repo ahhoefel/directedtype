@@ -35,9 +35,9 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     disabled: Boolean = false,
-    on_click: Handler = self.click
+    on_click: Handler = click
 ) {
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
     \let is_disabled = disabled;
     \let bg_color = is_disabled ? style.disabled_bg : style.bg;
     \let text_color = is_disabled ? style.disabled_text : style.text_color;
@@ -73,9 +73,9 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     disabled: Boolean = false,
-    on_click: Handler = self.click
+    on_click: Handler = click
 ) {
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
     \let is_disabled = disabled;
     \let bg_color = is_disabled ? style.disabled_bg : style.bg;
     \let text_color = is_disabled ? style.disabled_text : style.text_color;
@@ -116,9 +116,9 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     disabled: Boolean = false,
-    on_click: Handler = self.click
+    on_click: Handler = click
 ) {
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
     \let is_primary = variant == ButtonVariant.Primary;
     \let is_secondary = variant == ButtonVariant.Secondary;
     \let is_outline = variant == ButtonVariant.Outline;
@@ -185,9 +185,9 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     disabled: Boolean = false,
-    on_click: Handler = self.click
+    on_click: Handler = click
 ) {
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
     \let is_primary = variant == ButtonVariant.Primary;
     \let is_secondary = variant == ButtonVariant.Secondary;
     \let is_outline = variant == ButtonVariant.Outline;

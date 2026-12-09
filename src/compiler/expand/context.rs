@@ -44,10 +44,25 @@ pub enum EnvEntry {
     Tombstone,
 }
 
+/// Controls what `self.<member>` resolves to in the current expression context.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelfTarget {
+    /// Outside any component definition or element literal (e.g., top-level `\let`/`\env`/`\assert`).
+    None,
+    /// Directly inside a `\Component` definition's signature defaults or body directives
+    /// (`\let`, `\alias`, `\env`, `\assert`, `\Children`). `self.<member>` is only permitted
+    /// when `<member>` is shadowed by a local `\let` or `\env`.
+    ComponentDirective(NodeId),
+    /// Inside any component or primitive literal `\X(...)` (its port list or direct directives
+    /// inside its `{ ... }` content block). `self.<member>` always refers to `X`.
+    Literal(NodeId),
+}
+
 /// Context used when rewriting expressions to bind variables to concrete node IDs.
 #[derive(Debug, Clone)]
 pub struct ScopeContext<'a> {
     pub current_node: NodeId,
+    pub self_target: SelfTarget,
     pub parent_node: Option<NodeId>,
     pub parent_name: Option<&'a str>,
     pub prev_sibling: Option<NodeId>,
@@ -80,6 +95,7 @@ impl<'a> ScopeContext<'a> {
     ) -> Self {
         Self {
             current_node: NodeId::WINDOW,
+            self_target: SelfTarget::None,
             parent_node: None,
             parent_name: None,
             prev_sibling: None,
@@ -113,6 +129,7 @@ impl<'a> ScopeContext<'a> {
     ) -> Self {
         Self {
             current_node,
+            self_target: SelfTarget::Literal(current_node),
             parent_node: ctx.parent_id,
             parent_name: ctx.parent_name,
             prev_sibling: ctx.prev_sibling_id,
@@ -146,6 +163,7 @@ impl<'a> ScopeContext<'a> {
     ) -> Self {
         Self {
             current_node: ctx.comp_node_id,
+            self_target: SelfTarget::Literal(ctx.comp_node_id),
             parent_node: ctx.parent_id,
             parent_name: ctx.parent_name,
             prev_sibling: ctx.prev_sibling_id,
@@ -199,6 +217,11 @@ impl<'a> ScopeContext<'a> {
 
     pub fn with_shadowed_ports(mut self, shadowed_ports: Option<&'a HashSet<String>>) -> Self {
         self.shadowed_ports = shadowed_ports;
+        self
+    }
+
+    pub fn with_self_target(mut self, self_target: SelfTarget) -> Self {
+        self.self_target = self_target;
         self
     }
 

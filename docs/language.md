@@ -142,8 +142,8 @@ Understanding which implicit variables are in scope at each point in a `.dt` fil
 | Variable / Keyword | Top-Level Document | `\Component` Signature & Directives (`\let`, `\alias`, `\env`, `\assert`) | `\Children(...)` Directive | Internal Elements in `\Component` | Caller Element Instance `\Elem(...)` | Description |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | `window` | Yes | Yes | Yes | Yes | Yes | The root viewport container node (`NodeId::WINDOW`). |
-| `parent` | Resolves to `window` | Enclosing caller parent | Immediate parent of `\Children` (the component or nested `\Bar` wrapping `\Children`) | Immediate parent of the element (the component or nested `\Bar` wrapping it) | Immediate parent container | The enclosing parent container in the expanded hierarchy. Supports chaining (`parent.parent.x`). |
-| `self.<port>` | **Error** | Shadowed port or `on_*` method only | Shadowed port or `on_*` method only | Shadowed port on component, or `on_*` method on element | `on_*` method on element only | Uncovers a component port shadowed by a local `\let` or `\env`, or binds an `on_*` event to the target element's own method (`self.act`) rather than the enclosing component's method (`act`). |
+| `parent` | Resolves to `window` | Enclosing caller parent | Immediate parent of `\Children` (the component or nested `\Bar` wrapping `\Children`) | Immediate parent of the element (the component, nested `\Bar`, or enclosing element whose port holds an inline value node) | Immediate parent container (in both `\Elem(...)` ports and direct directives inside `\Elem { ... }`) | The enclosing parent container in the expanded hierarchy. Supports chaining (`parent.parent.x`). |
+| `self.<port>` | **Error** | Shadowed port only | Shadowed port on `\Component` (or enclosing literal in `\Bar { \Children(...) }`) | The element itself (ports like `self.x`, `self.width`, or `on_*` methods like `self.act`) | The element itself (in both `\Elem(...)` ports and direct directives inside `\Elem { ... }`) | Refers to the current node. In literals, always accesses the literal's own ports/methods; in `\Component` directives, only permitted to uncover a port shadowed by `\let` or `\env`. |
 | `child` | **Error** | **Error** | **Each child** receiving the default | **Error** | **Error** | Only valid in `\Children(...)`, where it refers to the specific child node being configured (e.g., `child.width`). |
 | `prev` | Previous top-level sibling | — | **Previous sibling** of each child | Previous sibling in component body | Previous sibling in the same block | Refers to the immediately preceding sibling node (or `None` for the first child). |
 | `children` | — | Direct children passed by caller | Direct children passed by caller | — | Direct children inside `{ ... }` | Collection pseudo-variable used in aggregates (`sum(children.height)`) and `children.len`. |
@@ -161,10 +161,14 @@ When you write an unqualified identifier `foo` in an expression, the compiler re
 3. **Enclosing Component Ports & Synthesized Boundaries**: Inside a `\Component` (including signature defaults, `\let`, `\alias`, `\env`, `\assert`, `\Children`, and internal elements), any declared parameter or synthesized port (`left`, `top`, `right`, `bottom`, `clip`) of that component.
 4. **Enclosing Component Method (in `on_*` event ports only)**: In an `on_*` callback port (such as `on_click: act`), an unqualified identifier that does not match a local variable or port resolves to the enclosing component's companion method (`Outer.act`).
 
-#### When to Use `self`
-Because component ports and parameters resolve directly as bare identifiers everywhere inside a `\Component`, `self` is **disallowed** except in two specific disambiguation cases:
-1. **Calling a Contained Component's Own Method in `on_*`**: Inside `\Component Foo() { \Bar(on_click: self.act) }`, bare `act` refers to `Foo.act`, whereas `self.act` refers to `Bar.act`.
-2. **Uncovering a Shadowed Port**: When a component port `P` (including `clip`, `left`, `top`, `right`, `bottom`, or a declared parameter) is shadowed by a local `\let P` or `\env P`, `self.P` accesses the component's public port `P` (e.g., `\let clip = \Clip(up: self.clip, ...)` or `\env color = self.color`). Using `self.P` when `P` is **not** shadowed is a compile error.
+#### Unified `self` and `parent` Rules
+For **any node `X`** — whether a `\Component X(...) { ... }` definition or an element/value literal `\X(...) { ... }` (including `\Font`, `\Clip`, `\Box`, `\Rect`, `\Text`, or any custom component):
+* In `X`'s port list and direct body directives (`\let`, `\alias`, `\env`, `\assert`, `\match`), **`self`** refers to `X` and **`parent`** refers to `X`'s parent (with `parent` resolving to `window` at top level).
+* In any nested literal `\Y(...)` — whether inside `X`'s `{ ... }` body or inside `X`'s port list (such as `\Text(font: \Font(...))`) — the exact same rule applies to `Y`: **`self`** is `\Y` and **`parent`** is `X`. (Element ports never pollute lexical scope, so bare identifiers inside `\Y(...)` still resolve in the enclosing lexical scope.)
+
+Because component parameters and companion methods already resolve as bare identifiers at `\Component` directive/signature level, `self.<member>` follows two clean rules:
+1. **Inside any element/value literal `\X(...)` (port list or direct `{ ... }` directives)**: `\X`'s own ports are not in bare lexical scope, so `self.<member>` is **always allowed** — for ports (`\Bar(x: 50px, y: self.x)`, `\Text(x: (parent.width - self.width) / 2)`), for direct body directives (`\Foo(x: 10px) { \let a = parent.x; \let b = self.x; ... }`), and for companion methods (`\Bar(on_click: self.act)` binds to `Bar.act`, whereas bare `on_click: act` binds to the enclosing component's `act`).
+2. **At `\Component` signature or directive level (`\let`, `\alias`, `\env`, `\assert`, `\Children`)**: `self.<member>` is **only allowed when `<member>` is shadowed** by a local `\let` or `\env` (e.g., `\env color = self.color;` or `\let on_click: Handler = disabled ? click : self.on_click;`). Using `self.<member>` when `<member>` is not shadowed (including in signature defaults like `on_click: Handler = self.click`) is a compile error; write `<member>` directly instead. Outside any component or element literal, `self.<member>` is always a compile error.
 
 ### 3.3 The `prev` Sibling Recurrence Pattern
 
@@ -471,7 +475,7 @@ Inline child nodes inherit `font` from their parent `\Text` node and are shaped 
 
 ```dt
 \let viewport_clip = \Clip(
-    up: self.clip,
+    up: parent.clip,
     box: \Box(x: x, y: y, width: width, height: height, radius: 8px),
     scroll_x: 0,
     scroll_y: scroll_y
@@ -726,7 +730,7 @@ To preserve state across dynamic re-compilations or list reordering, an element 
 #### Event Handler Ports & Companion Rust Structs (`#[component]`)
 Interactive behavior is implemented in a companion Rust struct annotated with `#[component]` (e.g., `examples/components/Button.rs` alongside `examples/components/Button.dt`). In `.dt`, event ports (`on_click`, `on_scroll`, `on_pointer_down`, `on_pointer_move`, `on_pointer_up`, `on_pointer_enter`, `on_pointer_leave`, `on_focus`, `on_blur`) have type `Handler` and bind DOM events to companion methods:
 * **Unqualified method name (`on_click: act`)**: Binds to the `act` method on the **enclosing `\Component`** being defined.
-* **Qualified `self.<method>` (`on_click: self.act`)**: Binds to the `act` method on the **target component instance** itself (for example, when `\Component Foo() { \Bar(on_click: self.act) }` invokes `Bar.act` instead of `Foo.act`, or in a component's own signature default).
+* **Qualified `self.<method>` (`on_click: self.act`)**: Binds to the `act` method on the **target component instance** itself (for example, when `\Component Foo() { \Bar(on_click: self.act) }` invokes `Bar.act` instead of `Foo.act`).
 
 ```dt
 \Component Slider(
@@ -735,9 +739,9 @@ Interactive behavior is implemented in a companion Rust struct annotated with `#
     max: Float = 100.0,
     initial: Float = 50.0,
     on_change: Handler = unset,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_move: Handler = self.pointer_move,
-    on_pointer_up: Handler = self.pointer_up
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_move: Handler = pointer_move,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state value: Float = initial;
     ...

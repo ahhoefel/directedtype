@@ -64,7 +64,7 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click
+    on_click: Handler = click
 ) {
     \state selected_index: Integer = value;
 
@@ -193,7 +193,7 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click
+    on_click: Handler = click
 ) {
     \state selected_index: Integer = value;
 
@@ -328,20 +328,20 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state self_selected: Boolean = selected;
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_selected = tabs_has_context
         ? ((tabs_selected_index >= 0) ? (tab_index == tabs_selected_index) : selected)
@@ -521,20 +521,20 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state self_selected: Boolean = selected;
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_selected = tabs_has_context
         ? ((tabs_selected_index >= 0) ? (tab_index == tabs_selected_index) : selected)
@@ -716,20 +716,20 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state self_selected: Boolean = selected;
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_selected = tabs_has_context
         ? ((tabs_selected_index >= 0) ? (tab_index == tabs_selected_index) : selected)
@@ -808,13 +808,13 @@
     \let is_inline_icon = has_icon && has_label && (is_icon_start || is_icon_end);
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: wrapped ? 12px : 14px,
         weight: 500,
         line_height: wrapped ? 16px : 20px
     );
     \let icon_font = \Font(
-        font: self.font,
+        font: parent.font,
         size: icon_size,
         weight: 500,
         line_height: icon_size
@@ -909,20 +909,20 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state self_selected: Boolean = selected;
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_selected = tabs_has_context
         ? ((tabs_selected_index >= 0) ? (tab_index == tabs_selected_index) : selected)
@@ -1001,13 +1001,13 @@
     \let is_inline_icon = has_icon && has_label && (is_icon_start || is_icon_end);
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: wrapped ? 12px : 14px,
         weight: 500,
         line_height: wrapped ? 16px : 20px
     );
     \let icon_font = \Font(
-        font: self.font,
+        font: parent.font,
         size: icon_size,
         weight: 500,
         line_height: icon_size

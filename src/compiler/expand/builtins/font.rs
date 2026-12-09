@@ -62,6 +62,7 @@ pub(super) fn pre_resolve_primitive_font(
     node_id: NodeId,
     elem: &ElementNode,
     ctx: &ElementContext<'_>,
+    primitive_scope_ports: &[String],
     registry: &HashMap<String, Vec<ComponentDef>>,
     doc: &mut ExpandedDocument,
     node_fonts: &mut HashMap<NodeId, NodeId>,
@@ -76,22 +77,12 @@ pub(super) fn pre_resolve_primitive_font(
     if let Some(font_port) = elem.ports.iter().find(|p| p.name.as_str() == "font") {
         match &font_port.expr {
             Expr::Node(inline_elem) => {
-                let parent_id = if ctx.is_let {
-                    ctx.parent_id
-                } else {
-                    Some(node_id)
-                };
-                let parent_name = if ctx.is_let {
-                    ctx.parent_name
-                } else {
-                    Some(elem.name.as_str())
-                };
                 let child_ctx = ElementContext {
-                    parent_id,
-                    parent_name,
+                    parent_id: Some(node_id),
+                    parent_name: Some(elem.name.as_str()),
                     prev_sibling_id: *last_child_id,
                     has_next_sibling: false,
-                    parent_ports: ctx.parent_ports,
+                    parent_ports: primitive_scope_ports,
                     lexical_scope: ctx.lexical_scope,
                     env_scope: ctx.env_scope,
                     enclosing_component_id: ctx.enclosing_component_id,

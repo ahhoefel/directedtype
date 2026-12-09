@@ -25,20 +25,20 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state is_checked: Boolean = checked;
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_small = size == RadioSize.Small;
 
@@ -51,7 +51,7 @@
     \let label_color = disabled ? #00000061 : #000000de;
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: is_small ? 14px : 16px,
         weight: 400,
         line_height: is_small ? 20px : 24px,
@@ -205,20 +205,20 @@
     x: Distance = parent.left,
     y: Distance = parent.top,
     on_change: Handler = unset,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state is_checked: Boolean = checked;
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_small = size == RadioSize.Small;
 
@@ -231,7 +231,7 @@
     \let label_color = disabled ? #00000061 : #000000de;
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: is_small ? 14px : 16px,
         weight: 400,
         line_height: is_small ? 20px : 24px,

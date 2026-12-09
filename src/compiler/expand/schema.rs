@@ -449,10 +449,11 @@ impl ComponentSchema {
 
         let declared_state_names: HashSet<String> = declared_states.keys().cloned().collect();
 
-        let all_lets = collect_all_component_lets(comp_def);
+        let direct_lets = collect_direct_component_lets(comp_def);
+        let all_nested_lets = collect_all_component_lets(comp_def);
         let mut declared_lets: HashMap<String, LetBinding> = HashMap::new();
         let mut all_let_names: HashSet<String> = HashSet::new();
-        for l in &all_lets {
+        for l in &direct_lets {
             let let_name = l.name.as_str().to_string();
             if let_name == "parent" {
                 return Err(CompileError::ReservedPort {
@@ -485,6 +486,45 @@ impl ComponentSchema {
             all_let_names.insert(let_name.clone());
             if let Some(LetValue::Expr(_)) = &l.value {
                 declared_lets.insert(let_name, (*l).clone());
+            }
+        }
+        // Also validate nested node/match \lets declared inside child element `{ ... }` blocks
+        // (without hoisting nested expression \lets onto the enclosing component's ports/scope).
+        for l in &all_nested_lets {
+            if direct_lets.iter().any(|dl| std::ptr::eq(*dl, *l)) {
+                continue;
+            }
+            let let_name = l.name.as_str().to_string();
+            if let_name == "parent" {
+                return Err(CompileError::ReservedPort {
+                    node: comp_def.name.as_str().to_string(),
+                    port: "parent".to_string(),
+                    span: l.name.span,
+                });
+            }
+            if !matches!(l.value, Some(LetValue::Expr(_))) {
+                if declared_aliases.contains_key(&let_name) {
+                    return Err(CompileError::DuplicatePort {
+                        node: comp_def.name.as_str().to_string(),
+                        port: let_name,
+                        span: l.name.span,
+                    });
+                }
+                if declared_states.contains_key(&let_name) {
+                    return Err(CompileError::DuplicatePort {
+                        node: comp_def.name.as_str().to_string(),
+                        port: let_name,
+                        span: l.name.span,
+                    });
+                }
+                if all_let_names.contains(&let_name) {
+                    return Err(CompileError::DuplicatePort {
+                        node: comp_def.name.as_str().to_string(),
+                        port: let_name,
+                        span: l.name.span,
+                    });
+                }
+                all_let_names.insert(let_name);
             }
         }
 
@@ -558,7 +598,7 @@ impl ComponentSchema {
             }
         }
 
-        let all_lets: Vec<LetBinding> = all_lets.into_iter().cloned().collect();
+        let all_lets: Vec<LetBinding> = direct_lets.into_iter().cloned().collect();
         let shadowed_expr_lets: Vec<LetBinding> = all_lets
             .iter()
             .filter(|l| {
@@ -1266,6 +1306,26 @@ pub(super) fn collect_nested_lets<'a>(items: &'a [ContentItem], out: &mut Vec<&'
     }
 }
 
+fn collect_direct_lets<'a>(items: &'a [ContentItem], out: &mut Vec<&'a LetBinding>) {
+    for item in items {
+        match item {
+            ContentItem::Let(l) => out.push(l),
+            ContentItem::Match(m) => {
+                for arm in &m.arms {
+                    collect_direct_lets(&arm.body, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+pub fn collect_direct_component_lets(comp_def: &ComponentDef) -> Vec<&LetBinding> {
+    let mut lets = Vec::new();
+    collect_direct_lets(&comp_def.body, &mut lets);
+    lets
+}
+
 pub fn collect_all_component_lets(comp_def: &ComponentDef) -> Vec<&LetBinding> {
     let mut lets = Vec::new();
     collect_nested_lets(&comp_def.body, &mut lets);
@@ -1797,6 +1857,7 @@ fn try_compile_self_template(
                 if param_bindings.is_empty()
                     && target_id.name == Symbol::SELF
                     && schema.template_self_ports.contains(&m.member.name)
+                    && schema.comp_shadowed_ports.contains(m.member.as_str())
                 {
                     return Some(Expr::MemberAccess(MemberAccessExpr {
                         target: std::sync::Arc::new(Expr::Ident(Ident::from_node(

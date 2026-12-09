@@ -111,17 +111,10 @@ fn test_nested_let_scalar_expr() {
     let rect_node = expanded.get_node(rect_id).unwrap();
     assert_eq!(rect_node.name, "Rect");
 
-    // margin should be compiled as a private port on the component instance (__node_0.margin)
-    match rect_node.ports.get("x").unwrap() {
-        Expr::MemberAccess(m) => {
-            assert_eq!(m.member.as_str(), "margin");
-            match m.target.as_ref() {
-                Expr::Ident(id) => assert_eq!(id.as_str(), &format!("__node_{}", card_id.0)),
-                other => panic!("Expected node ident target, got {:?}", other),
-            }
-        }
-        other => panic!("Expected MemberAccess, got {:?}", other),
-    }
+    // Scalar let binding inside a nested element slot evaluates in that element's scope
+    // and does not leak as a public port on either Box or Card.
+    assert!(!card_node.ports.contains_key("margin"));
+    assert!(!box_node.ports.contains_key("margin"));
 
     let layout = evaluate_document(&doc).expect("Document evaluation should succeed");
     let rect_resolved = layout.get_node(rect_id).unwrap();

@@ -89,7 +89,7 @@ fn test_4a_assert_scopes_pass_and_fail() {
     let builtin_pass = r#"
     \Window(min_width: 400px)
     \Box(x: 0px, y: 0px, width: window.width - 50px, height: 80px) {
-        \assert parent.width >= 300px as "Built-in slot width failed";
+        \assert self.width >= 300px as "Built-in slot width failed";
         \Rect(x: parent.left, y: parent.top, width: parent.width, height: 20px, color: #000000)
     }
     "#;
@@ -98,7 +98,7 @@ fn test_4a_assert_scopes_pass_and_fail() {
     let builtin_fail = r#"
     \Window(min_width: 300px)
     \Box(x: 0px, y: 0px, width: window.width - 50px, height: 80px) {
-        \assert parent.width >= 300px as "Built-in slot width failed";
+        \assert self.width >= 300px as "Built-in slot width failed";
         \Rect(x: parent.left, y: parent.top, width: parent.width, height: 20px, color: #000000)
     }
     "#;
@@ -119,7 +119,7 @@ fn test_4a_assert_scopes_pass_and_fail() {
         }
     }
     \Frame(w: window.width - 40px) {
-        \assert parent.width >= 320px as "Consumer slot width failed";
+        \assert self.width >= 320px as "Consumer slot width failed";
         \Rect(x: parent.left, y: parent.top, width: parent.width, height: 20px, color: #112233)
     }
     "#;
@@ -134,7 +134,7 @@ fn test_4a_assert_scopes_pass_and_fail() {
         }
     }
     \Frame(w: window.width - 40px) {
-        \assert parent.width >= 320px as "Consumer slot width failed";
+        \assert self.width >= 320px as "Consumer slot width failed";
         \Rect(x: parent.left, y: parent.top, width: parent.width, height: 20px, color: #112233)
     }
     "#;

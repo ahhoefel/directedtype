@@ -375,13 +375,13 @@ fn test_material_tabs_interactive_selection_callbacks_controlled_and_disabled() 
     \use "components/material/Tabs.dt"
 
     \Component TestHost {
-        \Tabs("tabs_uncontrolled"; x: 10px, y: 10px, width: 400px, value: 0, on_change: self.on_tab_change) {
+        \Tabs("tabs_uncontrolled"; x: 10px, y: 10px, width: 400px, value: 0, on_change: on_tab_change) {
             \Tab("tab_0"; label: "FIRST")
             \Tab("tab_1"; label: "SECOND")
             \Tab("tab_2_dis"; label: "DISABLED", disabled: true)
         }
 
-        \Tabs("tabs_controlled"; x: 10px, y: 100px, width: 400px, value: 0, controlled: true, on_change: self.on_tab_change) {
+        \Tabs("tabs_controlled"; x: 10px, y: 100px, width: 400px, value: 0, controlled: true, on_change: on_tab_change) {
             \Tab("ctrl_0"; label: "CTRL A")
             \Tab("ctrl_1"; label: "CTRL B")
         }

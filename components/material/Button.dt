@@ -30,19 +30,19 @@
     radius: Distance = 4px,
     x: Distance = parent.left,
     y: Distance = parent.top,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_contained = variant == ButtonVariant.Contained;
     \let is_outlined = variant == ButtonVariant.Outlined;
@@ -54,7 +54,7 @@
     \let font_size = is_small ? 13px : (is_large ? 15px : 14px);
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: font_size,
         weight: 500,
         line_height: 24px
@@ -195,19 +195,19 @@
     radius: Distance = 4px,
     x: Distance = parent.left,
     y: Distance = parent.top,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_contained = variant == ButtonVariant.Contained;
     \let is_outlined = variant == ButtonVariant.Outlined;
@@ -223,7 +223,7 @@
         : (is_small ? 10px : (is_large ? 22px : 16px));
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: font_size,
         weight: 500,
         line_height: 24px
@@ -367,19 +367,19 @@
     radius: Distance = 4px,
     x: Distance = parent.left,
     y: Distance = parent.top,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_contained = variant == ButtonVariant.Contained;
     \let is_outlined = variant == ButtonVariant.Outlined;
@@ -391,7 +391,7 @@
     \let font_size = is_small ? 13px : (is_large ? 15px : 14px);
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: font_size,
         weight: 500,
         line_height: 24px
@@ -532,19 +532,19 @@
     radius: Distance = 4px,
     x: Distance = parent.left,
     y: Distance = parent.top,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_contained = variant == ButtonVariant.Contained;
     \let is_outlined = variant == ButtonVariant.Outlined;
@@ -560,7 +560,7 @@
         : (is_small ? 10px : (is_large ? 22px : 16px));
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: font_size,
         weight: 500,
         line_height: 24px

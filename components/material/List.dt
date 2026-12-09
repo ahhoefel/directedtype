@@ -599,13 +599,13 @@
     divider_color: Color = #0000001f,
     x: Distance = parent.left,
     y: Distance = parent.top,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \assert children.len <= 1 as "ListItemButton with primary prop accepts at most one trailing action child.";
 
@@ -613,7 +613,7 @@
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let has_avatar = avatar != "";
     \let has_secondary = secondary != "";
@@ -802,13 +802,13 @@
     divider_color: Color = #0000001f,
     x: Distance = parent.left,
     y: Distance = parent.top,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \assert children.len <= 1 as "ListItemButton with primary prop accepts at most one trailing action child.";
 
@@ -816,7 +816,7 @@
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let has_avatar = avatar != "";
     \let has_secondary = secondary != "";
@@ -998,19 +998,19 @@
     divider_color: Color = #0000001f,
     x: Distance = parent.left,
     y: Distance = parent.top,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_top = align_items == ListItemAlign.FlexStart;
     \let resolved_pad_x: Distance = disable_gutters ? 0px : padding_x;
@@ -1124,19 +1124,19 @@
     divider_color: Color = #0000001f,
     x: Distance = parent.left,
     y: Distance = parent.top,
-    on_click: Handler = self.click,
-    on_focus: Handler = disabled ? unset : self.focus,
-    on_blur: Handler = self.blur,
-    on_pointer_enter: Handler = self.pointer_enter,
-    on_pointer_leave: Handler = self.pointer_leave,
-    on_pointer_down: Handler = self.pointer_down,
-    on_pointer_up: Handler = self.pointer_up
+    on_click: Handler = click,
+    on_focus: Handler = disabled ? unset : focus,
+    on_blur: Handler = blur,
+    on_pointer_enter: Handler = pointer_enter,
+    on_pointer_leave: Handler = pointer_leave,
+    on_pointer_down: Handler = pointer_down,
+    on_pointer_up: Handler = pointer_up
 ) {
     \state hovered: Boolean = false;
     \state focused: Boolean = false;
     \state pressed: Boolean = false;
 
-    \let on_click: Handler = disabled ? self.click : self.on_click;
+    \let on_click: Handler = disabled ? click : self.on_click;
 
     \let is_top = align_items == ListItemAlign.FlexStart;
     \let resolved_pad_x: Distance = disable_gutters ? 0px : padding_x;
@@ -1389,13 +1389,13 @@
     \let text_avail_width: Distance = max(0px, width - resolved_inset);
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: dense ? 14px : 16px,
         weight: 400,
         line_height: dense ? 20px : 24px
     );
     \let secondary_font = \Font(
-        font: self.font,
+        font: parent.font,
         size: 14px,
         weight: 400,
         line_height: 20px
@@ -1452,13 +1452,13 @@
     \let resolved_pad_y: Distance = (has_secondary && (padding_y == 4px)) ? 6px : padding_y;
 
     \env font = \Font(
-        font: self.font,
+        font: parent.font,
         size: dense ? 14px : 16px,
         weight: 400,
         line_height: dense ? 20px : 24px
     );
     \let secondary_font = \Font(
-        font: self.font,
+        font: parent.font,
         size: 14px,
         weight: 400,
         line_height: 20px

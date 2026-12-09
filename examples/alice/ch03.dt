@@ -17,7 +17,7 @@
     y: Distance = parent.top,
     env font: Font
 ) {
-    \let f = \Font(font: self.font, size: size, line_height: size * 1.15, italic: italic);
+    \let f = \Font(font: parent.font, size: size, line_height: size * 1.15, italic: italic);
     \env font = f;
     \Text(
         x: x + dx,

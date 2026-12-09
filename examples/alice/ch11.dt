@@ -18,7 +18,7 @@
     pagination: Pagination = \Pagination(breakable: false),
     env font: Font
 ) {
-    \env font = \Font(font: self.font, line_height: leading);
+    \env font = \Font(font: parent.font, line_height: leading);
     \let stack = \VStackStretch(x: x, y: y, width: width, gap: 0pt, pagination: \Pagination(breakable: false)) {
         \Children
     };

@@ -261,7 +261,7 @@ fn test_viewer_hot_reload_document() {
 fn test_headless_render_clipping() {
     let source = r#"
 \Component ScrollPane {
-    \let clip = \Clip(up: self.clip, box: \Box(x: 20px, y: 20px, width: 60px, height: 60px))
+    \let clip = \Clip(up: parent.clip, box: \Box(x: 20px, y: 20px, width: 60px, height: 60px))
     \Rect(clip: clip, x: 20px, y: 20px, width: 200px, height: 200px, color: #ff0000)
 }
 

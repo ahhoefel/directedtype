@@ -26,7 +26,7 @@
 
     // 2. Hardware clip node defining the rounded geometry
     \let clip = \Clip(
-        up: self.clip, 
+        up: parent.clip, 
         box: \Box(
             x: left, 
             y: top, 

@@ -983,7 +983,7 @@ fn test_lexical_scope_shadowing() {
     let input = r#"
     \Component ShadowBox(x: Distance = 10px) {
       \let x = self.x + 40px
-      \Rect(x: x, y: self.x, width: 100px, height: 40px, color: #000)
+      \Rect(x: x, y: parent.x, width: 100px, height: self.x, color: #000)
     }
 
     \ShadowBox()
@@ -995,8 +995,10 @@ fn test_lexical_scope_shadowing() {
     let rect = layout.nodes.iter().find(|n| n.name == "Rect").unwrap();
     // `x: x` resolves to shadowed `let x = 10 + 40 = 50`
     assert_eq!(rect.rect.x, 50.0);
-    // `y: self.x` resolves to unshadowed component port `ShadowBox.x = 10`
+    // `y: parent.x` resolves to ShadowBox's public port `x = 10`
     assert_eq!(rect.rect.y, 10.0);
+    // `height: self.x` resolves to Rect's own `x = 50`
+    assert_eq!(rect.rect.height, 50.0);
 }
 
 #[test]
@@ -1379,7 +1381,7 @@ fn test_box_and_clip_non_drawing_primitives() {
 fn test_clip_with_box_inline_expansion() {
     let input = r##"
     \Component ScrollView(x: Distance = 0, y: Distance = 0, width: Distance = 0, height: Distance = 0) {
-        \let clip = \Clip(up: self.clip, box: \Box(x: left + 5px, y: top + 5px, width: width - 10px, height: height - 10px))
+        \let clip = \Clip(up: parent.clip, box: \Box(x: left + 5px, y: top + 5px, width: width - 10px, height: height - 10px))
         \Rect(clip: clip, x: 0, y: 0, width: 300px, height: 300px, color: #ff0000)
     }
 
@@ -3281,11 +3283,11 @@ fn test_text_rejects_color_port() {
 fn test_span_font_color_and_link_with_italic() {
     let input = r#"
     \Span Red(env font: Font) {
-        \env font = \Font(font: self.font, color: #dc2626);
+        \env font = \Font(font: parent.font, color: #dc2626);
         \Children
     }
     \Span Italic(env font: Font) {
-        \env font = \Font(font: self.font, italic: true);
+        \env font = \Font(font: parent.font, italic: true);
         \Children
     }
     \Span StyledLink(env font: Font, link_color: Color = #1a73e8) {
@@ -4094,38 +4096,55 @@ fn test_parent_in_children_and_internal_elements() {
 
 #[test]
 fn test_self_requires_shadowed_port_or_event_handler() {
-    // 1. Unshadowed self.<port> produces a clear compile error
-    let unshadowed = r#"
+    // 1. Unshadowed self.<port> or self.<method> at \Component directive/signature level produces a clear compile error
+    let unshadowed_dir = r#"
     \Component Bad(x: Distance = 0, y: Distance = 0, width: Distance = 100px, height: Distance = 50px) {
-        \Rect(x: x, y: y, width: width, height: self.bottom, color: #000)
+        \let h = self.bottom;
+        \Rect(x: x, y: y, width: width, height: h, color: #000)
     }
     \Bad()
     "#;
-    let err = directedtype::evaluate_document(&parse(unshadowed).unwrap()).unwrap_err();
+    let err = directedtype::evaluate_document(&parse(unshadowed_dir).unwrap()).unwrap_err();
     assert!(
         err.to_string().contains("Cannot use 'self.bottom' because property 'bottom' is not shadowed by a local '\\let' or '\\env' binding; use 'bottom' directly"),
         "Unexpected error: {}",
         err
     );
 
-    // 2. Shadowed port via \let or \env allows self.<port>
+    let unshadowed_handler = r#"
+    \Component BadHandler(on_click: Handler = self.click) {
+        \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)
+    }
+    \BadHandler()
+    "#;
+    let err_h = directedtype::evaluate_document(&parse(unshadowed_handler).unwrap()).unwrap_err();
+    assert!(
+        err_h.to_string().contains("Cannot use 'self.click' because property 'click' is not shadowed by a local '\\let' or '\\env' binding; use 'click' directly"),
+        "Unexpected error: {}",
+        err_h
+    );
+
+    // 2. Shadowed port via \let or \env allows self.<port> at component directive level;
+    //    inside child literals, parent.<port> accesses the enclosing component's public port.
     let shadowed = r#"
     \Component Good(x: Distance = 10px, y: Distance = 20px, width: Distance = 100px, height: Distance = 50px, color: Color = #123456) {
         \let bottom = 999px;
+        \let orig_bottom = self.bottom;
         \env color = self.color;
-        \Rect(x: x, y: y, width: width, height: self.bottom - y, color: color)
+        \Rect(x: x, y: y, width: orig_bottom, height: parent.bottom - y, color: color)
     }
     \Good()
     "#;
     let layout = directedtype::evaluate_document(&parse(shadowed).unwrap())
         .expect("Shadowed self.bottom and self.color should succeed");
     let rect = layout.nodes.iter().find(|n| n.name == "Rect").unwrap();
-    // self.bottom is y (20) + height (50) = 70; height = 70 - 20 = 50
+    // self.bottom / parent.bottom is y (20) + height (50) = 70; height = 70 - 20 = 50
+    assert_eq!(rect.rect.width, 70.0);
     assert_eq!(rect.rect.height, 50.0);
 
     // 3. Event handlers on contained components distinguish bare `act` (enclosing component) vs `self.act` (contained component)
     let callbacks = r#"
-    \Component Inner(x: Distance = 0, y: Distance = 0, width: Distance = 50px, height: Distance = 20px, on_click: Handler = self.act) {
+    \Component Inner(x: Distance = 0, y: Distance = 0, width: Distance = 50px, height: Distance = 20px, on_click: Handler = act) {
         \Rect(x: x, y: y, width: width, height: height, color: #111)
     }
     \Component Outer(x: Distance = 0, y: Distance = 0) {
@@ -4149,12 +4168,12 @@ fn test_self_requires_shadowed_port_or_event_handler() {
             method: "act".to_string(),
         })
     );
-    // Second Inner had `on_click: self.act` inside Outer -> bound to Outer's NodeId, with Inner's `self.act` default preserved
+    // Second Inner had `on_click: self.act` -> bound to Inner's own NodeId!
     assert_eq!(
         inners[1].event_handlers.get("on_click"),
         Some(&directedtype::component::EventHandlerBinding {
             name: "on_click".to_string(),
-            target: directedtype::component::EventHandlerTarget::Component(outer.id),
+            target: directedtype::component::EventHandlerTarget::Component(inners[1].id),
             method: "act".to_string(),
         })
     );
@@ -4183,52 +4202,106 @@ fn test_self_requires_shadowed_port_or_event_handler() {
     assert_eq!(rect_fb.rect.x, 50.0);
     assert_eq!(rect_fb.rect.y, 12.0);
 
-    // 5. Even when `x` is shadowed in Foo, `Bar(x: 50px, y: self.x)` resolves `self.x` to Foo's `x` (not Bar's `50px` or local `10px`).
+    // 5. Shadowed `x` in Foo + Bar literal: `x` is local shadow (10), `parent.x` is Foo's port (24), `self.x` is Bar's port (50).
     let foo_bar_shadow = r#"
-    \Component Bar(x: Distance, y: Distance) {
-        \Rect(x: x, y: y, width: 10px, height: 10px, color: #000)
+    \Component Bar(x: Distance, y: Distance, width: Distance, height: Distance) {
+        \Rect(x: x, y: y, width: width, height: height, color: #000)
     }
     \Component Foo(x: Distance) {
         \let x = 10px;
-        \Bar(x: 50px, y: self.x)
+        \Bar(x: 50px, y: x, width: parent.x, height: self.x)
     }
     \Foo(x: 24px)
     "#;
     let layout_fbs = directedtype::evaluate_document(&parse(foo_bar_shadow).unwrap())
-        .expect("Bar(x: 50px, y: self.x) with shadowed x in Foo should compile");
+        .expect("Bar with x, parent.x, and self.x should compile");
     let rect_fbs = layout_fbs.nodes.iter().find(|n| n.name == "Rect").unwrap();
     assert_eq!(rect_fbs.rect.x, 50.0);
-    assert_eq!(rect_fbs.rect.y, 24.0);
+    assert_eq!(rect_fbs.rect.y, 10.0);
+    assert_eq!(rect_fbs.rect.width, 24.0);
+    assert_eq!(rect_fbs.rect.height, 50.0);
 
-    // 6. Top-level `self.x` outside any \Component is rejected.
+    // 6. Top-level `self.x` outside any component or element literal is rejected.
     let top_level_self = r#"
-    \Component Bar(x: Distance, y: Distance) {
-        \Rect(x: x, y: y, width: 10px, height: 10px, color: #000)
-    }
-    \Bar(x: 50px, y: self.x)
+    \let a = self.x;
+    \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)
     "#;
     let err_top = directedtype::evaluate_document(&parse(top_level_self).unwrap()).unwrap_err();
     assert!(
-        err_top.to_string().contains("Cannot use 'self.x' outside of a component"),
+        err_top.to_string().contains("Cannot use 'self.x' outside of a component or element"),
         "Unexpected error: {}",
         err_top
     );
 
-    // 7. To reference Bar's own `x` from Bar's call-site ports, bind Bar with `\let`.
-    let let_self_ref = r#"
+    // 7. Inside any literal (including top-level), `self.<port>` refers to the literal itself (same as `\let b = \Bar(x: 50px, y: b.x)`).
+    let literal_self_ref = r#"
     \Component Bar(x: Distance, y: Distance) {
         \Rect(x: x, y: y, width: 10px, height: 10px, color: #000)
     }
-    \Component Foo(x: Distance) {
-        \let b = \Bar(x: 50px, y: b.x)
-    }
-    \Foo(x: 12px)
+    \Bar(x: 50px, y: self.x)
+    \Text(x: (parent.width - self.width) / 2, y: 20px, font: \Font(size: 16px)) { Hello }
     "#;
-    let layout_let = directedtype::evaluate_document(&parse(let_self_ref).unwrap())
-        .expect("\\let b = \\Bar(x: 50px, y: b.x) should compile");
-    let rect_let = layout_let.nodes.iter().find(|n| n.name == "Rect").unwrap();
-    assert_eq!(rect_let.rect.x, 50.0);
-    assert_eq!(rect_let.rect.y, 50.0);
+    let layout_lit = directedtype::evaluate_document(&parse(literal_self_ref).unwrap())
+        .expect("Top-level literal self references should compile");
+    let rect_lit = layout_lit.nodes.iter().find(|n| n.name == "Rect").unwrap();
+    assert_eq!(rect_lit.rect.x, 50.0);
+    assert_eq!(rect_lit.rect.y, 50.0);
+    let text_lit = layout_lit.nodes.iter().find(|n| n.name == "Text").unwrap();
+    assert!(text_lit.rect.width > 0.0);
+    assert!((text_lit.rect.x - (800.0 - text_lit.rect.width) / 2.0).abs() < 1e-3);
+
+    // 8. Unified rule in literal `{ ... }` body directives (both top-level AND inside a \Component!):
+    //    `parent` = literal's parent, `self` = literal itself; inside nested child literal, `parent` = outer literal, `self` = child literal.
+    let literal_body_scope = r#"
+    \Component Outer(x: Distance) {
+        \Children
+    }
+    \Component Mid(x: Distance) {
+        \Children
+    }
+    \Component Leaf(x: Distance, y: Distance, width: Distance, height: Distance) {
+        \Rect(x: x, y: y, width: width, height: height, color: #000)
+    }
+    \Component Host(x: Distance) {
+        \Outer(x: 100px) {
+            \Mid(x: 30px) {
+                \let a = parent.x;
+                \let b = self.x;
+                \Leaf(x: 50px, y: self.x, width: a, height: b)
+                \Leaf(x: 60px, y: parent.x, width: 10px, height: 10px)
+            }
+        }
+    }
+    \Host(x: 7px)
+    "#;
+    let layout_body = directedtype::evaluate_document(&parse(literal_body_scope).unwrap())
+        .expect("Literal body parent/self directives should compile");
+    let rects: Vec<_> = layout_body.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 2);
+    // Leaf 0: x=50, y=self.x=50, width=a=Outer.x=100, height=b=Mid.x=30
+    assert_eq!(rects[0].rect.x, 50.0);
+    assert_eq!(rects[0].rect.y, 50.0);
+    assert_eq!(rects[0].rect.width, 100.0);
+    assert_eq!(rects[0].rect.height, 30.0);
+    // Leaf 1: x=60, y=parent.x=Mid.x=30
+    assert_eq!(rects[1].rect.x, 60.0);
+    assert_eq!(rects[1].rect.y, 30.0);
+
+    // 9. Inline value nodes in port lists follow the exact same parent/self rule:
+    //    bare `font` still resolves lexically to Foo's `font`, and `parent.parent.font` walks \Font -> \Text -> Foo.
+    let inline_port_node = r#"
+    \Component Styled(env font: Font) {
+        \Text(x: 0, y: 0, font: \Font(font: font, italic: true)) { One }
+        \Text(x: 0, y: 30px, font: \Font(font: parent.parent.font, size: parent.parent.font.size * 2)) { Two }
+    }
+    \env font = \Font(family: "Arial", size: 14px);
+    \Styled()
+    "#;
+    let layout_ipn = directedtype::evaluate_document(&parse(inline_port_node).unwrap())
+        .expect("Inline \\Font inside \\Text port list should resolve bare font and parent.parent.font");
+    let texts: Vec<_> = layout_ipn.nodes.iter().filter(|n| n.name == "Text").collect();
+    assert_eq!(texts.len(), 2);
+    assert!(texts[1].rect.height > texts[0].rect.height * 1.5);
 }
 
 #[test]
@@ -4599,13 +4672,13 @@ fn test_stage2_derived_font_from_ambient_env_font() {
 fn test_stage2_derived_font_explicit_font_port_and_shadowed_self_font() {
     let input = r#"
     \Component SupBox(env font: Font, x: Distance = 0, y: Distance = 0) {
-        \env font = \Font(font: self.font, size: 0.75em, weight: 600);
+        \env font = \Font(font: parent.font, size: 0.75em, weight: 600);
         \alias baseline_shift = self.font.size * 0.35;
         \Rect(
             x: font.size,
             y: baseline_shift,
             width: font.weight * 1px,
-            height: self.font.size,
+            height: parent.font.size,
             color: #000000
         )
     }
@@ -4707,7 +4780,7 @@ fn test_stage3_span_body_and_call_site_validation() {
         \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #ff0000)
     }
     \Span Bold(env font: Font) {
-        \env font = \Font(font: self.font, weight: 700);
+        \env font = \Font(font: parent.font, weight: 700);
         \Children
     }
     \Text(font: \Font(size: 16px)) {
@@ -4725,7 +4798,7 @@ fn test_stage3_span_body_and_call_site_validation() {
     // 4. Paragraph break (blank line) inside \Span call site must fail
     let bad_call_site_para = r#"
     \Span Bold(env font: Font) {
-        \env font = \Font(font: self.font, weight: 700);
+        \env font = \Font(font: parent.font, weight: 700);
         \Children
     }
     \Text(font: \Font(size: 16px)) {
@@ -4749,11 +4822,11 @@ fn test_stage3_span_body_and_call_site_validation() {
 fn test_stage3_nested_spans_flattening_and_combined_styles() {
     let input = r#"
     \Span Bold(env font: Font, weight: Integer = 700) {
-        \env font = \Font(font: self.font, weight: weight);
+        \env font = \Font(font: parent.font, weight: weight);
         \Children
     }
     \Span Italic(env font: Font) {
-        \env font = \Font(font: self.font, italic: true);
+        \env font = \Font(font: parent.font, italic: true);
         \Children
     }
 
@@ -4797,7 +4870,7 @@ fn test_stage3_nested_spans_flattening_and_combined_styles() {
 fn test_stage3_span_post_shaping_output_ports_in_dag() {
     let input = r#"
     \Span Bold(env font: Font) {
-        \env font = \Font(font: self.font, weight: 700);
+        \env font = \Font(font: parent.font, weight: 700);
         \Children
     }
 
@@ -6782,7 +6855,7 @@ fn test_no_truthy_coercion_on_primitives_and_shorthand_for_handlers_timers_sibli
         y: Distance = parent.top,
         disabled: Boolean = false,
         clickable: Boolean = false,
-        on_click: Handler = self.click,
+        on_click: Handler = click,
         width: Distance = (!disabled && (clickable || on_click)) ? 120px : (!on_click ? 60px : 80px),
         height: Distance = 30px
     ) {
@@ -7029,7 +7102,7 @@ fn test_font_small_caps_inheritance_override_and_stdlib_span() {
     \use "components/text/Italic.dt"
 
     \Span NormalCaps(env font: Font) {
-        \env font = \Font(font: self.font, small_caps: false);
+        \env font = \Font(font: parent.font, small_caps: false);
         \Children
     }
 

@@ -111,7 +111,7 @@
 ) {
     \let title_font = \Font(font: font, size: 11pt, letter_spacing: 0.75pt);
 
-    \env font = \Font(font: self.font, size: 9pt, line_height: 13pt);
+    \env font = \Font(font: parent.font, size: 9pt, line_height: 13pt);
     \env text_bounds = \TextBounds(start_at: TextStart.LineHeight, end_at: TextEnd.LineHeight);
     \env paragraph_style = \ParagraphStyle(align: Align.Justify, indent: 12pt, line_break: LineBreak.Optimal, hyphens: Hyphens.Manual);
 

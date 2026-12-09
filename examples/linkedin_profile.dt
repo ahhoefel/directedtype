@@ -60,17 +60,17 @@
 
 // Inline rich-text spans
 \Span LinkSpan(env font: Font) {
-    \env font = \Font(font: self.font, weight: 600, color: #0a66c2);
+    \env font = \Font(font: parent.font, weight: 600, color: #0a66c2);
     \Children
 }
 
 \Span MutedSpan(env font: Font) {
-    \env font = \Font(font: self.font, weight: 400, color: #666666);
+    \env font = \Font(font: parent.font, weight: 400, color: #666666);
     \Children
 }
 
 \Span BoldSpan(env font: Font) {
-    \env font = \Font(font: self.font, weight: 700, color: #191919);
+    \env font = \Font(font: parent.font, weight: 700, color: #191919);
     \Children
 }
 
@@ -861,7 +861,7 @@
                 }
             },
             ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
-                \let col_w = (parent.width - 32px) / 3;
+                \let col_w = (self.width - 32px) / 3;
                 \HStack(gap: 16px, align: Align.Top) {
                     \AnalyticsMetric(width: col_w, title: "142 profile views", subtitle: "Discover who's viewed your profile.")
                     \AnalyticsMetric(width: col_w, title: "38 post impressions", subtitle: "Check out who's engaging with your posts.")
