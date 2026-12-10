@@ -43,8 +43,8 @@
     env font: Font
 ) {
     \let col_font = \Font(font: font, size: 5.5pt, letter_spacing: 0.35pt);
-    \Text(x: x, y: y, font: col_font, text: "CHAPTER")
-    \Text(x: x, y: y, width: width, font: col_font, paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual), text: "PAGE")
+    \Text(x: x, y: y, font: col_font) { CHAPTER }
+    \Text(x: x, y: y, width: width, font: col_font, paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual)) { PAGE }
 
     \alias height: Distance = 8pt;
 }
@@ -68,41 +68,38 @@
         y: y,
         width: 19pt,
         font: row_font,
-        paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual),
-        text: roman + "."
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual)
+    ) { \(roman + ".") }
 
     \let t_title = \Text(
         x: x + 26pt,
         y: y,
-        font: row_font,
-        text: title
-    );
+        font: row_font
+    ) { \(title) };
 
     // Uniform 1866 vertical-column dot leaders (right-aligned grid columns stopping clear of title)
     \let min_dot_x = t_title.right + 6pt;
     \let col0 = x + width - 26pt;
-    \Text(x: col0 - leader_step * 11.0, y: y, font: dot_font, text: (col0 - leader_step * 11.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step * 10.0, y: y, font: dot_font, text: (col0 - leader_step * 10.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  9.0, y: y, font: dot_font, text: (col0 - leader_step *  9.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  8.0, y: y, font: dot_font, text: (col0 - leader_step *  8.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  7.0, y: y, font: dot_font, text: (col0 - leader_step *  7.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  6.0, y: y, font: dot_font, text: (col0 - leader_step *  6.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  5.0, y: y, font: dot_font, text: (col0 - leader_step *  5.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  4.0, y: y, font: dot_font, text: (col0 - leader_step *  4.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  3.0, y: y, font: dot_font, text: (col0 - leader_step *  3.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  2.0, y: y, font: dot_font, text: (col0 - leader_step *  2.0) > min_dot_x ? "." : "")
-    \Text(x: col0 - leader_step *  1.0, y: y, font: dot_font, text: (col0 - leader_step *  1.0) > min_dot_x ? "." : "")
-    \Text(x: col0,                      y: y, font: dot_font, text: col0 > min_dot_x ? "." : "")
+    \Text(x: col0 - leader_step * 11.0, y: y, font: dot_font) { \((col0 - leader_step * 11.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step * 10.0, y: y, font: dot_font) { \((col0 - leader_step * 10.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  9.0, y: y, font: dot_font) { \((col0 - leader_step *  9.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  8.0, y: y, font: dot_font) { \((col0 - leader_step *  8.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  7.0, y: y, font: dot_font) { \((col0 - leader_step *  7.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  6.0, y: y, font: dot_font) { \((col0 - leader_step *  6.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  5.0, y: y, font: dot_font) { \((col0 - leader_step *  5.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  4.0, y: y, font: dot_font) { \((col0 - leader_step *  4.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  3.0, y: y, font: dot_font) { \((col0 - leader_step *  3.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  2.0, y: y, font: dot_font) { \((col0 - leader_step *  2.0) > min_dot_x ? "." : "") }
+    \Text(x: col0 - leader_step *  1.0, y: y, font: dot_font) { \((col0 - leader_step *  1.0) > min_dot_x ? "." : "") }
+    \Text(x: col0,                      y: y, font: dot_font) { \(col0 > min_dot_x ? "." : "") }
 
     \Text(
         x: x,
         y: y,
         width: width,
         font: dot_font,
-        paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual),
-        text: page_num
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Right, hyphens: Hyphens.Manual)
+    ) { \(page_num) }
 
     \alias height: Distance = 21pt;
 }
@@ -129,16 +126,14 @@
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 13.5pt, letter_spacing: 0.85pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "ALICE’S ADVENTURES"
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { ALICE’S ADVENTURES }
             \Spacer(height: 22pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 13.5pt, letter_spacing: 0.85pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "IN WONDERLAND."
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { IN WONDERLAND. }
         }
 
         // ============================================================
@@ -154,65 +149,56 @@
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 17.5pt, letter_spacing: 1.1pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "ALICE’S ADVENTURES"
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { ALICE’S ADVENTURES }
             \Spacer(height: 28pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 17.5pt, letter_spacing: 1.1pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "IN WONDERLAND."
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { IN WONDERLAND. }
             \Spacer(height: 56pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 8.5pt, letter_spacing: 0.5pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "BY"
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { BY }
             \Spacer(height: 12pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 10.5pt, letter_spacing: 0.8pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "LEWIS CARROLL."
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { LEWIS CARROLL. }
             \Spacer(height: 56pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 8.8pt, italic: true, letter_spacing: 0.6pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "WITH FORTY-TWO ILLUSTRATIONS"
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { WITH FORTY-TWO ILLUSTRATIONS }
             \Spacer(height: 11pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 8.8pt, italic: true, letter_spacing: 0.6pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "BY JOHN TENNIEL."
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { BY JOHN TENNIEL. }
             \Spacer(height: 54pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 11pt, weight: 700),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "Mexico City"
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { Mexico City }
             \Spacer(height: 11pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 9.5pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "Typeset with DirectedType"
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { Typeset with DirectedType }
             \Spacer(height: 10pt)
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 9pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "November 2026"
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { November 2026 }
         }
 
         // ============================================================
@@ -325,9 +311,8 @@
             \Text(
                 width: parent.width,
                 font: \Font(font: font, size: 12pt, letter_spacing: 0.8pt),
-                paragraph_style: \ParagraphStyle(align: Align.Center),
-                text: "CONTENTS."
-            )
+                paragraph_style: \ParagraphStyle(align: Align.Center)
+            ) { CONTENTS. }
             \Spacer(height: 44pt)
 
             // Column headers: CHAPTER / PAGE

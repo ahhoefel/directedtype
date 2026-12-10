@@ -730,6 +730,7 @@ fn content_uses_only_children(items: &[ContentItem]) -> bool {
                 m.scrutinee.as_ref().is_some_and(expr_uses_only_children)
                     || m.arms.iter().any(|a| content_uses_only_children(&a.body))
             }
+            ContentItem::InlineExpr(ie) => expr_uses_only_children(&ie.expr),
             ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => false,
         };
         if hit {
@@ -2937,17 +2938,14 @@ const DOC_STYLESHEET_DT: &str = r##"
         x: body_x,
         y: y + 0.38in,
         width: body_w - 80pt,
-        font: chrome_font,
-        text: show_header ? doc_title : ""
-    )
+        font: chrome_font
+    ) { \(show_header ? doc_title : "") }
     \let toc_nav = \Text(
         x: body_x + body_w - toc_nav.width,
         y: y + 0.38in,
         font: \Font(font: chrome_font, weight: 600, color: #1d4ed8)
     ) {
-        \Link(url: show_header ? "#toc-top" : "") {
-            \Text(text: show_header ? "Contents" : "")
-        }
+        \Link(url: show_header ? "#toc-top" : "") { \(show_header ? "Contents" : "") }
     };
     \Rect(
         x: body_x,
@@ -2978,9 +2976,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         y: y + height - 0.48in,
         width: body_w,
         font: chrome_font,
-        paragraph_style: \ParagraphStyle(align: Align.Center),
-        text: "Page " + page.number + " of " + page.count
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Center)
+    ) { Page \(page.number) of \(page.count) }
 }
 
 // Cover banner at the top of page 1
@@ -3000,25 +2997,22 @@ const DOC_STYLESHEET_DT: &str = r##"
         x: x,
         y: y + 12pt,
         width: width,
-        font: \Font(font: font, size: 22pt, weight: 700, line_height: 27pt, color: #0f172a),
-        text: title
-    );
+        font: \Font(font: font, size: 22pt, weight: 700, line_height: 27pt, color: #0f172a)
+    ) { \(title) };
     \let sub = \Text(
         x: x,
         y: t.bottom + 7pt,
         width: width,
-        font: \Font(font: font, size: 10pt, weight: 400, line_height: 14pt, color: #475569),
-        text: subtitle
-    );
+        font: \Font(font: font, size: 10pt, weight: 400, line_height: 14pt, color: #475569)
+    ) { \(subtitle) };
     \let stat_bg_y = sub.bottom + 12pt;
     \let stat = \Text(
         x: x + 10pt,
         y: stat_bg_y + 6pt,
         width: width - 20pt,
         z: 1,
-        font: \Font(font: font, size: 8.5pt, weight: 600, line_height: 12pt, color: #1e40af),
-        text: summary
-    );
+        font: \Font(font: font, size: 8.5pt, weight: 600, line_height: 12pt, color: #1e40af)
+    ) { \(summary) };
     \let stat_h = stat.height + 12pt;
     \Rect(
         x: x,
@@ -3052,16 +3046,14 @@ const DOC_STYLESHEET_DT: &str = r##"
         x: x + 12pt,
         y: y + 1pt,
         width: width - 12pt,
-        font: \Font(font: font, size: 16pt, weight: 700, line_height: 20pt, color: #0f172a),
-        text: title
-    );
+        font: \Font(font: font, size: 16pt, weight: 700, line_height: 20pt, color: #0f172a)
+    ) { \(title) };
     \let sub = \Text(
         x: x + 12pt,
         y: heading.bottom + 6pt,
         width: width - 12pt,
-        font: \Font(font: font, size: 8.5pt, weight: 400, line_height: 12pt, color: #64748b),
-        text: meta
-    );
+        font: \Font(font: font, size: 8.5pt, weight: 400, line_height: 12pt, color: #64748b)
+    ) { \(meta) };
     \let bar_h = max(sub.bottom, y + 34pt) - y;
     \Rect(x: x, y: y, width: 4pt, height: bar_h, color: #2563eb, radius: 2pt)
     \let rule_y = y + bar_h + 8pt;
@@ -3093,9 +3085,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         x: x + width - badge_text.width - 6pt,
         y: badge_y + 2pt,
         z: 1,
-        font: \Font(font: font, size: 7.5pt, weight: 700, line_height: 10pt, color: badge_fg),
-        text: badge
-    );
+        font: \Font(font: font, size: 7.5pt, weight: 700, line_height: 10pt, color: badge_fg)
+    ) { \(badge) };
     \let badge_w = badge_text.width + 12pt;
     \let badge_h = badge_text.height + 4pt;
     \Rect(
@@ -3112,9 +3103,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         x: x,
         y: y + top_pad,
         width: width - badge_w - 10pt,
-        font: \Font(font: font, size: 12.2pt, weight: 700, line_height: 15.5pt, color: #0f172a),
-        text: title
-    );
+        font: \Font(font: font, size: 12.2pt, weight: 700, line_height: 15.5pt, color: #0f172a)
+    ) { \(title) };
 
     \alias right: Distance = x + width;
     \alias height: Distance = (max(heading.bottom, badge_y + badge_h) + 1pt) - y;
@@ -3140,9 +3130,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         x: x + width - badge_text.width - 5pt,
         y: badge_y + 2pt,
         z: 1,
-        font: \Font(font: font, size: 7.2pt, weight: 700, line_height: 9.5pt, color: badge_fg),
-        text: badge
-    );
+        font: \Font(font: font, size: 7.2pt, weight: 700, line_height: 9.5pt, color: badge_fg)
+    ) { \(badge) };
     \let badge_w = badge_text.width + 10pt;
     \let badge_h = badge_text.height + 4pt;
     \Rect(
@@ -3159,9 +3148,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         x: x,
         y: y + top_pad,
         width: width - badge_w - 8pt,
-        font: \Font(font: font, size: 10.8pt, weight: 700, line_height: 14pt, color: #1e293b),
-        text: title
-    );
+        font: \Font(font: font, size: 10.8pt, weight: 700, line_height: 14pt, color: #1e293b)
+    ) { \(title) };
 
     \alias right: Distance = x + width;
     \alias height: Distance = (max(heading.bottom, badge_y + badge_h) + 1pt) - y;
@@ -3215,9 +3203,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         x: x,
         y: y + 2pt,
         width: width,
-        font: \Font(font: font, size: 8pt, weight: 700, line_height: 11pt, color: #475569),
-        text: text
-    );
+        font: \Font(font: font, size: 8pt, weight: 700, line_height: 11pt, color: #475569)
+    ) { \(text) };
     \alias right: Distance = x + width;
     \alias height: Distance = t.bottom - y;
     \alias bottom: Distance = y + height;
@@ -3243,9 +3230,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         y: y + pad_y + (m.baseline_offset - tag_text.baseline_offset),
         z: 1,
         font: \Font(font: font, size: 7.2pt, weight: 600, line_height: 11pt, color: #64748b),
-        text_bounds: doc_line_bounds,
-        text: tag
-    );
+        text_bounds: doc_line_bounds
+    ) { \(tag) };
     \let tag_reserve = has_tag ? (tag_text.width + 12pt) : 0pt;
     \let m = \Text(
         x: x + pad_x,
@@ -3253,9 +3239,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         width: width - 2 * pad_x - tag_reserve,
         z: 1,
         font: \Font(font: font, family: "Courier New", size: 8pt, weight: 600, line_height: 11pt, color: #0f172a),
-        text_bounds: doc_line_bounds,
-        text: code
-    );
+        text_bounds: doc_line_bounds
+    ) { \(code) };
     \let box_h = max(m.height, has_tag ? tag_text.height : 0pt) + 2 * pad_y;
     \Rect(
         x: x,
@@ -3325,10 +3310,10 @@ const DOC_STYLESHEET_DT: &str = r##"
 ) {
     \let row_h = 16.5pt;
     \let hdr_font = \Font(font: font, size: 7.4pt, weight: 700, line_height: 11pt, color: #475569);
-    \let t1 = \Text(x: x + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h1);
-    \let t2 = \Text(x: x + col1_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h2);
-    \let t3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h3);
-    \let t4 = \Text(x: x + col1_w + col2_w + col3_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: has_col4 ? h4 : "");
+    \let t1 = \Text(x: x + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h1) };
+    \let t2 = \Text(x: x + col1_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h2) };
+    \let t3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h3) };
+    \let t4 = \Text(x: x + col1_w + col2_w + col3_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(has_col4 ? h4 : "") };
 
     \Rect(x: x, y: y, width: table_w, height: row_h, z: 0, color: #f1f5f9)
     \Rect(x: x, y: y, width: table_w, height: 0.75pt, z: 2, color: #334155)
@@ -3378,18 +3363,17 @@ const DOC_STYLESHEET_DT: &str = r##"
     \let f3 = \Font(font: font, family: "Courier New", size: 7.5pt, weight: 400, line_height: 11pt, color: col3_color);
     \let f4 = \Font(font: font, family: "Courier New", size: 7.4pt, weight: 400, line_height: 11pt, color: col4_color);
 
-    \let c2 = \Text(x: x + col1_w + 6pt, y: y + top_pad, z: 1, font: f2, text_bounds: doc_line_bounds, text: col2);
-    \let c1 = \Text(x: x + 6pt, y: y + top_pad + (c2.baseline_offset - c1.baseline_offset), z: 1, font: f1, text_bounds: doc_line_bounds, text: col1);
-    \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + top_pad + (c2.baseline_offset - c3.baseline_offset), z: 1, font: f3, text_bounds: doc_line_bounds, text: col3);
+    \let c2 = \Text(x: x + col1_w + 6pt, y: y + top_pad, z: 1, font: f2, text_bounds: doc_line_bounds) { \(col2) };
+    \let c1 = \Text(x: x + 6pt, y: y + top_pad + (c2.baseline_offset - c1.baseline_offset), z: 1, font: f1, text_bounds: doc_line_bounds) { \(col1) };
+    \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + top_pad + (c2.baseline_offset - c3.baseline_offset), z: 1, font: f3, text_bounds: doc_line_bounds) { \(col3) };
     \let c4 = \Text(
         x: x + col1_w + col2_w + col3_w + 6pt,
         y: y + top_pad + (c2.baseline_offset - c4.baseline_offset),
         width: max(1pt, col4_w - 12pt),
         z: 1,
         font: f4,
-        text_bounds: doc_line_bounds,
-        text: has_col4 ? col4 : ""
-    );
+        text_bounds: doc_line_bounds
+    ) { \(has_col4 ? col4 : "") };
     \let c4_h = has_col4 ? c4.height : 0pt;
     \let content_h = max(max(c2.height, c3.height), c4_h);
     \let row_h = top_pad + content_h + pad_y;
@@ -3455,8 +3439,8 @@ const DOC_STYLESHEET_DT: &str = r##"
     \let f3 = \Font(font: font, family: "Courier New", size: 7.5pt, weight: 600, line_height: 11pt, color: #1d4ed8);
     \let f4 = \Font(font: font, family: "Courier New", size: 7.4pt, weight: 400, line_height: 11pt, color: col4_color);
 
-    \let c2 = \Text(x: x + col1_w + 6pt, y: y + top_pad, z: 1, font: f2, text_bounds: doc_line_bounds, text: col2);
-    \let c1 = \Text(x: x + 6pt, y: y + top_pad + (c2.baseline_offset - c1.baseline_offset), z: 1, font: f1, text_bounds: doc_line_bounds, text: col1);
+    \let c2 = \Text(x: x + col1_w + 6pt, y: y + top_pad, z: 1, font: f2, text_bounds: doc_line_bounds) { \(col2) };
+    \let c1 = \Text(x: x + 6pt, y: y + top_pad + (c2.baseline_offset - c1.baseline_offset), z: 1, font: f1, text_bounds: doc_line_bounds) { \(col1) };
     \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + top_pad + (c2.baseline_offset - c3.baseline_offset), z: 1, font: f3, text_bounds: doc_line_bounds) {
         \Children
     };
@@ -3466,9 +3450,8 @@ const DOC_STYLESHEET_DT: &str = r##"
         width: max(1pt, col4_w - 12pt),
         z: 1,
         font: f4,
-        text_bounds: doc_line_bounds,
-        text: has_col4 ? col4 : ""
-    );
+        text_bounds: doc_line_bounds
+    ) { \(has_col4 ? col4 : "") };
     \let c4_h = has_col4 ? c4.height : 0pt;
     \let content_h = max(max(c2.height, c3.height), c4_h);
     \let row_h = top_pad + content_h + pad_y;
@@ -3546,9 +3529,9 @@ const DOC_STYLESHEET_DT: &str = r##"
 ) {
     \let row_h = 16.5pt;
     \let hdr_font = \Font(font: font, size: 7.4pt, weight: 700, line_height: 11pt, color: #475569);
-    \let t1 = \Text(x: x + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h1);
-    \let t2 = \Text(x: x + col1_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h2);
-    \let t3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h3);
+    \let t1 = \Text(x: x + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h1) };
+    \let t2 = \Text(x: x + col1_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h2) };
+    \let t3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h3) };
 
     \Rect(x: x, y: y, width: table_w, height: row_h, z: 0, color: #f1f5f9)
     \Rect(x: x, y: y, width: table_w, height: 0.75pt, z: 2, color: #334155)
@@ -3586,9 +3569,9 @@ const DOC_STYLESHEET_DT: &str = r##"
     \let f2 = \Font(font: font, family: "Courier New", size: 7.5pt, weight: 400, line_height: 11pt, color: #475569);
     \let f3 = \Font(font: font, family: "Courier New", size: 7.4pt, weight: 400, line_height: 11pt, color: #64748b);
 
-    \let c1 = \Text(x: x + 6pt, y: y + pad_y, z: 1, font: f1, text_bounds: doc_line_bounds, text: col1);
-    \let c2 = \Text(x: x + col1_w + 6pt, y: y + pad_y + (c1.baseline_offset - c2.baseline_offset), z: 1, font: f2, text_bounds: doc_line_bounds, text: col2);
-    \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + pad_y + (c1.baseline_offset - c3.baseline_offset), z: 1, font: f3, text_bounds: doc_line_bounds, text: col3);
+    \let c1 = \Text(x: x + 6pt, y: y + pad_y, z: 1, font: f1, text_bounds: doc_line_bounds) { \(col1) };
+    \let c2 = \Text(x: x + col1_w + 6pt, y: y + pad_y + (c1.baseline_offset - c2.baseline_offset), z: 1, font: f2, text_bounds: doc_line_bounds) { \(col2) };
+    \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + pad_y + (c1.baseline_offset - c3.baseline_offset), z: 1, font: f3, text_bounds: doc_line_bounds) { \(col3) };
     \let row_h = max(max(c1.height, c2.height), c3.height) + 2 * pad_y;
 
     \Rect(x: x, y: y, width: table_w, height: row_h, z: 0, color: bg)
@@ -3630,9 +3613,9 @@ const DOC_STYLESHEET_DT: &str = r##"
     \let row_h = 16.5pt;
     \let hdr_font = \Font(font: font, size: 7.4pt, weight: 700, line_height: 11pt, color: #475569);
     \Rect(x: x, y: y, width: table_w, height: row_h, z: 0, color: #f1f5f9)
-    \let t1 = \Text(x: x + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h1);
-    \Text(x: x + col1_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h2)
-    \Text(x: x + col1_w + col2_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds, text: h3)
+    \let t1 = \Text(x: x + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h1) };
+    \Text(x: x + col1_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h2) }
+    \Text(x: x + col1_w + col2_w + 6pt, y: y + (row_h - t1.height) / 2, z: 1, font: hdr_font, text_bounds: doc_cap_bounds) { \(h3) }
     \Rect(x: x, y: y, width: table_w, height: 0.75pt, z: 2, color: #334155)
     \Rect(x: x, y: y, width: 0.75pt, height: row_h, z: 2, color: #334155)
     \Rect(x: x + table_w - 0.75pt, y: y, width: 0.75pt, height: row_h, z: 2, color: #334155)
@@ -3665,9 +3648,9 @@ const DOC_STYLESHEET_DT: &str = r##"
     \let f2 = \Font(font: font, family: "Courier New", size: 7.5pt, weight: 400, line_height: 11pt, color: #475569);
     \let f3 = \Font(font: font, family: "Courier New", size: 7.4pt, weight: 400, line_height: 11pt, color: #334155);
 
-    \let c1 = \Text(x: x + 6pt, y: y + pad_y, width: max(1pt, col1_w - 12pt), z: 1, font: f1, text_bounds: doc_line_bounds, text: col1);
-    \let c2 = \Text(x: x + col1_w + 6pt, y: y + pad_y + (c1.baseline_offset - c2.baseline_offset), width: max(1pt, col2_w - 12pt), z: 1, font: f2, text_bounds: doc_line_bounds, text: col2);
-    \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + pad_y + (c1.baseline_offset - c3.baseline_offset), width: max(1pt, col3_w - 12pt), z: 1, font: f3, text_bounds: doc_line_bounds, text: col3);
+    \let c1 = \Text(x: x + 6pt, y: y + pad_y, width: max(1pt, col1_w - 12pt), z: 1, font: f1, text_bounds: doc_line_bounds) { \(col1) };
+    \let c2 = \Text(x: x + col1_w + 6pt, y: y + pad_y + (c1.baseline_offset - c2.baseline_offset), width: max(1pt, col2_w - 12pt), z: 1, font: f2, text_bounds: doc_line_bounds) { \(col2) };
+    \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + pad_y + (c1.baseline_offset - c3.baseline_offset), width: max(1pt, col3_w - 12pt), z: 1, font: f3, text_bounds: doc_line_bounds) { \(col3) };
     \let row_h = max(max(c1.height, c2.height), c3.height) + 2 * pad_y;
 
     \Rect(x: x, y: y, width: table_w, height: row_h, z: 0, color: bg)
@@ -3708,11 +3691,11 @@ const DOC_STYLESHEET_DT: &str = r##"
     \let f2 = \Font(font: font, family: "Courier New", size: 7.5pt, weight: 600, line_height: 11pt, color: #1d4ed8);
     \let f3 = \Font(font: font, family: "Courier New", size: 7.4pt, weight: 400, line_height: 11pt, color: #334155);
 
-    \let c1 = \Text(x: x + 6pt, y: y + pad_y, width: max(1pt, col1_w - 12pt), z: 1, font: f1, text_bounds: doc_line_bounds, text: col1);
+    \let c1 = \Text(x: x + 6pt, y: y + pad_y, width: max(1pt, col1_w - 12pt), z: 1, font: f1, text_bounds: doc_line_bounds) { \(col1) };
     \let c2 = \Text(x: x + col1_w + 6pt, y: y + pad_y + (c1.baseline_offset - c2.baseline_offset), width: max(1pt, col2_w - 12pt), z: 1, font: f2, text_bounds: doc_line_bounds) {
         \Children
     };
-    \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + pad_y + (c1.baseline_offset - c3.baseline_offset), width: max(1pt, col3_w - 12pt), z: 1, font: f3, text_bounds: doc_line_bounds, text: col3);
+    \let c3 = \Text(x: x + col1_w + col2_w + 6pt, y: y + pad_y + (c1.baseline_offset - c3.baseline_offset), width: max(1pt, col3_w - 12pt), z: 1, font: f3, text_bounds: doc_line_bounds) { \(col3) };
     \let row_h = max(max(c1.height, c2.height), c3.height) + 2 * pad_y;
 
     \Rect(x: x, y: y, width: table_w, height: row_h, z: 0, color: bg)
@@ -3743,7 +3726,7 @@ const DOC_STYLESHEET_DT: &str = r##"
     \let pad_x = 8pt;
     \let pad_y = 4pt;
     \let f = \Font(font: font, family: "Courier New", size: 7.6pt, weight: 400, line_height: 10.5pt, color: #92400e);
-    \let t = \Text(x: x + pad_x, y: y + pad_y, width: width - 2 * pad_x, z: 1, font: f, text: text);
+    \let t = \Text(x: x + pad_x, y: y + pad_y, width: width - 2 * pad_x, z: 1, font: f) { \(text) };
     \let h = t.height + 2 * pad_y;
     \Rect(x: x, y: y, width: width, height: h, z: 0, color: #fffbeb, border_color: #fde68a, border_width: 0.5pt, radius: 3pt)
 

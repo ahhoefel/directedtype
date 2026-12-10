@@ -42,8 +42,8 @@
     \let bullet_node = \Text(
         x: x - bullet_node.width - item_gap,
         y: y,
-        font: font,
-        text: bullet_type == BulletType.Number ? ("" + index + ".") : bullet);
+        font: font
+    ) { \(bullet_type == BulletType.Number ? ("" + index + ".") : bullet) };
     \Children(
         x: x,
         y: y,

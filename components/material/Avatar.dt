@@ -57,9 +57,8 @@
     \let avatar_text = \Text(
         x: x + max(0px, (size - avatar_text.width) / 2),
         y: y + max(0px, (size - avatar_text.height) / 2),
-        font: env.font,
-        text: label
-    );
+        font: env.font
+    ) { \(label) };
 }
 
 // 2. Avatar with child text content (`\Avatar(bg: material_secondary.main) { OP }`)

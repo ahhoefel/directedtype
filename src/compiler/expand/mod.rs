@@ -851,6 +851,7 @@ fn elem_has_dom_node_ref(elem: &ElementNode) -> bool {
                 ContentItem::State(s) => s.default.as_ref().is_some_and(expr_has_dom_node_ref),
                 ContentItem::Env(e) => e.value.as_ref().is_some_and(expr_has_dom_node_ref),
                 ContentItem::Assert(a) => expr_has_dom_node_ref(&a.condition),
+                ContentItem::InlineExpr(ie) => expr_has_dom_node_ref(&ie.expr),
                 ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => false,
             })
         })
@@ -910,6 +911,7 @@ fn structural_match_has_dom_node_ref(m: &StructuralMatchNode) -> bool {
                     ContentItem::State(s) => s.default.as_ref().is_some_and(expr_has_dom_node_ref),
                     ContentItem::Env(e) => e.value.as_ref().is_some_and(expr_has_dom_node_ref),
                     ContentItem::Assert(a) => expr_has_dom_node_ref(&a.condition),
+                    ContentItem::InlineExpr(ie) => expr_has_dom_node_ref(&ie.expr),
                     ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => false,
                 })
         })
@@ -968,6 +970,7 @@ fn lower_dom_node_refs_in_content_items(
                     lower_dom_node_refs_in_expr(v, handles)?;
                 }
             }
+            ContentItem::InlineExpr(ie) => lower_dom_node_refs_in_expr(&mut ie.expr, handles)?,
             ContentItem::Assert(a) => lower_dom_node_refs_in_expr(&mut a.condition, handles)?,
             ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => {}
         }

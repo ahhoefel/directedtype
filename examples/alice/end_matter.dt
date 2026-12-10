@@ -61,30 +61,26 @@
         x: x + comma_x - page_t.width,
         y: y,
         font: row_font,
-        paragraph_style: row_ps,
-        text: page_ref != "" ? (page_ref + ",") : ""
-    );
+        paragraph_style: row_ps
+    ) { \(page_ref != "" ? (page_ref + ",") : "") };
     \let line_t = \Text(
         x: x + comma_x + comma_gap,
         y: y,
         font: row_font,
-        paragraph_style: row_ps,
-        text: line_ref
-    );
+        paragraph_style: row_ps
+    ) { \(line_ref) };
     \let loc_t = \Text(
         x: x + bullet_x - bullet_gap - loc_t.width,
         y: y,
         font: row_font,
-        paragraph_style: row_ps,
-        text: loc
-    );
+        paragraph_style: row_ps
+    ) { \(loc) };
     \let bullet_t = \Text(
         x: x + bullet_x - bullet_t.width * 0.5,
         y: y,
         font: row_font,
-        paragraph_style: row_ps,
-        text: "•"
-    );
+        paragraph_style: row_ps
+    ) { • };
     \let detail = \Text(
         x: x + bullet_x + bullet_gap,
         y: y,
@@ -127,9 +123,8 @@
             width: parent.width,
             font: title_font,
             paragraph_style: \ParagraphStyle(align: Align.Center),
-            text_bounds: \TextBounds(start_at: TextStart.LineHeight, end_at: TextEnd.Descender),
-            text: "TYPESETTING NOTES."
-        )
+            text_bounds: \TextBounds(start_at: TextStart.LineHeight, end_at: TextEnd.Descender)
+        ) { TYPESETTING NOTES. }
         \DoubleRule(height: 30pt)
 
         \FlushPara {

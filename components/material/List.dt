@@ -74,9 +74,8 @@
         y: y + resolved_pad_y,
         width: max(0px, inner_width - 32px),
         font: \Font(font: subheader_font, color: has_subheader ? subheader_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: subheader
-    )
+        text_bounds: list_text_bounds
+    ) { \(subheader) }
 
     \Children(
         x: x + padding_x,
@@ -139,9 +138,8 @@
         x: x + padding_x + 16px,
         y: y + resolved_pad_y,
         font: \Font(font: subheader_font, color: has_subheader ? subheader_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: subheader
-    );
+        text_bounds: list_text_bounds
+    ) { \(subheader) };
 
     \Children(
         x: x + padding_x,
@@ -259,27 +257,24 @@
     \let avatar_text_node = \Text(
         x: avatar_x + max(0px, (resolved_avatar_size - avatar_text_node.width) / 2),
         y: avatar_y + max(0px, (resolved_avatar_size - avatar_text_node.height) / 2),
-        font: \Font(font: avatar_font, color: has_avatar ? avatar_color : #00000000),
-        text: avatar
-    );
+        font: \Font(font: avatar_font, color: has_avatar ? avatar_color : #00000000)
+    ) { \(avatar) };
 
     \let primary_node = \Text(
         x: text_x,
         y: text_y,
         width: text_avail_width,
         font: \Font(font: primary_font, color: resolved_primary_color),
-        text_bounds: list_text_bounds,
-        text: primary
-    );
+        text_bounds: list_text_bounds
+    ) { \(primary) };
 
     \let sec_node = \Text(
         x: text_x,
         y: text_y + primary_node.height + gap,
         width: text_avail_width,
         font: \Font(font: secondary_font, color: has_secondary ? resolved_secondary_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: secondary
-    );
+        text_bounds: list_text_bounds
+    ) { \(secondary) };
 
     \Rect(
         x: x,
@@ -403,25 +398,22 @@
     \let avatar_text_node = \Text(
         x: avatar_x + max(0px, (resolved_avatar_size - avatar_text_node.width) / 2),
         y: avatar_y + max(0px, (resolved_avatar_size - avatar_text_node.height) / 2),
-        font: \Font(font: avatar_font, color: has_avatar ? avatar_color : #00000000),
-        text: avatar
-    );
+        font: \Font(font: avatar_font, color: has_avatar ? avatar_color : #00000000)
+    ) { \(avatar) };
 
     \let primary_node = \Text(
         x: text_x,
         y: text_y,
         font: \Font(font: primary_font, color: resolved_primary_color),
-        text_bounds: list_text_bounds,
-        text: primary
-    );
+        text_bounds: list_text_bounds
+    ) { \(primary) };
 
     \let sec_node = \Text(
         x: text_x,
         y: text_y + primary_node.height + gap,
         font: \Font(font: secondary_font, color: has_secondary ? resolved_secondary_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: secondary
-    );
+        text_bounds: list_text_bounds
+    ) { \(secondary) };
 
     \Rect(
         x: x,
@@ -736,27 +728,24 @@
     \let avatar_text_node = \Text(
         x: avatar_x + max(0px, (resolved_avatar_size - avatar_text_node.width) / 2),
         y: avatar_y + max(0px, (resolved_avatar_size - avatar_text_node.height) / 2),
-        font: \Font(font: avatar_font, color: has_avatar ? avatar_color : #00000000),
-        text: avatar
-    );
+        font: \Font(font: avatar_font, color: has_avatar ? avatar_color : #00000000)
+    ) { \(avatar) };
 
     \let primary_node = \Text(
         x: text_x,
         y: text_y,
         width: text_avail_width,
         font: \Font(font: primary_font, color: resolved_primary_color),
-        text_bounds: list_text_bounds,
-        text: primary
-    );
+        text_bounds: list_text_bounds
+    ) { \(primary) };
 
     \let sec_node = \Text(
         x: text_x,
         y: text_y + primary_node.height + gap,
         width: text_avail_width,
         font: \Font(font: secondary_font, color: has_secondary ? resolved_secondary_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: secondary
-    );
+        text_bounds: list_text_bounds
+    ) { \(secondary) };
 
     \Rect(
         x: x,
@@ -944,25 +933,22 @@
     \let avatar_text_node = \Text(
         x: avatar_x + max(0px, (resolved_avatar_size - avatar_text_node.width) / 2),
         y: avatar_y + max(0px, (resolved_avatar_size - avatar_text_node.height) / 2),
-        font: \Font(font: avatar_font, color: has_avatar ? avatar_color : #00000000),
-        text: avatar
-    );
+        font: \Font(font: avatar_font, color: has_avatar ? avatar_color : #00000000)
+    ) { \(avatar) };
 
     \let primary_node = \Text(
         x: text_x,
         y: text_y,
         font: \Font(font: primary_font, color: resolved_primary_color),
-        text_bounds: list_text_bounds,
-        text: primary
-    );
+        text_bounds: list_text_bounds
+    ) { \(primary) };
 
     \let sec_node = \Text(
         x: text_x,
         y: text_y + primary_node.height + gap,
         font: \Font(font: secondary_font, color: has_secondary ? resolved_secondary_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: secondary
-    );
+        text_bounds: list_text_bounds
+    ) { \(secondary) };
 
     \Rect(
         x: x,
@@ -1287,18 +1273,16 @@
         y: y + resolved_pad_y,
         width: text_avail_width,
         font: \Font(font: primary_font, color: resolved_primary_color),
-        text_bounds: list_text_bounds,
-        text: primary
-    );
+        text_bounds: list_text_bounds
+    ) { \(primary) };
 
     \let sec_node = \Text(
         x: x + resolved_inset,
         y: y + resolved_pad_y + primary_node.height + gap,
         width: text_avail_width,
         font: \Font(font: secondary_font, color: has_secondary ? resolved_secondary_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: secondary
-    );
+        text_bounds: list_text_bounds
+    ) { \(secondary) };
 }
 
 // 2. Intrinsic Width ListItemText with `primary` prop (and optional `secondary`)
@@ -1352,17 +1336,15 @@
         x: x + resolved_inset,
         y: y + resolved_pad_y,
         font: \Font(font: primary_font, color: resolved_primary_color),
-        text_bounds: list_text_bounds,
-        text: primary
-    );
+        text_bounds: list_text_bounds
+    ) { \(primary) };
 
     \let sec_node = \Text(
         x: x + resolved_inset,
         y: y + resolved_pad_y + primary_node.height + gap,
         font: \Font(font: secondary_font, color: has_secondary ? resolved_secondary_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: secondary
-    );
+        text_bounds: list_text_bounds
+    ) { \(secondary) };
 }
 
 // 3. Explicit Width ListItemText with Child Primary Text (and optional `secondary`)
@@ -1425,9 +1407,8 @@
         y: y + resolved_pad_y + primary_node.height + gap,
         width: text_avail_width,
         font: \Font(font: secondary_font, color: has_secondary ? resolved_secondary_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: secondary
-    );
+        text_bounds: list_text_bounds
+    ) { \(secondary) };
 }
 
 // 4. Intrinsic Width ListItemText with Child Primary Text (and optional `secondary`)
@@ -1489,9 +1470,8 @@
         x: x + resolved_inset,
         y: y + resolved_pad_y + primary_node.height + gap,
         font: \Font(font: secondary_font, color: has_secondary ? resolved_secondary_color : #00000000),
-        text_bounds: list_text_bounds,
-        text: secondary
-    );
+        text_bounds: list_text_bounds
+    ) { \(secondary) };
 }
 
 // ============================================================================

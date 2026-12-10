@@ -27,9 +27,8 @@
         y: y + 18pt,
         width: width,
         font: rfont,
-        paragraph_style: \ParagraphStyle(align: Align.Center),
-        text: with_note ? "(In which the cook and the baby joined):—" : ""
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Center)
+    ) { \(with_note ? "(In which the cook and the baby joined):—" : "") }
 
     \alias height: Distance = with_note ? 34pt : 20pt;
 }

@@ -346,7 +346,10 @@ fn test_material_card_header_typography_and_custom_children_overloads() {
         .find(|n| {
             n.parent == Some(hdr_no_avatar.id)
                 && n.name == "Text"
-                && n.properties.get("text") == Some(&Value::String("Title Only".to_string()))
+                && directedtype::compiler::text::resolve_active_rich_text(n, &compiled.layout)
+                    .0
+                    .as_deref()
+                    == Some("Title Only")
         })
         .expect("title text node");
     let font_node = find_node(&compiled, title_text.font.unwrap()).unwrap();

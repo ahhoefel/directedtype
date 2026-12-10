@@ -1549,10 +1549,14 @@ pub fn project_inline_fragments(layout: &mut ResolvedLayout) {
             }
         }
 
-        if has_dynamic_splice {
-            layout.nodes[text_node_idx].text_content = Some(text.clone());
+        for (dst, src) in layout.nodes[text_node_idx]
+            .text_spans
+            .iter_mut()
+            .zip(spans.iter())
+        {
+            dst.style = src.style.clone();
         }
-        layout.nodes[text_node_idx].text_spans = spans.clone();
+        let _ = has_dynamic_splice;
 
         let child_metrics = crate::compiler::text::compute_span_fragments_with_options(
             &text,

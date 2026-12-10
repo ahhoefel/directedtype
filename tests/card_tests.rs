@@ -49,8 +49,8 @@ fn test_card_multi_child_vertical_flow_gap() {
     \use "theme/default.dt"
 
     \Card(style: card_dark, x: 0, y: 0, width: 300px, gap: 10px) {
-        \Text(text: "Line 1")
-        \Text(text: "Line 2")
+        \Text { Line 1 }
+        \Text { Line 2 }
     }
     "#;
 

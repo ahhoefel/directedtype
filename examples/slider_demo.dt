@@ -50,7 +50,7 @@
             \HStack(gap: 8px) {
                 \Text(font: \Font(size: 14px, weight: 600, color: #e2e8f0)) { Master Volume }
                 \Spacer(width: 1px)
-                \Text(text: to_fixed(master, 0) + "%", font: \Font(size: 14px, weight: 700, color: #38bdf8))
+                \Text(font: \Font(size: 14px, weight: 700, color: #38bdf8)) { \(to_fixed(master, 0) + "%") }
             }
             \Slider(
                 width: 400px,
@@ -68,7 +68,7 @@
             \HStack(gap: 8px) {
                 \Text(font: \Font(size: 14px, weight: 600, color: #e2e8f0)) { Bass Boost }
                 \Spacer(width: 1px)
-                \Text(text: to_fixed(bass, 0) + "%", font: \Font(size: 14px, weight: 700, color: #a855f7))
+                \Text(font: \Font(size: 14px, weight: 700, color: #a855f7)) { \(to_fixed(bass, 0) + "%") }
             }
             \Slider(
                 width: 400px,
@@ -86,7 +86,7 @@
             \HStack(gap: 8px) {
                 \Text(font: \Font(size: 14px, weight: 600, color: #e2e8f0)) { Treble }
                 \Spacer(width: 1px)
-                \Text(text: to_fixed(treble, 0) + "%", font: \Font(size: 14px, weight: 700, color: #10b981))
+                \Text(font: \Font(size: 14px, weight: 700, color: #10b981)) { \(to_fixed(treble, 0) + "%") }
             }
             \Slider(
                 width: 400px,
@@ -106,7 +106,7 @@
             \HStack(gap: 8px) {
                 \Text(font: \Font(size: 14px, weight: 600, color: #e2e8f0)) { Output Visualizer }
                 \Spacer(width: 1px)
-                \Text(text: to_fixed(40 + bass * 3.6, 0) + "w × " + to_fixed(20 + treble * 0.8, 0) + "h", font: \Font(size: 12px, weight: 600, color: #94a3b8))
+                \Text(font: \Font(size: 12px, weight: 600, color: #94a3b8)) { \(to_fixed(40 + bass * 3.6, 0) + "w × " + to_fixed(20 + treble * 0.8, 0) + "h") }
             }
             \Rect(
                 width: max(40px, min(400px, 40px + bass * 3.6px)),

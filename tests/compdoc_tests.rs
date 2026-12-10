@@ -79,12 +79,12 @@ fn test_extract_all_components_catalog_and_scoped_xrefs() {
     assert_eq!(font_comp.kind, ComponentKind::BuiltIn);
     assert_eq!(font_comp.overloads.len(), 2);
 
-    // 2. Link.dt: colocated LinkStyle + \Span Link with 3 overloads, env params, and inferred alias types
+    // 2. Link.dt: colocated LinkStyle + \Span Link with 2 overloads, env params, and inferred alias types
     let link_mod = find_mod("components/text/Link.dt");
     let link_style_comp = link_mod.components.iter().find(|c| c.name == "LinkStyle").unwrap();
     let link_comp = link_mod.components.iter().find(|c| c.name == "Link").unwrap();
     assert_eq!(link_comp.kind, ComponentKind::Span);
-    assert_eq!(link_comp.overloads.len(), 3);
+    assert_eq!(link_comp.overloads.len(), 2);
     assert_eq!(
         format_overload_signature("Link", &link_comp.overloads[0]),
         "\\Span Link(url, ...) { ... }"
@@ -92,10 +92,6 @@ fn test_extract_all_components_catalog_and_scoped_xrefs() {
     assert_eq!(
         format_overload_signature("Link", &link_comp.overloads[1]),
         "\\Span Link(to, ...) { ... }"
-    );
-    assert_eq!(
-        format_overload_signature("Link", &link_comp.overloads[2]),
-        "\\Span Link(to, text, ...)"
     );
     let env_ls = link_comp.overloads[0]
         .params

@@ -211,9 +211,8 @@
     \let checkbox_label = \Text(
         x: x + control_size + eff_gap,
         y: y + max(0px, (resolved_h - checkbox_label.height) / 2),
-        font: \Font(font: env.font, color: has_label ? label_color : #00000000),
-        text: label
-    );
+        font: \Font(font: env.font, color: has_label ? label_color : #00000000)
+    ) { \(label) };
 }
 
 // 2. Standalone Checkbox or Checkbox with child text content (`\Checkbox(checked: true)` or `\Checkbox(checked: true) { Accept terms }`)

@@ -36,12 +36,11 @@
     \let citation_line = author + ", \"" + title + "\"" + venue_part + year_part;
 
     \let row = \HStack(x: x, y: y, gap: 8px, width: width) {
-        \let num_col = \Text(font: \Font(font: bib_font, color: #1d4ed8), text: label);
+        \let num_col = \Text(font: \Font(font: bib_font, color: #1d4ed8)) { \(label) };
         \Text(
             width: max(40pt, width - num_col.width - 8px),
-            font: \Font(font: bib_font, color: #1e293b),
-            text: citation_line
-        )
+            font: \Font(font: bib_font, color: #1e293b)
+        ) { \(citation_line) }
     };
 
     \alias height: Distance = row.height;
@@ -77,9 +76,8 @@
     ) {
         \Text(
             font: heading_font,
-            text: title,
             pagination: \Pagination(breakable: false, keep_with_next: true)
-        )
+        ) { \(title) }
         \HDivider(color: #cbd5e1)
         \Children
     };

@@ -660,11 +660,6 @@ impl Dom {
     /// Recursively extracts concatenated authoring plain text across inline children/text chunks.
     pub fn get_subtree_text(&self, handle: NodeHandle) -> Result<String, DomError> {
         let n = self.arena.get(handle)?;
-        if let Some(Expr::Literal(crate::ast::Literal::String(s, _))) = n.ports.get("text") {
-            if n.content_items.is_empty() && n.children.is_empty() {
-                return Ok(s.clone());
-            }
-        }
         let mut out = String::new();
         if !n.content_items.is_empty() {
             for item in &n.content_items {
@@ -1634,7 +1629,8 @@ impl Dom {
                             pending.push(PendingContent::Directive(item.clone()));
                         }
                     }
-                    ContentItem::Children(_)
+                    ContentItem::InlineExpr(_)
+                    | ContentItem::Children(_)
                     | ContentItem::Alias(_)
                     | ContentItem::State(_)
                     | ContentItem::Env(_)

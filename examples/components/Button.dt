@@ -59,9 +59,8 @@
     ) {
         \Center {
             \Text(
-                font: \Font(size: style.size, weight: style.weight, color: text_color),
-                text: label
-            )
+                font: \Font(size: style.size, weight: style.weight, color: text_color)
+            ) { \(label) }
         }
     }
 }
@@ -101,9 +100,8 @@
     ) {
         \Center {
             \Text(
-                font: \Font(size: style.size, weight: style.weight, color: text_color),
-                text: label
-            )
+                font: \Font(size: style.size, weight: style.weight, color: text_color)
+            ) { \(label) }
         }
     }
 }
@@ -171,9 +169,8 @@
     ) {
         \Center {
             \Text(
-                font: \Font(size: 14px, weight: 600, color: text_color),
-                text: label
-            )
+                font: \Font(size: 14px, weight: 600, color: text_color)
+            ) { \(label) }
         }
     }
 }
@@ -244,9 +241,8 @@
     ) {
         \Center {
             \Text(
-                font: \Font(size: 14px, weight: 600, color: text_color),
-                text: label
-            )
+                font: \Font(size: 14px, weight: 600, color: text_color)
+            ) { \(label) }
         }
     }
 }

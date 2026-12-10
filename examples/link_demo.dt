@@ -7,6 +7,7 @@
 \use "components/layout/HDivider.dt"
 \use "components/layout/Spacer.dt"
 \use "components/text/Link.dt"
+\use "components/text/Bold.dt"
 \use "theme/default.dt"
 
 \env link_style = link_default;
@@ -200,7 +201,7 @@
                 }
             }
             \Text(font: \Font(size: 16px, color: #1e293b), width: parent.width - 48px) {
-                You navigated here via an in-page anchor! Clicking on \Text(font: \Font(weight: 600)){#deep-section} scrolled the window directly to this element. Notice the subtle overlay scrollbar indicator on the right edge of the window.
+                You navigated here via an in-page anchor! Clicking on \Bold{#deep-section} scrolled the window directly to this element. Notice the subtle overlay scrollbar indicator on the right edge of the window.
             }
             \Text(font: \Font(size: 15px, color: #2563eb)) {
                 \Link(url: "#top"){↑ Back to top}

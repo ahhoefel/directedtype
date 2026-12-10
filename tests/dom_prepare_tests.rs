@@ -279,7 +279,10 @@ fn test_book_toc_autonumbering_multipage_convergence_and_pdf_links() {
             for child_id in &node.children {
                 if let Some(ch) = scene.layout.get_node(*child_id) {
                     if ch.name == "Text" {
-                        if let Some(rendered) = ch.properties.get("text").and_then(Value::as_str) {
+                        if let Some(rendered) =
+                            directedtype::compiler::text::resolve_active_rich_text(ch, &scene.layout)
+                                .0
+                        {
                             if let Ok(p) = rendered.trim().parse::<i64>() {
                                 label_pages.push(p);
                             }

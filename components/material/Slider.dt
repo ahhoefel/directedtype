@@ -169,9 +169,8 @@
         x: pill_x + max(0px, (pill_w - label_node.width) / 2),
         y: pill_y + max(0px, (pill_h - label_node.height) / 2),
         font: \Font(font: label_font, color: text_color),
-        text_bounds: slider_text_bounds,
-        text: text
-    );
+        text_bounds: slider_text_bounds
+    ) { \(text) };
 }
 
 // ============================================================================
@@ -250,9 +249,8 @@
         x: label_x,
         y: label_y,
         font: \Font(font: mark_font, color: has_label ? label_color : #00000000),
-        text_bounds: slider_text_bounds,
-        text: label
-    );
+        text_bounds: slider_text_bounds
+    ) { \(label) };
 }
 
 // 2. SliderMark without `label` prop (tick-only `\SliderMark(value: 20)` or child text `\SliderMark(value: 20) { 20°C }`)

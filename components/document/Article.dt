@@ -31,9 +31,8 @@
             line_height: font.line_height * heading_scale,
             color: heading_color
         ),
-        text: full_title,
         pagination: \Pagination(breakable: false, keep_with_next: true)
-    );
+    ) { \(full_title) };
 
     \let body = \VStackStretch(
         x: x,
@@ -81,18 +80,16 @@
             weight: 700,
             line_height: font.line_height * 1.7,
             color: title_color
-        ),
-        text: title
-    );
+        )
+    ) { \(title) };
 
     \let meta_y = has_title ? (title_node.bottom + 8pt) : y;
     \let meta_node = \Text(
         x: x,
         y: meta_y,
         width: width,
-        font: \Font(font: font, size: font.size * 0.92, weight: 400, italic: false, color: meta_color),
-        text: meta_line
-    );
+        font: \Font(font: font, size: font.size * 0.92, weight: 400, italic: false, color: meta_color)
+    ) { \(meta_line) };
 
     \let content_bottom = has_meta
         ? meta_node.bottom
@@ -167,9 +164,8 @@
         y: y + header_offset,
         width: body_width,
         font: chrome_font,
-        paragraph_style: \ParagraphStyle(align: Align.Right),
-        text: show_header ? article_title : ""
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Right)
+    ) { \(show_header ? article_title : "") }
 
     // Bottom-anchored footnotes & customizable separator rule
     \let has_footnotes = footnotes[page].len > 0;
@@ -218,9 +214,8 @@
         y: y + height - footer_offset,
         width: body_width,
         font: chrome_font,
-        paragraph_style: \ParagraphStyle(align: Align.Center),
-        text: "Page " + page.number + " of " + page.count
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Center)
+    ) { \("Page " + page.number + " of " + page.count) }
 }
 
 // Top-level Article component packaging `ArticlePage`, header, and buckets into `\PagedFlow`.

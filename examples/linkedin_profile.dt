@@ -155,9 +155,8 @@
         x: x + padding_x,
         y: y + (height - txt.height) / 2,
         font: btn_font,
-        z: z,
-        text: label
-    )
+        z: z
+    ) { \(label) }
 }
 
 \Component IconPillButton(
@@ -195,7 +194,7 @@
         align: Align.Center
     ) {
         \Image(src: icon, width: 15px)
-        \Text(font: btn_font, text: label)
+        \Text(font: btn_font) { \(label) }
     }
 }
 
@@ -211,9 +210,8 @@
     \let row = \HStack(x: x, y: y, gap: 6px, align: Align.Center) {
         \Rect(width: 13px, height: 13px, color: #c37d16, radius: 2px)
         \Text(
-            font: \Font(font: font, size: 12px, weight: 600, line_height: 15px, color: #5e5e5e),
-            text: "Premium"
-        )
+            font: \Font(font: font, size: 12px, weight: 600, line_height: 15px, color: #5e5e5e)
+        ) { Premium }
     }
 }
 
@@ -282,9 +280,8 @@
             ) {
                 \Text(
                     font: \Font(font: font, size: 11px, weight: 400, line_height: 13px, color: #5e5e5e),
-                    z: 22,
-                    text: label
-                )
+                    z: 22
+                ) { \(label) }
                 \match has_caret {
                     true => \Image(src: "linkedin_assets/icon_caret_down.svg", width: 8px, z: 22),
                     false => {},
@@ -330,9 +327,8 @@
                 x: icon_x + icon_size - 7px + (b_w - bt.width) / 2,
                 y: b_y + (15px - bt.height) / 2 + 1px,
                 font: \Font(font: font, size: 9.5px, weight: 700, line_height: 11px, color: #ffffff),
-                z: 24,
-                text: badge_text
-            )
+                z: 24
+            ) { \(badge_text) }
         },
         false => {},
     }
@@ -391,9 +387,8 @@
                         \Image(src: "linkedin_assets/icon_search.svg", width: 16px, z: 23)
                         \Text(
                             font: \Font(font: font, size: 13.5px, color: #666666, line_height: 16px),
-                            z: 23,
-                            text: "I'm looking for..."
-                        )
+                            z: 23
+                        ) { I'm looking for... }
                     }
                 }
             },
@@ -484,14 +479,12 @@
         \VStack(gap: 4px) {
             \Text(
                 font: \Font(font: font, size: 14px, weight: 700, line_height: 16px, color: #191919),
-                z: 16,
-                text: "Andrew Hoefel"
-            )
+                z: 16
+            ) { Andrew Hoefel }
             \Text(
                 font: \Font(font: font, size: 12px, line_height: 14px, color: #666666),
-                z: 16,
-                text: "Founder, Software Engineer"
-            )
+                z: 16
+            ) { Founder, Software Engineer }
         }
     }
 
@@ -548,9 +541,8 @@
         x: x + 40px,
         y: y + max(0px, (32px - lbl.height) / 2),
         width: width - 40px,
-        font: \Font(font: font, size: 13.5px, weight: 600, line_height: 17px, color: #191919),
-        text: name
-    )
+        font: \Font(font: font, size: 13.5px, weight: 600, line_height: 17px, color: #191919)
+    ) { \(name) }
 }
 
 \Component ProfileCard(
@@ -651,14 +643,12 @@
             \VStackStretch(x: x + pad_x, y: header_y, width: inner_w, gap: 6px) {
                 \HStack(gap: 6px, align: Align.Center) {
                     \Text(
-                        font: \Font(font: font, size: 22px, weight: 700, line_height: 28px, color: #191919),
-                        text: "Andrew Hoefel"
-                    )
+                        font: \Font(font: font, size: 22px, weight: 700, line_height: 28px, color: #191919)
+                    ) { Andrew Hoefel }
                     \Image(src: "linkedin_assets/icon_verified.svg", width: 18px)
                     \Text(
-                        font: \Font(font: font, size: 13.5px, color: #666666),
-                        text: "He/Him"
-                    )
+                        font: \Font(font: font, size: 13.5px, color: #666666)
+                    ) { He/Him }
                 }
                 \Text(font: \Font(font: font, size: 15.5px, line_height: 21px, color: #191919)) {
                     Founder, Software Engineer
@@ -683,14 +673,12 @@
                 \let bio = \VStackStretch(x: parent.left, y: parent.top, width: bio_w, gap: 6px) {
                     \HStack(gap: 6px, align: Align.Center) {
                         \Text(
-                            font: \Font(font: font, size: 24px, weight: 700, line_height: 30px, color: #191919),
-                            text: "Andrew Hoefel"
-                        )
+                            font: \Font(font: font, size: 24px, weight: 700, line_height: 30px, color: #191919)
+                        ) { Andrew Hoefel }
                         \Image(src: "linkedin_assets/icon_verified.svg", width: 20px)
                         \Text(
-                            font: \Font(font: font, size: 14px, color: #666666),
-                            text: "He/Him"
-                        )
+                            font: \Font(font: font, size: 14px, color: #666666)
+                        ) { He/Him }
                     }
                     \Text(font: \Font(font: font, size: 16px, line_height: 22px, color: #191919)) {
                         Founder, Software Engineer
@@ -763,7 +751,7 @@
             }
             \HStack(gap: 6px, align: Align.Center) {
                 \Image(src: "linkedin_assets/icon_eye.svg", width: 16px)
-                \Text(font: \Font(font: font, size: 13.5px, color: #666666), text: "Private to you")
+                \Text(font: \Font(font: font, size: 13.5px, color: #666666)) { Private to you }
             }
         }
 
@@ -791,9 +779,8 @@
                     \VStack(gap: 5px) {
                         \PremiumTag
                         \Text(
-                            font: \Font(font: font, size: 15.5px, weight: 700, line_height: 21px, color: #191919),
-                            text: "Enhance your profile"
-                        )
+                            font: \Font(font: font, size: 15.5px, weight: 700, line_height: 21px, color: #191919)
+                        ) { Enhance your profile }
                     }
                 }
 
@@ -825,8 +812,8 @@
 ) {
     \alias height = col.height;
     \let col = \VStackStretch(x: x, y: y, width: width, gap: 8px) {
-        \Text(font: \Font(font: font, size: 15px, weight: 700, line_height: 18px, color: #191919), text: title)
-        \Text(font: \Font(font: font, size: 13px, line_height: 15px, color: #666666), text: subtitle)
+        \Text(font: \Font(font: font, size: 15px, weight: 700, line_height: 18px, color: #191919)) { \(title) }
+        \Text(font: \Font(font: font, size: 13px, line_height: 15px, color: #666666)) { \(subtitle) }
     }
 }
 
@@ -847,7 +834,7 @@
             }
             \HStack(gap: 6px, align: Align.Center) {
                 \Image(src: "linkedin_assets/icon_eye.svg", width: 16px)
-                \Text(font: \Font(font: font, size: 13.5px, color: #666666), text: "Private to you")
+                \Text(font: \Font(font: font, size: 13.5px, color: #666666)) { Private to you }
             }
         }
 
@@ -886,13 +873,11 @@
         \Box(height: max(act_hdr.height, act_cta.height)) {
             \let act_hdr = \VStack(x: parent.left, y: parent.top, gap: 5px) {
                 \Text(
-                    font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919),
-                    text: "Activity"
-                )
+                    font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919)
+                ) { Activity }
                 \Text(
-                    font: \Font(font: font, size: 13.5px, weight: 600, line_height: 17px, color: #0a66c2),
-                    text: "474 followers"
-                )
+                    font: \Font(font: font, size: 13.5px, weight: 600, line_height: 17px, color: #0a66c2)
+                ) { 474 followers }
             }
             \let act_cta = \HStack(
                 x: parent.left + parent.width - act_cta.width,
@@ -926,13 +911,11 @@
                     \Image(src: "linkedin_assets/avatar_andrew.svg", width: 32px, radius: 16px)
                     \VStack(gap: 3px) {
                         \Text(
-                            font: \Font(font: font, size: 13.5px, weight: 700, line_height: 16px, color: #191919),
-                            text: "Andrew Hoefel"
-                        )
+                            font: \Font(font: font, size: 13.5px, weight: 700, line_height: 16px, color: #191919)
+                        ) { Andrew Hoefel }
                         \Text(
-                            font: \Font(font: font, size: 12px, line_height: 14px, color: #666666),
-                            text: "Founder, Software Engineer · 1w"
-                        )
+                            font: \Font(font: font, size: 12px, line_height: 14px, color: #666666)
+                        ) { Founder, Software Engineer · 1w }
                     }
                 }
                 \Text(font: \Font(font: font, size: 13.5px, line_height: 18px, color: #191919)) {
@@ -959,17 +942,14 @@
     \Image(src: logo, x: x, y: y + 2px, width: 44px, radius: 4px)
     \let details = \VStackStretch(x: x + 56px, y: y, width: width - 56px, gap: 4px) {
         \Text(
-            font: \Font(font: font, size: 15px, weight: 700, line_height: 18px, color: #191919),
-            text: role
-        )
+            font: \Font(font: font, size: 15px, weight: 700, line_height: 18px, color: #191919)
+        ) { \(role) }
         \Text(
-            font: \Font(font: font, size: 13.5px, line_height: 17px, color: #191919),
-            text: org
-        )
+            font: \Font(font: font, size: 13.5px, line_height: 17px, color: #191919)
+        ) { \(org) }
         \Text(
-            font: \Font(font: font, size: 12.5px, line_height: 15px, color: #666666),
-            text: meta
-        )
+            font: \Font(font: font, size: 12.5px, line_height: 15px, color: #666666)
+        ) { \(meta) }
     }
 }
 
@@ -985,9 +965,8 @@
 
     \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 24px, padding_y: 20px, gap: 14px) {
         \Text(
-            font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919),
-            text: "Experience"
-        )
+            font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919)
+        ) { Experience }
         \ExperienceRow(
             logo: "linkedin_assets/logo_byte64.svg",
             role: "Founder, Software Engineer",
@@ -1021,13 +1000,11 @@
 
     \let col = \VStackStretch(x: x, y: y, width: width - 28px, gap: 6px) {
         \Text(
-            font: \Font(font: font, size: 16px, weight: 700, line_height: 22px, color: #191919),
-            text: title
-        )
+            font: \Font(font: font, size: 16px, weight: 700, line_height: 22px, color: #191919)
+        ) { \(title) }
         \Text(
-            font: \Font(font: font, size: 13.5px, line_height: 18px, color: #666666),
-            text: value
-        )
+            font: \Font(font: font, size: 13.5px, line_height: 18px, color: #666666)
+        ) { \(value) }
     }
 
     \Image(
@@ -1071,9 +1048,8 @@
             \let tag = \Text(
                 x: parent.left + parent.width - tag.width,
                 y: parent.top,
-                font: \Font(font: font, size: 12px, weight: 600, line_height: 16px, color: #5e5e5e),
-                text: "Ad  •••"
-            )
+                font: \Font(font: font, size: 12px, weight: 600, line_height: 16px, color: #5e5e5e)
+            ) { \("Ad  •••") }
         }
 
         \Text(
@@ -1096,9 +1072,8 @@
                     \let co_txt = \Text(
                         x: parent.left + (68px - co_txt.width) / 2,
                         y: parent.top + 31px,
-                        font: \Font(font: font, size: 11px, weight: 700, italic: true, line_height: 14px, color: #ffffff),
-                        text: "CapitalOne"
-                    )
+                        font: \Font(font: font, size: 11px, weight: 700, italic: true, line_height: 14px, color: #ffffff)
+                    ) { CapitalOne }
                 }
             }
         }
@@ -1141,23 +1116,20 @@
     \let details = \VStackStretch(x: x + 58px, y: y, width: width - 58px, gap: 4px) {
         \HStack(gap: 4px, align: Align.Center) {
             \Text(
-                font: \Font(font: font, size: 14.5px, weight: 700, line_height: 19px, color: #191919),
-                text: name
-            )
+                font: \Font(font: font, size: 14.5px, weight: 700, line_height: 19px, color: #191919)
+            ) { \(name) }
             \match verified {
                 true => \Image(src: "linkedin_assets/icon_verified.svg", width: 15px),
                 false => {},
             }
             \Text(
-                font: \Font(font: font, size: 13px, line_height: 18px, color: #666666),
-                text: degree
-            )
+                font: \Font(font: font, size: 13px, line_height: 18px, color: #666666)
+            ) { \(degree) }
         }
 
         \Text(
-            font: \Font(font: font, size: 13px, line_height: 15px, color: #404040),
-            text: headline
-        )
+            font: \Font(font: font, size: 13px, line_height: 15px, color: #404040)
+        ) { \(headline) }
 
         \Spacer(height: 4px)
 
@@ -1188,13 +1160,11 @@
         \VStackStretch(gap: 5px) {
             \PremiumTag
             \Text(
-                font: \Font(font: font, size: 16px, weight: 700, line_height: 21px, color: #191919),
-                text: "Who your viewers also viewed"
-            )
+                font: \Font(font: font, size: 16px, weight: 700, line_height: 21px, color: #191919)
+            ) { Who your viewers also viewed }
             \Text(
-                font: \Font(font: font, size: 13px, line_height: 17px, color: #666666),
-                text: "Private to you"
-            )
+                font: \Font(font: font, size: 13px, line_height: 17px, color: #666666)
+            ) { Private to you }
         }
 
         \ViewerRow(
@@ -1270,17 +1240,15 @@
         x: x + 52px,
         y: y + (48px - msg_txt.height) / 2,
         font: \Font(font: font, size: 14px, weight: 700, line_height: 18px, color: #191919),
-        z: 51,
-        text: "Messaging"
-    )
+        z: 51
+    ) { Messaging }
 
     // Right action icons (•••, compose, chevron-up)
     \HStack(x: x + 288px - 92px, y: y + 15px, gap: 14px, align: Align.Center) {
         \Text(
             font: \Font(font: font, size: 13px, weight: 700, line_height: 16px, color: #404040),
-            z: 51,
-            text: "•••"
-        )
+            z: 51
+        ) { ••• }
         \Image(src: "linkedin_assets/icon_compose.svg", width: 17px, z: 51)
         \Image(src: "linkedin_assets/icon_chevron_up.svg", width: 17px, z: 51)
     }

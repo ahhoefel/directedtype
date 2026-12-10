@@ -1,6 +1,6 @@
 use super::context::{
-    ConsumerChildEntry, ElementContext, EnvEntry, ForwardedChildrenDirective, InstanceContext,
-    LexicalBinding, ScopeContext, SelfTarget,
+    ConsumerChildEntry, ElementContext, EnvEntry, ForwardedChildrenDirective,
+    InlineExprCallerScope, InstanceContext, LexicalBinding, ScopeContext, SelfTarget,
 };
 use super::expand_element;
 use super::rewrite::rewrite_expr;
@@ -103,6 +103,7 @@ pub(super) fn count_consumer_children(
             .map(|item| match item {
                 ContentItem::Node(_) => 1,
                 ContentItem::Text(chunk) if !chunk.text.is_empty() => 1,
+                ContentItem::InlineExpr(_) => 1,
                 ContentItem::Children(_) => outer_children_len,
                 ContentItem::Let(l)
                     if matches!(l.value, Some(LetValue::Node(_)) | Some(LetValue::Match(_))) =>
@@ -134,6 +135,9 @@ pub(super) fn count_consumer_children(
                 if !chunk.text.trim().is_empty() {
                     pending_has_text_or_span = true;
                 }
+            }
+            ContentItem::InlineExpr(_) => {
+                pending_has_text_or_span = true;
             }
             ContentItem::Node(child_elem) => {
                 if child_elem.name.as_str() == "Deposit" {
@@ -281,6 +285,15 @@ pub(super) fn collect_consumer_children<'a>(
         return Ok(consumer_child_entries);
     };
 
+    let make_caller_inline_scope = || InlineExprCallerScope {
+        self_id: ctx.comp_node_id,
+        parent_id: ctx.parent_id,
+        parent_name: ctx.parent_name,
+        parent_ports: ctx.parent_ports,
+        prev_sibling_id: ctx.prev_sibling_id,
+        has_next_sibling: ctx.has_next_sibling,
+    };
+
     if is_span_def || is_single_text_context {
         for item in &slot.items {
             match item {
@@ -299,6 +312,8 @@ pub(super) fn collect_consumer_children<'a>(
                         elem: child_elem.clone(),
                         var_name: None,
                         raw_text: None,
+                        inline_expr: None,
+                        caller_inline_scope: None,
                         caller_lexical_scope: lexical_scope,
                         owned_caller_lexical_scope: None,
                         caller_env_scope: caller_env_scope.clone(),
@@ -332,6 +347,8 @@ pub(super) fn collect_consumer_children<'a>(
                             elem: synthetic_text,
                             var_name: None,
                             raw_text: Some(chunk.clone()),
+                            inline_expr: None,
+                            caller_inline_scope: None,
                             caller_lexical_scope: lexical_scope,
                             owned_caller_lexical_scope: None,
                             caller_env_scope: caller_env_scope.clone(),
@@ -345,9 +362,43 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
-                        structural_match: None,
+                            structural_match: None,
                         });
                     }
+                }
+                ContentItem::InlineExpr(ie) => {
+                    let synthetic_text = ElementNode {
+                        name: Ident::new("Text", ie.span),
+                        key: None,
+                        ports: Vec::new(),
+                        content: Some(ContentSlot {
+                            items: vec![ContentItem::InlineExpr(ie.clone())],
+                            span: ie.span,
+                        }),
+                        span: ie.span,
+                        handle: None,
+                    };
+                    consumer_child_entries.push(ConsumerChildEntry {
+                        elem: synthetic_text,
+                        var_name: None,
+                        raw_text: None,
+                        inline_expr: Some(ie.clone()),
+                        caller_inline_scope: Some(make_caller_inline_scope()),
+                        caller_lexical_scope: lexical_scope,
+                        owned_caller_lexical_scope: None,
+                        caller_env_scope: caller_env_scope.clone(),
+                        caller_enclosing_component_id: ctx.enclosing_component_id,
+                        caller_enclosing_num_children: ctx.enclosing_num_children,
+                        caller_enclosing_instantiated_children: ctx
+                            .enclosing_instantiated_children,
+                        caller_shadowed_ports: ctx.shadowed_ports,
+                        owned_shadowed_ports: None,
+                        instantiated_ids: vec![instantiated_children_ids],
+                        forwarded_directives: Vec::new(),
+                        deposit_payload_idx: None,
+                        owned_children: Vec::new(),
+                        structural_match: None,
+                    });
                 }
                 ContentItem::Children(forward_dir) => {
                     for port in &forward_dir.ports {
@@ -407,6 +458,8 @@ pub(super) fn collect_consumer_children<'a>(
                             elem: child_elem.clone(),
                             var_name: Some(l.name.as_str().to_string()),
                             raw_text: None,
+                            inline_expr: None,
+                            caller_inline_scope: None,
                             caller_lexical_scope: lexical_scope,
                             owned_caller_lexical_scope: None,
                             caller_env_scope: caller_env_scope.clone(),
@@ -451,6 +504,8 @@ pub(super) fn collect_consumer_children<'a>(
                         },
                         var_name: None,
                         raw_text: None,
+                        inline_expr: None,
+                        caller_inline_scope: None,
                         caller_lexical_scope: lexical_scope,
                         owned_caller_lexical_scope: None,
                         caller_env_scope: caller_env_scope.clone(),
@@ -482,6 +537,7 @@ pub(super) fn collect_consumer_children<'a>(
                 }
                 let has_text_or_span = pending_inline_items.iter().any(|it| match it {
                     ContentItem::Text(t) => !t.text.trim().is_empty(),
+                    ContentItem::InlineExpr(_) => true,
                     ContentItem::Node(e) => is_span_element(e, registry),
                     ContentItem::Let(l) => l.value.as_ref().is_some_and(
                         |v| matches!(v, LetValue::Node(e) if is_span_element(e, registry)),
@@ -572,6 +628,9 @@ pub(super) fn collect_consumer_children<'a>(
                 ContentItem::Text(chunk) => {
                     pending_inline_items.push(ContentItem::Text(chunk.clone()));
                 }
+                ContentItem::InlineExpr(ie) => {
+                    pending_inline_items.push(ContentItem::InlineExpr(ie.clone()));
+                }
                 ContentItem::Node(child_elem) => {
                     if is_inline_element(child_elem, registry)
                         || child_elem.name.as_str() == "Deposit"
@@ -585,6 +644,8 @@ pub(super) fn collect_consumer_children<'a>(
                                 elem,
                                 var_name,
                                 raw_text,
+                                inline_expr: None,
+                                caller_inline_scope: Some(make_caller_inline_scope()),
                                 caller_lexical_scope: lexical_scope,
                                 owned_caller_lexical_scope: None,
                                 caller_env_scope: caller_env_scope.clone(),
@@ -615,6 +676,8 @@ pub(super) fn collect_consumer_children<'a>(
                                 elem: payload.elem.clone(),
                                 var_name: payload.var_name.clone(),
                                 raw_text: payload.raw_text.clone(),
+                                inline_expr: None,
+                                caller_inline_scope: None,
                                 caller_lexical_scope: lexical_scope,
                                 owned_caller_lexical_scope: Some(std::rc::Rc::new(RefCell::new(
                                     payload.caller_lexical_scope.clone(),
@@ -645,6 +708,8 @@ pub(super) fn collect_consumer_children<'a>(
                                 elem,
                                 var_name,
                                 raw_text,
+                                inline_expr: None,
+                                caller_inline_scope: Some(make_caller_inline_scope()),
                                 caller_lexical_scope: lexical_scope,
                                 owned_caller_lexical_scope: None,
                                 caller_env_scope: caller_env_scope.clone(),
@@ -665,6 +730,8 @@ pub(super) fn collect_consumer_children<'a>(
                             elem: child_elem.clone(),
                             var_name: None,
                             raw_text: None,
+                            inline_expr: None,
+                            caller_inline_scope: None,
                             caller_lexical_scope: lexical_scope,
                             owned_caller_lexical_scope: None,
                             caller_env_scope: caller_env_scope.clone(),
@@ -705,6 +772,8 @@ pub(super) fn collect_consumer_children<'a>(
                                     elem,
                                     var_name,
                                     raw_text,
+                                    inline_expr: None,
+                                    caller_inline_scope: Some(make_caller_inline_scope()),
                                     caller_lexical_scope: lexical_scope,
                                     owned_caller_lexical_scope: None,
                                     caller_env_scope: caller_env_scope.clone(),
@@ -735,6 +804,8 @@ pub(super) fn collect_consumer_children<'a>(
                                     elem: payload.elem.clone(),
                                     var_name: payload.var_name.clone(),
                                     raw_text: payload.raw_text.clone(),
+                                    inline_expr: None,
+                                    caller_inline_scope: None,
                                     caller_lexical_scope: lexical_scope,
                                     owned_caller_lexical_scope: Some(std::rc::Rc::new(
                                         RefCell::new(payload.caller_lexical_scope.clone()),
@@ -765,6 +836,8 @@ pub(super) fn collect_consumer_children<'a>(
                                     elem,
                                     var_name,
                                     raw_text,
+                                    inline_expr: None,
+                                    caller_inline_scope: Some(make_caller_inline_scope()),
                                     caller_lexical_scope: lexical_scope,
                                     owned_caller_lexical_scope: None,
                                     caller_env_scope: caller_env_scope.clone(),
@@ -785,6 +858,8 @@ pub(super) fn collect_consumer_children<'a>(
                                 elem: child_elem.clone(),
                                 var_name: Some(l.name.as_str().to_string()),
                                 raw_text: None,
+                                inline_expr: None,
+                                caller_inline_scope: None,
                                 caller_lexical_scope: lexical_scope,
                                 owned_caller_lexical_scope: None,
                                 caller_env_scope: caller_env_scope.clone(),
@@ -809,6 +884,8 @@ pub(super) fn collect_consumer_children<'a>(
                                 elem,
                                 var_name,
                                 raw_text,
+                                inline_expr: None,
+                                caller_inline_scope: Some(make_caller_inline_scope()),
                                 caller_lexical_scope: lexical_scope,
                                 owned_caller_lexical_scope: None,
                                 caller_env_scope: caller_env_scope.clone(),
@@ -836,6 +913,8 @@ pub(super) fn collect_consumer_children<'a>(
                             },
                             var_name: Some(l.name.as_str().to_string()),
                             raw_text: None,
+                            inline_expr: None,
+                            caller_inline_scope: None,
                             caller_lexical_scope: lexical_scope,
                             owned_caller_lexical_scope: None,
                             caller_env_scope: caller_env_scope.clone(),
@@ -861,6 +940,8 @@ pub(super) fn collect_consumer_children<'a>(
                             elem,
                             var_name,
                             raw_text,
+                            inline_expr: None,
+                            caller_inline_scope: Some(make_caller_inline_scope()),
                             caller_lexical_scope: lexical_scope,
                             owned_caller_lexical_scope: None,
                             caller_env_scope: caller_env_scope.clone(),
@@ -888,6 +969,8 @@ pub(super) fn collect_consumer_children<'a>(
                         },
                         var_name: None,
                         raw_text: None,
+                        inline_expr: None,
+                        caller_inline_scope: None,
                         caller_lexical_scope: lexical_scope,
                         owned_caller_lexical_scope: None,
                         caller_env_scope: caller_env_scope.clone(),
@@ -912,6 +995,8 @@ pub(super) fn collect_consumer_children<'a>(
                             elem,
                             var_name,
                             raw_text,
+                            inline_expr: None,
+                            caller_inline_scope: Some(make_caller_inline_scope()),
                             caller_lexical_scope: lexical_scope,
                             owned_caller_lexical_scope: None,
                             caller_env_scope: caller_env_scope.clone(),
@@ -937,6 +1022,8 @@ pub(super) fn collect_consumer_children<'a>(
                             elem,
                             var_name,
                             raw_text,
+                            inline_expr: None,
+                            caller_inline_scope: Some(make_caller_inline_scope()),
                             caller_lexical_scope: lexical_scope,
                             owned_caller_lexical_scope: None,
                             caller_env_scope: caller_env_scope.clone(),
@@ -1000,6 +1087,8 @@ pub(super) fn collect_consumer_children<'a>(
                 elem,
                 var_name,
                 raw_text,
+                inline_expr: None,
+                caller_inline_scope: Some(make_caller_inline_scope()),
                 caller_lexical_scope: lexical_scope,
                 owned_caller_lexical_scope: None,
                 caller_env_scope: caller_env_scope.clone(),
@@ -1204,7 +1293,12 @@ pub(super) fn expand_caller_slot_envs(
         } else if let ContentItem::Let(let_binding) = item {
             if let Some(LetValue::Expr(raw_expr)) = &let_binding.value {
                 let is_expr_def = matches!(raw_expr, Expr::ExprDef(_));
-                if is_expr_def || !lexical_scope.borrow().contains_key(&let_binding.name.name) {
+                let needs_init = is_expr_def
+                    || matches!(
+                        lexical_scope.borrow().get(&let_binding.name.name),
+                        None | Some(LexicalBinding::Uninitialized)
+                    );
+                if needs_init {
                     let rewritten = {
                         let scope_borrow = lexical_scope.borrow();
                         let empty_children: [NodeId; 0] = [];
@@ -1454,6 +1548,48 @@ pub(super) fn expand_block_consumer_children(
         }
 
         let mut wired_elem = child_elem.clone();
+        if wired_elem.name.as_str() == "Text" {
+            if let (Some(ref mut cslot), Some(ref caller)) =
+                (&mut wired_elem.content, &entry.caller_inline_scope)
+            {
+                let has_unrewritten = cslot
+                    .items
+                    .iter()
+                    .any(|it| matches!(it, ContentItem::InlineExpr(ie) if !ie.pre_rewritten));
+                if has_unrewritten {
+                    let empty_children: [NodeId; 0] = [];
+                    let lexical_borrow = entry.effective_lexical_scope().borrow();
+                    let enc_borrow = entry
+                        .caller_enclosing_instantiated_children
+                        .map(|c| c.borrow());
+                    let enc_ids: &[NodeId] = match &enc_borrow {
+                        Some(b) => b.as_slice(),
+                        None => &empty_children,
+                    };
+                    for it in &mut cslot.items {
+                        if let ContentItem::InlineExpr(ie) = it {
+                            if !ie.pre_rewritten {
+                                ie.expr = super::text_flow::rewrite_inline_expr_in_caller_scope(
+                                    ie,
+                                    caller,
+                                    &lexical_borrow,
+                                    &entry.caller_env_scope,
+                                    entry.caller_enclosing_component_id,
+                                    entry.caller_enclosing_num_children,
+                                    enc_ids,
+                                    entry.effective_shadowed_ports(),
+                                    &doc.nodes,
+                                    node_fonts,
+                                    ctx.enums,
+                                    ctx.in_page_template,
+                                )?;
+                                ie.pre_rewritten = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         wired_elem.ports = merged_ports
             .into_iter()
             .map(|(name, expr)| PortBinding {
@@ -1476,6 +1612,8 @@ pub(super) fn expand_block_consumer_children(
                 elem: oc.elem.clone(),
                 var_name: oc.var_name.clone(),
                 raw_text: oc.raw_text.clone(),
+                inline_expr: None,
+                caller_inline_scope: None,
                 caller_lexical_scope: entry.effective_lexical_scope(),
                 owned_caller_lexical_scope: Some(std::rc::Rc::clone(lex_rc)),
                 caller_env_scope: oc.caller_env_scope.clone(),
@@ -1547,8 +1685,8 @@ pub(super) fn expand_block_consumer_children(
     Ok(())
 }
 
-/// Expands consumer children inside a `\Span` component definition and accumulates its text, spans, and inline boxes.
-#[allow(clippy::too_many_arguments)]
+/// Expands consumer children inside a `\Span` component definition and accumulates its text, spans, inline boxes, and dynamic inline expression ports.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn expand_span_consumer_children(
     ctx: &InstanceContext<'_>,
     comp_def: &ComponentDef,
@@ -1559,12 +1697,14 @@ pub(super) fn expand_span_consumer_children(
     doc: &mut ExpandedDocument,
     node_fonts: &mut HashMap<NodeId, NodeId>,
     all_children_ids: &mut Vec<NodeId>,
-) -> Result<(String, Vec<TextSpan>, Vec<InlineBoxSpan>), CompileError> {
+) -> Result<(String, Vec<TextSpan>, Vec<InlineBoxSpan>, Vec<(String, Expr)>), CompileError> {
     let num_consumer_children = consumer_child_entries.len();
     let mut full_text = String::new();
     let mut span_text_spans: Vec<TextSpan> = Vec::new();
     let mut span_inline_boxes: Vec<InlineBoxSpan> = Vec::new();
+    let mut span_inline_ports: Vec<(String, Expr)> = Vec::new();
     let mut last_consumer_child_id = None;
+    let empty_children: [NodeId; 0] = [];
 
     for (child_idx, entry) in consumer_child_entries.iter().enumerate() {
         if let Some(chunk) = &entry.raw_text {
@@ -1574,6 +1714,46 @@ pub(super) fn expand_span_consumer_children(
             if start < end {
                 span_text_spans.push(TextSpan::new(start..end).with_node(ctx.comp_node_id));
             }
+            continue;
+        }
+        if let Some(ie) = &entry.inline_expr {
+            let rewritten = if ie.pre_rewritten {
+                ie.expr.clone()
+            } else if let Some(ref caller) = entry.caller_inline_scope {
+                let lexical_borrow = entry.effective_lexical_scope().borrow();
+                let enc_borrow = entry
+                    .caller_enclosing_instantiated_children
+                    .map(|c| c.borrow());
+                let enc_ids: &[NodeId] = match &enc_borrow {
+                    Some(b) => b.as_slice(),
+                    None => &empty_children,
+                };
+                super::text_flow::rewrite_inline_expr_in_caller_scope(
+                    ie,
+                    caller,
+                    &lexical_borrow,
+                    &entry.caller_env_scope,
+                    entry.caller_enclosing_component_id,
+                    entry.caller_enclosing_num_children,
+                    enc_ids,
+                    entry.effective_shadowed_ports(),
+                    &doc.nodes,
+                    node_fonts,
+                    ctx.enums,
+                    ctx.in_page_template,
+                )?
+            } else {
+                ie.expr.clone()
+            };
+            let wrapped = super::text_flow::wrap_inline_str(rewritten, ie.span);
+            let port_name = format!("__inline_{}", span_inline_ports.len());
+            span_inline_ports.push((port_name.clone(), wrapped));
+            let pos = full_text.len();
+            span_text_spans.push(
+                TextSpan::new(pos..pos)
+                    .with_node(ctx.comp_node_id)
+                    .with_dynamic_text_port(ctx.comp_node_id, port_name),
+            );
             continue;
         }
         let has_next_consumer_child = child_idx + 1 < num_consumer_children;
@@ -1588,7 +1768,7 @@ pub(super) fn expand_span_consumer_children(
             .is_some_and(|defs| defs.iter().any(|d| d.kind == ComponentKind::InlineBox));
         if !is_child_span
             && !is_child_inline_box
-            && !matches!(child_elem.name.as_str(), "Font" | "Deposit" | "Text")
+            && !matches!(child_elem.name.as_str(), "Font" | "Deposit")
         {
             return Err(CompileError::Custom {
                 message: format!(
@@ -1696,17 +1876,14 @@ pub(super) fn expand_span_consumer_children(
                 sub_span.push_parent_node(ctx.comp_node_id);
                 span_text_spans.push(sub_span);
             }
-        } else if start < end
-            || (doc.nodes[child_id.0].text_content.is_none()
-                && doc.nodes[child_id.0].ports.contains_key("text"))
-        {
+        } else if start < end {
             let mut sub_span = TextSpan::new(start..end).with_node(child_id);
             sub_span.push_parent_node(ctx.comp_node_id);
             span_text_spans.push(sub_span);
         }
     }
 
-    Ok((full_text, span_text_spans, span_inline_boxes))
+    Ok((full_text, span_text_spans, span_inline_boxes, span_inline_ports))
 }
 
 /// Expands a structural `\match` (or `\let x = \match ...`) appearing as a consumer child
@@ -2195,6 +2372,45 @@ fn expand_block_container_match_arm<'a>(
                     roots.push(cid);
                     prev_id = Some(cid);
                 }
+            }
+            ContentItem::InlineExpr(ie) => {
+                let synthetic_text = ElementNode {
+                    name: Ident::new("Text", ie.span),
+                    key: None,
+                    ports: Vec::new(),
+                    content: Some(ContentSlot {
+                        items: vec![ContentItem::InlineExpr(ie.clone())],
+                        span: ie.span,
+                    }),
+                    span: ie.span,
+                    handle: None,
+                };
+                let cid = expand_single_wired_child_in_arm(
+                    &synthetic_text,
+                    None,
+                    ctx,
+                    comp_def,
+                    dir,
+                    comp_scope_ports,
+                    internal_scope_ports,
+                    comp_shadowed_ports,
+                    comp_ports,
+                    declared_state_names,
+                    num_consumer_children,
+                    instantiated_children_ids,
+                    local_scope,
+                    entry,
+                    &scope_cell,
+                    arm_env,
+                    prev_id,
+                    has_next_in_arm,
+                    registry,
+                    doc,
+                    node_fonts,
+                )?;
+                all_children_ids.push(cid);
+                roots.push(cid);
+                prev_id = Some(cid);
             }
             ContentItem::ParagraphBreak(_)
             | ContentItem::Children(_)

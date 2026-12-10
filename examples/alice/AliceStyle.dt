@@ -419,18 +419,16 @@
         y: y + total_height - body_gap - 2.5pt,
         width: width,
         font: \Font(font: font, size: 8.25pt, letter_spacing: 0.45pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
-        text: title + "."
-    );
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual)
+    ) { \(title + ".") };
 
     \let ch_label = \Text(
         x: x,
         y: sub_label.top - sub_gap - 9.5pt,
         width: width,
         font: \Font(font: font, size: 12.5pt, letter_spacing: 0.75pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
-        text: "CHAPTER " + number + "."
-    );
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual)
+    ) { \("CHAPTER " + number + ".") };
 
     \let art = \Image(
         src: img_src,
@@ -461,18 +459,16 @@
         y: y + ch_top,
         width: width,
         font: \Font(font: font, size: 12.5pt, letter_spacing: 0.75pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
-        text: "CHAPTER " + number + "."
-    );
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual)
+    ) { \("CHAPTER " + number + ".") };
 
     \Text(
         x: x,
         y: ch_label.bottom + sub_gap,
         width: width,
         font: \Font(font: font, size: 8.25pt, letter_spacing: 0.45pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
-        text: title + title_punct
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual)
+    ) { \(title + title_punct) }
 
     \alias height: Distance = grid_lines * 18.0pt;
 }
@@ -507,9 +503,8 @@
         width: col_w,
         font: \Font(font: font, size: 12.5pt, letter_spacing: 0.75pt),
         paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
-        text_bounds: \TextBounds(),
-        text: "CHAPTER " + number + "."
-    )
+        text_bounds: \TextBounds()
+    ) { \("CHAPTER " + number + ".") }
 
     \Text(
         x: x + narrow_x,
@@ -517,9 +512,8 @@
         width: col_w,
         font: \Font(font: font, size: 8.25pt, letter_spacing: 0.45pt),
         paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
-        text_bounds: \TextBounds(),
-        text: title + "."
-    )
+        text_bounds: \TextBounds()
+    ) { \(title + ".") }
 
     \let t = \Text(
         x: x + narrow_x,
@@ -786,18 +780,16 @@
         y: y + header_y,
         width: body_width,
         font: hdr_font,
-        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual),
-        text: header_title
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Center, hyphens: Hyphens.Manual)
+    ) { \(header_title) }
 
     \Text(
         x: body_x,
         y: y + header_y + 0.3pt,
         width: body_width,
         font: folio_font,
-        paragraph_style: \ParagraphStyle(align: folio_align),
-        text: folio_text
-    )
+        paragraph_style: \ParagraphStyle(align: folio_align)
+    ) { \(folio_text) }
 
     // 22-line body region (22 * 18.0pt = 396.0pt)
     \FlowBody(

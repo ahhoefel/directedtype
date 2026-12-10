@@ -45,9 +45,8 @@
         y: y,
         width: width,
         font: \Font(font: font, size: font.size * 0.85, weight: 600, color: label_color),
-        text: has_number ? ("CHAPTER " + number) : "",
         pagination: \Pagination(breakable: false, keep_with_next: true)
-    );
+    ) { \(has_number ? ("CHAPTER " + number) : "") };
 
     \let title_y = has_number ? (label_node.bottom + 6pt) : y;
     \let title_node = \Text(
@@ -61,9 +60,8 @@
             line_height: font.line_height * 1.75,
             color: heading_color
         ),
-        text: title,
         pagination: \Pagination(breakable: false, keep_with_next: true)
-    );
+    ) { \(title) };
 
     \let body = \VStackStretch(
         x: x,
@@ -107,9 +105,8 @@
             line_height: font.line_height * heading_scale,
             color: heading_color
         ),
-        text: full_title,
         pagination: \Pagination(breakable: false, keep_with_next: true)
-    );
+    ) { \(full_title) };
 
     \let body = \VStackStretch(
         x: x,
@@ -153,9 +150,8 @@
             line_height: font.line_height * heading_scale,
             color: heading_color
         ),
-        text: full_title,
         pagination: \Pagination(breakable: false, keep_with_next: true)
-    );
+    ) { \(full_title) };
 
     \let body = \VStackStretch(
         x: x,
@@ -199,9 +195,8 @@
             line_height: font.line_height * heading_scale,
             color: heading_color
         ),
-        text: full_title,
         pagination: \Pagination(breakable: false, keep_with_next: true)
-    );
+    ) { \(full_title) };
 
     \let body = \VStackStretch(
         x: x,
@@ -256,9 +251,8 @@
         x: x,
         y: body.bottom + (has_caption ? gap : 0pt),
         width: width,
-        font: cap_font,
-        text: full_caption
-    );
+        font: cap_font
+    ) { \(full_caption) };
 
     \alias right: Distance = x + width;
     \alias height: Distance = (has_caption ? cap_node.bottom : body.bottom) - y;
@@ -287,9 +281,8 @@
     \let mark_node = \Text(
         x: x,
         y: y,
-        font: \Font(font: note_font, color: marker_color),
-        text: marker
-    );
+        font: \Font(font: note_font, color: marker_color)
+    ) { \(marker) };
     \let indent = has_marker ? marker_indent : 0pt;
     \let body_node = \Text(
         x: x + indent,
@@ -322,9 +315,8 @@
     \let mark = \Text(
         x: x,
         y: y,
-        font: sup_font,
-        text: marker
-    );
+        font: sup_font
+    ) { \(marker) };
 
     \alias width: Distance = mark.width;
     \alias height: Distance = mark.height;
@@ -361,9 +353,8 @@
     \let mark_node = \Text(
         x: x,
         y: y,
-        font: \Font(font: note_font, color: marker_color),
-        text: marker
-    );
+        font: \Font(font: note_font, color: marker_color)
+    ) { \(marker) };
     \let marker_gap = has_marker ? 4pt : 0pt;
     \let body_node = \Text(
         x: x + mark_node.width + marker_gap,
@@ -396,9 +387,8 @@
     \let mark = \Text(
         x: x,
         y: y,
-        font: sup_font,
-        text: marker
-    );
+        font: sup_font
+    ) { \(marker) };
 
     \alias width: Distance = mark.width;
     \alias height: Distance = mark.height;
@@ -503,9 +493,8 @@
         y: y + header_offset,
         width: body_width,
         font: chrome_font,
-        paragraph_style: \ParagraphStyle(align: header_align),
-        text: header_text
-    );
+        paragraph_style: \ParagraphStyle(align: header_align)
+    ) { \(header_text) };
 
     \Rect(
         x: body_x,
@@ -576,9 +565,8 @@
         y: y + height - footer_offset,
         width: body_width,
         font: num_font,
-        paragraph_style: \ParagraphStyle(align: footer_align),
-        text: footer_text
-    )
+        paragraph_style: \ParagraphStyle(align: footer_align)
+    ) { \(footer_text) }
 }
 
 // Top-level Book component packaging `BookPage` and buckets into `\PagedFlow`.

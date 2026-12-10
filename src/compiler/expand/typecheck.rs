@@ -350,6 +350,9 @@ pub(super) fn validate_content_items_type_annotations(
                     validate_content_items_type_annotations(&arm.body, enums, registry)?;
                 }
             }
+            ContentItem::InlineExpr(ie) => {
+                validate_expr_type_annotations(&ie.expr, enums, registry)?;
+            }
             ContentItem::Text(_)
             | ContentItem::ParagraphBreak(_)
             | ContentItem::Assert(_) => {}
@@ -3242,6 +3245,52 @@ fn infer_call_type(
             }
             Ok(StaticType::String)
         }
+        "__inline_str" => {
+            if let Some(arg) = call.args.first() {
+                let arg_ty = infer_expr_type(arg, doc, enums, registry, cache)?;
+                match arg_ty {
+                    StaticType::String
+                    | StaticType::Integer
+                    | StaticType::ZeroInteger
+                    | StaticType::Float
+                    | StaticType::Boolean => {}
+                    StaticType::Distance => {
+                        return Err(CompileError::Custom {
+                            message: "Cannot interpolate Distance directly in \\(...); convert to a unitless number first (e.g. .to_px(), .to_pt()) or format with .to_fixed(...)".to_string(),
+                            span: arg.span(),
+                        });
+                    }
+                    StaticType::Area => {
+                        return Err(CompileError::Custom {
+                            message: "Cannot interpolate Area directly in \\(...); convert to a unitless number first or format with .to_fixed(...)".to_string(),
+                            span: arg.span(),
+                        });
+                    }
+                    StaticType::Duration => {
+                        return Err(CompileError::Custom {
+                            message: "Cannot interpolate Duration directly in \\(...); convert to a unitless number first (e.g. .to_seconds(), .to_ms())".to_string(),
+                            span: arg.span(),
+                        });
+                    }
+                    other => {
+                        return Err(CompileError::Custom {
+                            message: format!(
+                                "Cannot interpolate {} in \\(...); only String, Integer, Float, and Boolean values are allowed",
+                                other.type_name()
+                            ),
+                            span: arg.span(),
+                        });
+                    }
+                }
+            }
+            Ok(StaticType::String)
+        }
+        "__str_len" => {
+            for arg in &call.args {
+                let _ = infer_expr_type(arg, doc, enums, registry, cache)?;
+            }
+            Ok(StaticType::Integer)
+        }
         "hsl" | "hsla" | "rgb" | "rgba" => {
             for arg in &call.args {
                 let _ = infer_expr_type(arg, doc, enums, registry, cache)?;
@@ -4048,7 +4097,7 @@ fn infer_deposit_elem_public_ports(
     } else if let Some(prim) = super::builtins::lookup_builtin(tag, true) {
         let candidate_ports = [
             "x", "y", "width", "height", "left", "top", "right", "bottom", "z", "opacity",
-            "color", "text", "align", "indent", "paragraph_style", "size", "weight", "family",
+            "color", "align", "indent", "paragraph_style", "size", "weight", "family",
             "italic", "small_caps", "baseline", "page", "end_page",
         ];
         for pname in candidate_ports {

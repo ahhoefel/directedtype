@@ -188,9 +188,8 @@
     \let radio_label = \Text(
         x: x + control_size + eff_gap,
         y: y + max(0px, (resolved_h - radio_label.height) / 2),
-        font: \Font(font: env.font, color: has_label ? label_color : #00000000),
-        text: label
-    );
+        font: \Font(font: env.font, color: has_label ? label_color : #00000000)
+    ) { \(label) };
 }
 
 // 2. Standalone Radio or Radio with child text content (`\Radio(checked: true)` or `\Radio(checked: true) { Option A }`)

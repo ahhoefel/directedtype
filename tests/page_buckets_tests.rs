@@ -46,14 +46,8 @@ fn page_texts_with_id<'a>(
             continue;
         }
         if node.properties.get("id").and_then(|v| v.as_str()) == Some(id) {
-            let text = node
-                .text_content
-                .clone()
-                .or_else(|| {
-                    node.properties
-                        .get("text")
-                        .and_then(|v| v.as_str().map(|s| s.to_string()))
-                })
+            let text = directedtype::compiler::text::resolve_active_rich_text(node, &scene.layout)
+                .0
                 .unwrap_or_default();
             let off = scene.node_offsets.get(&node.id).copied().unwrap_or((0.0, 0.0));
             out.push((
@@ -101,22 +95,22 @@ fn test_page_value_overwrite_and_prev_rollforward_and_recto_blank() {
             : (page.prev ? page.prev.cur_title : "NONE");
         \let first_title = has_m ? meta[page].first.title : "NONE";
 
-        \Text(id: "cur_lbl", x: 10pt, y: 10pt, font: font, text: cur_title)
-        \Text(id: "first_lbl", x: 10pt, y: 28pt, font: font, text: first_title)
+        \Text(id: "cur_lbl", x: 10pt, y: 10pt, font: font) { \(cur_title) }
+        \Text(id: "first_lbl", x: 10pt, y: 28pt, font: font) { \(first_title) }
         \FlowBody(x: 20pt, y: 60pt, width: 360pt, height: 120pt)
     }
 
     \PagedFlow(page: \PVPage()) {
         \Deposit(into: meta) { \Meta(title: "FirstOnP1") }
         \Deposit(into: meta) { \Meta(title: "OverwriteP1") }
-        \Text(text: "Body on page 1")
+        \Text { Body on page 1 }
 
         \PageBreak(to: Break.Page)
-        \Text(text: "Continuation on page 2 with no deposit")
+        \Text { Continuation on page 2 with no deposit }
 
         \PageBreak(to: Break.Recto)
         \Deposit(into: meta) { \Meta(title: "ChapterTwoOnP3") }
-        \Text(text: "Starts on recto page 3")
+        \Text { Starts on recto page 3 }
     }
     "#;
 
@@ -152,18 +146,17 @@ fn test_page_value_overwrite_and_prev_rollforward_and_recto_blank() {
         \alias running: String = has_m
             ? meta[page].value.title
             : (page.prev ? page.prev.running : "NONE");
-        \Text(id: "hdr", x: 10pt, y: 10pt, font: font, text: has_m ? ("OPEN:" + running) : ("CONT:" + running))
+        \Text(id: "hdr", x: 10pt, y: 10pt, font: font) { \(has_m ? ("OPEN:" + running) : ("CONT:" + running)) }
         \FlowBody(x: 20pt, y: 50pt, width: 360pt, height: 130pt)
     }
 
     \PagedFlow(page: \PVPage2()) {
         \Deposit(into: meta) { \Meta(title: "Ch1") }
-        \Text(text: "Ch1 only on page 1")
+        \Text { Ch1 only on page 1 }
 
         \Text(
-            pagination: \Pagination(break_before: Break.Recto),
-            text: "Wait - direct deposit before break vs component"
-        )
+            pagination: \Pagination(break_before: Break.Recto)
+        ) { Wait - direct deposit before break vs component }
     }
     "#;
     let p_skip_base = compile_and_paginate(src_recto_skip).expect("base recto skip");
@@ -185,7 +178,7 @@ fn test_page_list_collect_footnotes_shrinks_flow_body() {
         y: Distance = parent.top,
         width: Distance = parent.width
     ) {
-        \Text(x: x, y: y, width: width, font: font, text: marker + " Footnote line")
+        \Text(x: x, y: y, width: width, font: font) { \(marker) Footnote line }
         \alias right = x + width;
         \alias height = 24pt;
         \alias bottom = y + height;
@@ -197,7 +190,7 @@ fn test_page_list_collect_footnotes_shrinks_flow_body() {
         x: Distance = parent.left,
         y: Distance = parent.top
     ) {
-        \let m = \Text(x: x, y: y, font: font, text: marker);
+        \let m = \Text(x: x, y: y, font: font) { \(marker) };
         \alias width = m.width;
         \alias height = m.height;
         \Deposit(into: footnotes) {
@@ -220,13 +213,13 @@ fn test_page_list_collect_footnotes_shrinks_flow_body() {
     }
 
     \PagedFlow(page: \FnPage()) {
-        \Text(text: "Page 1 without any footnotes")
+        \Text { Page 1 without any footnotes }
         \PageBreak(to: Break.Page)
         \Text {
             First callout\FnCall(marker: "1") and second callout\FnCall(marker: "2") on page 2.
         }
         \PageBreak(to: Break.Page)
-        \Text(text: "Page 3 clean again")
+        \Text { Page 3 clean again }
     }
     "#;
 
@@ -269,7 +262,7 @@ fn test_footnote_rollback_on_overflow_and_widows_pullback() {
         y: Distance = parent.top,
         width: Distance = parent.width
     ) {
-        \Text(x: x, y: y, width: width, font: font, text: msg)
+        \Text(x: x, y: y, width: width, font: font) { \(msg) }
         \alias right = x + width;
         \alias height = 40pt;
         \alias bottom = y + height;
@@ -281,7 +274,7 @@ fn test_footnote_rollback_on_overflow_and_widows_pullback() {
         x: Distance = parent.left,
         y: Distance = parent.top
     ) {
-        \let m = \Text(x: x, y: y, font: font, text: "*");
+        \let m = \Text(x: x, y: y, font: font) { * };
         \alias width = m.width;
         \alias height = m.height;
         \Deposit(into: footnotes) { \BigFn(msg: msg) }
@@ -333,14 +326,14 @@ fn test_footnote_rollback_on_overflow_and_widows_pullback() {
         y: Distance = parent.top,
         width: Distance = parent.width
     ) {
-        \Text(x: x, y: y, width: width, font: font, text: "Widow fn")
+        \Text(x: x, y: y, width: width, font: font) { Widow fn }
         \alias right = x + width;
         \alias height = 10pt;
         \alias bottom = y + height;
     }
 
     \InlineBox CallWFn(env font: Font, x: Distance = parent.left, y: Distance = parent.top) {
-        \let m = \Text(x: x, y: y, font: font, text: "*");
+        \let m = \Text(x: x, y: y, font: font) { * };
         \alias width = m.width;
         \alias height = m.height;
         \Deposit(into: footnotes) { \WFn() }
@@ -418,14 +411,14 @@ fn test_oversized_footnote_overflow_error() {
         y: Distance = parent.top,
         width: Distance = parent.width
     ) {
-        \Text(x: x, y: y, width: width, font: font, text: "Huge")
+        \Text(x: x, y: y, width: width, font: font) { Huge }
         \alias right = x + width;
         \alias height = 250pt;
         \alias bottom = y + height;
     }
 
     \InlineBox CallHuge(env font: Font, x: Distance = parent.left, y: Distance = parent.top) {
-        \let m = \Text(x: x, y: y, font: font, text: "*");
+        \let m = \Text(x: x, y: y, font: font) { * };
         \alias width = m.width;
         \alias height = m.height;
         \Deposit(into: footnotes) { \HugeFn() }
@@ -522,12 +515,12 @@ fn test_bucket_and_collect_static_safety_diagnostics() {
     \let b = \PageValue();
     \Component Item(title: String) {}
     \Component BadPage(width: Distance = 300pt, height: Distance = 200pt, env font: Font) {
-        \Text(x: 10pt, y: 10pt, font: font, text: b[page].value.title)
+        \Text(x: 10pt, y: 10pt, font: font) { \(b[page].value.title) }
         \FlowBody(x: 10pt, y: 40pt, width: 280pt, height: 150pt)
     }
     \PagedFlow(page: \BadPage()) {
         \Deposit(into: b) { \Item(title: "x") }
-        \Text(text: "hi")
+        \Text { hi }
     }
     "#;
     let err_unguarded = compile_expect_err(unguarded);
@@ -546,7 +539,7 @@ fn test_bucket_and_collect_static_safety_diagnostics() {
     }
     \PagedFlow(page: \P()) {
         \Deposit(into: b) {}
-        \Text(text: "hi")
+        \Text { hi }
     }
     "#;
     assert!(matches!(
@@ -565,7 +558,7 @@ fn test_bucket_and_collect_static_safety_diagnostics() {
             \Rect(height: 10pt, color: #000000)
             \Rect(height: 10pt, color: #000000)
         }
-        \Text(text: "hi")
+        \Text { hi }
     }
     "#;
     assert!(matches!(
@@ -582,7 +575,7 @@ fn test_bucket_and_collect_static_safety_diagnostics() {
         \VStackStretch(x: 10pt, y: 10pt, width: 280pt) { \Collect(from: b[page]) }
         \FlowBody(x: 10pt, y: 50pt, width: 280pt, height: 140pt)
     }
-    \PagedFlow(page: \P()) { \Text(text: "hi") }
+    \PagedFlow(page: \P()) { \Text { hi } }
     "#;
     assert!(matches!(
         compile_expect_err(collect_pv),
@@ -598,7 +591,7 @@ fn test_bucket_and_collect_static_safety_diagnostics() {
         \VStackStretch(x: 10pt, y: 10pt, width: 280pt) { \Collect(from: b[page.prev]) }
         \FlowBody(x: 10pt, y: 50pt, width: 280pt, height: 140pt)
     }
-    \PagedFlow(page: \P()) { \Text(text: "hi") }
+    \PagedFlow(page: \P()) { \Text { hi } }
     "#;
     assert!(matches!(
         compile_expect_err(collect_prev),
@@ -614,12 +607,12 @@ fn test_bucket_and_collect_static_safety_diagnostics() {
     }
     \Component BadPage(width: Distance = 300pt, height: Distance = 200pt, env font: Font) {
         \let s = b[page].has_value ? b[page].value.secret_val : "";
-        \Text(x: 10pt, y: 10pt, font: font, text: s)
+        \Text(x: 10pt, y: 10pt, font: font) { \(s) }
         \FlowBody(x: 10pt, y: 40pt, width: 280pt, height: 150pt)
     }
     \PagedFlow(page: \BadPage()) {
         \Deposit(into: b) { \Item(title: "x") }
-        \Text(text: "hi")
+        \Text { hi }
     }
     "#;
     assert!(compile_and_paginate(private_let).is_err());
@@ -638,9 +631,10 @@ fn test_book_and_article_stdlib_end_to_end() {
     let p1 = &book_paginated.pages[0];
     assert!(
         page_nodes_by_name(p1, "Text").iter().any(|(n, _)| {
-            n.text_content.as_deref() == Some("Single-Pass Pagination")
-                || n.properties.get("text").and_then(Value::as_str)
-                    == Some("Single-Pass Pagination")
+            directedtype::compiler::text::resolve_active_rich_text(n, &p1.layout)
+                .0
+                .as_deref()
+                == Some("Single-Pass Pagination")
         }),
         "Chapter 1 heading must start on Page 1"
     );
@@ -658,9 +652,10 @@ fn test_book_and_article_stdlib_end_to_end() {
         .iter()
         .filter(|s| {
             page_nodes_by_name(s, "Text").iter().any(|(n, _)| {
-                n.text_content.as_deref() == Some("Composable Page Buckets")
-                    || n.properties.get("text").and_then(Value::as_str)
-                        == Some("Composable Page Buckets")
+                directedtype::compiler::text::resolve_active_rich_text(n, &s.layout)
+                    .0
+                    .as_deref()
+                    == Some("Composable Page Buckets")
             })
         })
         .map(|s| s.page_number)
@@ -717,17 +712,15 @@ fn test_book_and_article_stdlib_end_to_end() {
         }
     }
 
-    // Chapter 2 opener page must suppress running header (`text: ""`) in top header zone (< 60pt)
+    // Chapter 2 opener page must suppress running header (`""`) in top header zone (< 60pt)
     let ch2_scene = &book_paginated.pages[(ch2_pages[0] - 1) as usize];
     let has_running_hdr_on_opener = page_nodes_by_name(ch2_scene, "Text")
         .iter()
         .any(|(n, off)| {
             let y = n.rect.y + off.1;
-            let txt = n
-                .text_content
-                .as_deref()
-                .or_else(|| n.properties.get("text").and_then(Value::as_str))
-                .unwrap_or("");
+            let txt = directedtype::compiler::text::resolve_active_rich_text(n, &ch2_scene.layout)
+                .0
+                .unwrap_or_default();
             y < 60.0 && !txt.is_empty()
         });
     assert!(
@@ -769,11 +762,8 @@ fn test_book_and_article_stdlib_end_to_end() {
         if let Some(inc) = &scene.included_nodes {
             for n in &scene.layout.nodes {
                 if inc.contains(&n.id) && n.name == "Text" {
-                    let t = n
-                        .text_content
-                        .as_deref()
-                        .or_else(|| n.properties.get("text").and_then(Value::as_str));
-                    if t == Some(expected.as_str()) {
+                    let t = directedtype::compiler::text::resolve_active_rich_text(n, &scene.layout).0;
+                    if t.as_deref() == Some(expected.as_str()) {
                         saw_footer = true;
                     }
                 }

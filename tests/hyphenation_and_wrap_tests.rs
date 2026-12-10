@@ -335,30 +335,26 @@ fn test_overflow_wrap_allow_overflow_vs_break_word_greedy_and_optimal() {
     // 0: Greedy + AllowOverflow -> 1 overflowing line (~12px)
     \Text(
         x: 0px, y: 0px, width: 100px,
-        text: "abcdef0123456789abcdef0123456789abcdef0123456789",
         paragraph_style: \ParagraphStyle(line_break: LineBreak.Greedy, overflow_wrap: OverflowWrap.AllowOverflow)
-    )
+    ) { abcdef0123456789abcdef0123456789abcdef0123456789 }
 
     // 1: Greedy + BreakWord -> multiple wrapped lines (> 40px)
     \Text(
         x: 0px, y: 100px, width: 100px,
-        text: "abcdef0123456789abcdef0123456789abcdef0123456789",
         paragraph_style: \ParagraphStyle(line_break: LineBreak.Greedy, overflow_wrap: OverflowWrap.BreakWord)
-    )
+    ) { abcdef0123456789abcdef0123456789abcdef0123456789 }
 
     // 2: Optimal + AllowOverflow -> 1 overflowing line (~12px)
     \Text(
         x: 0px, y: 250px, width: 100px,
-        text: "abcdef0123456789abcdef0123456789abcdef0123456789",
         paragraph_style: \ParagraphStyle(line_break: LineBreak.Optimal, overflow_wrap: OverflowWrap.AllowOverflow)
-    )
+    ) { abcdef0123456789abcdef0123456789abcdef0123456789 }
 
     // 3: Optimal + BreakWord -> multiple wrapped lines (> 40px)
     \Text(
         x: 0px, y: 350px, width: 100px,
-        text: "abcdef0123456789abcdef0123456789abcdef0123456789",
         paragraph_style: \ParagraphStyle(line_break: LineBreak.Optimal, overflow_wrap: OverflowWrap.BreakWord)
-    )
+    ) { abcdef0123456789abcdef0123456789abcdef0123456789 }
     "#;
 
     let compiled = compile_doc(src);
@@ -439,9 +435,8 @@ fn test_overflow_wrap_break_word_grapheme_cluster_safety() {
     \env font = \Font(family: "Arial", size: 14pt, line_height: 20px);
     \Text(
         x: 0px, y: 0px, width: 60px,
-        text: "{token}",
         paragraph_style: \ParagraphStyle(line_break: LineBreak.Optimal, overflow_wrap: OverflowWrap.BreakWord)
-    )
+    ) {{ {token} }}
     "#
     );
     let compiled = compile_doc(&src);
@@ -453,8 +448,8 @@ fn test_overflow_wrap_break_word_grapheme_cluster_safety() {
 fn test_unconstrained_text_with_letter_spacing_never_hyphenates_under_auto_default() {
     let src = r#"
     \env font = \Font(family: "Arial", size: 10pt, line_height: 14pt, letter_spacing: 0.35pt);
-    \Text(x: 0px, y: 0px, text: "CHAPTER")
-    \Text(x: 0px, y: 30px, text: "ADVICE FROM A CATERPILLAR")
+    \Text(x: 0px, y: 0px) { CHAPTER }
+    \Text(x: 0px, y: 30px) { ADVICE FROM A CATERPILLAR }
     "#;
     let compiled = compile_doc(src);
     let texts: Vec<_> = compiled

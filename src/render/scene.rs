@@ -758,18 +758,9 @@ pub fn build_scene(
             continue;
         }
 
-        let dynamic_text = node
-            .properties
-            .get("text")
-            .and_then(|v| match v {
-                Value::String(s) => Some(s.clone()),
-                Value::Integer(i) => Some(format!("{i}")),
-                Value::Float(n) | Value::Distance(n) => Some(format!("{n}")),
-                Value::Bool(b) => Some(format!("{b}")),
-                _ => None,
-            });
-        let active_text = dynamic_text.as_ref().or(node.text_content.as_ref());
-        if let Some(text) = active_text {
+        let (resolved_text_opt, resolved_spans, resolved_boxes, _) =
+            crate::compiler::text::resolve_active_rich_text(node, layout);
+        if let Some(ref text) = resolved_text_opt {
             if !text.is_empty() {
                 let fnode = node
                     .font
@@ -824,8 +815,8 @@ pub fn build_scene(
                     .unwrap_or(0.0);
 
                 // Build span render keys to detect hover/style changes
-                let mut span_keys = Vec::with_capacity(node.text_spans.len());
-                for span in &node.text_spans {
+                let mut span_keys = Vec::with_capacity(resolved_spans.len());
+                for span in &resolved_spans {
                     let mut color_str = span.style.color.clone();
                     let mut underline = span.style.underline;
                     let mut bg_str = span.style.bg_color.clone();
@@ -884,8 +875,7 @@ pub fn build_scene(
                     .and_then(|v| v.as_f64())
                     .filter(|&h| h > 0.0);
 
-                let inline_box_keys: Vec<(usize, usize, u64, u64)> = node
-                    .inline_boxes
+                let inline_box_keys: Vec<(usize, usize, u64, u64)> = resolved_boxes
                     .iter()
                     .map(|ib| {
                         (
@@ -967,8 +957,8 @@ pub fn build_scene(
                     wrap_width,
                     align_str,
                     indent,
-                    &node.text_spans,
-                    &node.inline_boxes,
+                    &resolved_spans,
+                    &resolved_boxes,
                     &para_opts,
                 );
                 let has_explicit_breaks = prep.as_ref().is_some_and(|p| p.has_explicit_breaks);
@@ -982,8 +972,8 @@ pub fn build_scene(
                     ),
                     None => (
                         text.as_str(),
-                        node.text_spans.as_slice(),
-                        node.inline_boxes.as_slice(),
+                        resolved_spans.as_slice(),
+                        resolved_boxes.as_slice(),
                         &[][..],
                         &[][..],
                     ),
@@ -1125,7 +1115,7 @@ pub fn build_scene(
                 };
 
                 // Draw any span background highlights (e.g. focused_bg on links or bg on \Code) in local coordinates
-                for span in &node.text_spans {
+                for span in &resolved_spans {
                     if let Some(child_id) = span.node_id {
                         if let Some(child_node) = layout.get_node(child_id) {
                             let bg_opt = child_node

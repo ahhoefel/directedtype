@@ -209,16 +209,14 @@
     \let avatar_text_node = \Text(
         x: avatar_x + max(0px, (resolved_avatar_size - avatar_text_node.width) / 2),
         y: avatar_y + max(0px, (resolved_avatar_size - avatar_text_node.height) / 2),
-        font: \Font(font: avatar_font, color: has_avatar ? eff_avatar_color : #00000000),
-        text: avatar
-    );
+        font: \Font(font: avatar_font, color: has_avatar ? eff_avatar_color : #00000000)
+    ) { \(avatar) };
 
     \let chip_text = \Text(
         x: text_x,
         y: y + max(0px, (chip_height - chip_text.height) / 2),
-        font: \Font(font: env.font, color: text_color),
-        text: label
-    );
+        font: \Font(font: env.font, color: text_color)
+    ) { \(label) };
 }
 
 // 2. Intrinsic Width Chip with `label` prop
@@ -409,16 +407,14 @@
     \let avatar_text_node = \Text(
         x: avatar_x + max(0px, (resolved_avatar_size - avatar_text_node.width) / 2),
         y: avatar_y + max(0px, (resolved_avatar_size - avatar_text_node.height) / 2),
-        font: \Font(font: avatar_font, color: has_avatar ? eff_avatar_color : #00000000),
-        text: avatar
-    );
+        font: \Font(font: avatar_font, color: has_avatar ? eff_avatar_color : #00000000)
+    ) { \(avatar) };
 
     \let chip_text = \Text(
         x: text_x,
         y: y + max(0px, (chip_height - chip_text.height) / 2),
-        font: \Font(font: env.font, color: text_color),
-        text: label
-    );
+        font: \Font(font: env.font, color: text_color)
+    ) { \(label) };
 }
 
 // 3. Explicit Width Chip with child text content (`\Chip(width: 120px) { Label }`)
@@ -612,9 +608,8 @@
     \let avatar_text_node = \Text(
         x: avatar_x + max(0px, (resolved_avatar_size - avatar_text_node.width) / 2),
         y: avatar_y + max(0px, (resolved_avatar_size - avatar_text_node.height) / 2),
-        font: \Font(font: avatar_font, color: has_avatar ? eff_avatar_color : #00000000),
-        text: avatar
-    );
+        font: \Font(font: avatar_font, color: has_avatar ? eff_avatar_color : #00000000)
+    ) { \(avatar) };
 
     \let chip_text = \Text(
         x: text_x,
@@ -812,9 +807,8 @@
     \let avatar_text_node = \Text(
         x: avatar_x + max(0px, (resolved_avatar_size - avatar_text_node.width) / 2),
         y: avatar_y + max(0px, (resolved_avatar_size - avatar_text_node.height) / 2),
-        font: \Font(font: avatar_font, color: has_avatar ? eff_avatar_color : #00000000),
-        text: avatar
-    );
+        font: \Font(font: avatar_font, color: has_avatar ? eff_avatar_color : #00000000)
+    ) { \(avatar) };
 
     \let chip_text = \Text(
         x: text_x,

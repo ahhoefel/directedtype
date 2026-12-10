@@ -2095,6 +2095,8 @@ pub fn rewrite_expr(expr: &Expr, ctx: &ScopeContext<'_>) -> Result<Expr, Compile
                     | "distance_to_float"
                     | "to_fixed"
                     | "to_precision"
+                    | "__inline_str"
+                    | "__str_len"
                     | "to_px"
                     | "to_pt"
                     | "to_in"
@@ -2713,13 +2715,13 @@ fn infer_rewritten_expr_type_name(
             }
         }
         Expr::Call(c) => match c.callee.as_str() {
-            "to_integer" => Some("Integer".to_string()),
+            "to_integer" | "__str_len" => Some("Integer".to_string()),
             name if DistanceUnit::from_conversion_fn(name).is_some()
                 || matches!(name, "to_float" | "to_number" | "distance_to_float") =>
             {
                 Some("Float".to_string())
             }
-            "to_fixed" | "to_precision" => Some("String".to_string()),
+            "to_fixed" | "to_precision" | "__inline_str" => Some("String".to_string()),
             "rgb" | "rgba" | "hsl" | "hsla" => Some("Color".to_string()),
             "text_width"
             | "text_height"
@@ -2747,7 +2749,7 @@ fn infer_rewritten_expr_type_name(
             {
                 Some("Float".to_string())
             }
-            "to_integer" => Some("Integer".to_string()),
+            "to_integer" | "__str_len" => Some("Integer".to_string()),
             _ => None,
         },
         _ => None,

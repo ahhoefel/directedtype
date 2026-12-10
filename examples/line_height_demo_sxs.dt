@@ -21,7 +21,7 @@
     \Rect(x: x, y: y1, width: 1px, height: y2 - y1, color: #ef4444)
     \Rect(x: x-arm, y: y1, width: 2*arm, height: 1px, color: #ef4444)
     \Rect(x: x-arm, y: y2, width: 2*arm, height: 1px, color: #ef4444)
-    \Text(x: x + 2px, y: (y1 + y2)/2, text: to_fixed(distance_to_float(y2 - y1, px), 2))
+    \Text(x: x + 2px, y: (y1 + y2)/2) { \(to_fixed(distance_to_float(y2 - y1, px), 2)) }
 }
 
 \Center{

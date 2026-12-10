@@ -74,6 +74,7 @@ struct ComponentExpander<'a> {
     internal_body_env_scope: HashMap<String, EnvEntry>,
     children_env_scope: HashMap<String, EnvEntry>,
     children_env_scope_dirty: bool,
+    caller_slot_envs_expanded: bool,
     all_children_ids: Vec<NodeId>,
     last_child_id: Option<NodeId>,
     start_node_idx: usize,
@@ -81,6 +82,7 @@ struct ComponentExpander<'a> {
     span_full_text: Option<String>,
     span_text_spans: Vec<TextSpan>,
     span_inline_boxes: Vec<InlineBoxSpan>,
+    span_inline_ports: Vec<(String, Expr)>,
     body_pagination_node_id: Option<NodeId>,
     body_in_unbreakable_flow_container: Option<&'a str>,
 }
@@ -192,6 +194,7 @@ impl<'a> ComponentExpander<'a> {
             internal_body_env_scope: HashMap::new(),
             children_env_scope: HashMap::new(),
             children_env_scope_dirty: true,
+            caller_slot_envs_expanded: false,
             all_children_ids: Vec::new(),
             last_child_id: None,
             start_node_idx: 0,
@@ -199,6 +202,7 @@ impl<'a> ComponentExpander<'a> {
             span_full_text: None,
             span_text_spans: Vec::new(),
             span_inline_boxes: Vec::new(),
+            span_inline_ports: Vec::new(),
             body_pagination_node_id: None,
             body_in_unbreakable_flow_container: ctx.in_unbreakable_flow_container,
         }))
@@ -1222,9 +1226,59 @@ impl<'a> ComponentExpander<'a> {
         Ok(())
     }
 
-    fn sync_consumer_children_env_scope(&mut self) {
+    fn ensure_caller_slot_envs_expanded(&mut self) -> Result<(), CompileError> {
+        if self.caller_slot_envs_expanded {
+            return Ok(());
+        }
+        self.caller_slot_envs_expanded = true;
+        let has_slot_let_or_env = self.instance.content.as_ref().is_some_and(|slot| {
+            slot.items
+                .iter()
+                .any(|it| matches!(it, crate::ast::ContentItem::Let(_) | crate::ast::ContentItem::Env(_)))
+        });
+        if !has_slot_let_or_env {
+            return Ok(());
+        }
+        let body_ctx = InstanceContext {
+            comp_node_id: self.ctx.comp_node_id,
+            parent_id: self.ctx.parent_id,
+            parent_name: self.ctx.parent_name,
+            prev_sibling_id: self.ctx.prev_sibling_id,
+            has_next_sibling: self.ctx.has_next_sibling,
+            parent_ports: self.ctx.parent_ports,
+            top_level_scope: self.ctx.top_level_scope,
+            ambient_authored_ports: self.ctx.ambient_authored_ports,
+            enclosing_component_id: self.ctx.enclosing_component_id,
+            enclosing_num_children: self.ctx.enclosing_num_children,
+            enclosing_instantiated_children: self.ctx.enclosing_instantiated_children,
+            shadowed_ports: self.ctx.shadowed_ports,
+            enums: self.ctx.enums,
+            active_scope_id: self.ctx.active_scope_id,
+            consumer_children: self.ctx.consumer_children,
+            in_page_template: self.ctx.in_page_template,
+            in_paged_flow: self.ctx.in_paged_flow,
+            in_unbreakable_flow_container: self.body_in_unbreakable_flow_container,
+        };
+        expand_caller_slot_envs(
+            &body_ctx,
+            self.instance,
+            self.comp_def,
+            &self.comp_scope_ports,
+            self.lexical_scope,
+            &mut self.children_env_scope,
+            self.registry,
+            self.doc,
+            self.node_fonts,
+            &mut self.all_children_ids,
+        )?;
+        self.children_env_scope_dirty = true;
+        Ok(())
+    }
+
+    fn sync_consumer_children_env_scope(&mut self) -> Result<(), CompileError> {
+        self.ensure_caller_slot_envs_expanded()?;
         if !self.children_env_scope_dirty || self.consumer_child_entries.is_empty() {
-            return;
+            return Ok(());
         }
         self.children_env_scope_dirty = false;
         for entry in &mut self.consumer_child_entries {
@@ -1232,6 +1286,7 @@ impl<'a> ComponentExpander<'a> {
                 entry.caller_env_scope.insert(k.clone(), v.clone());
             }
         }
+        Ok(())
     }
 
     fn expand_body_let(&mut self, let_binding: &LetBinding) -> Result<(), CompileError> {
@@ -1265,7 +1320,7 @@ impl<'a> ComponentExpander<'a> {
                 LexicalBinding::Node(node_id),
             );
             self.scope_mutated_in_body = true;
-            self.sync_consumer_children_env_scope();
+            self.sync_consumer_children_env_scope()?;
             let elem_ctx = ElementContext {
                 parent_id: Some(ctx.comp_node_id),
                 parent_name: Some(comp_def.name.as_str()),
@@ -1431,7 +1486,7 @@ impl<'a> ComponentExpander<'a> {
                         ctx.enums,
                         self.registry,
                     )?;
-                    self.sync_consumer_children_env_scope();
+                    self.sync_consumer_children_env_scope()?;
                     let elem_ctx = ElementContext {
                         parent_id: Some(ctx.comp_node_id),
                         parent_name: Some(comp_def.name.as_str()),
@@ -1573,7 +1628,7 @@ impl<'a> ComponentExpander<'a> {
     }
 
     fn expand_body_node(&mut self, body_node: &ElementNode) -> Result<(), CompileError> {
-        self.sync_consumer_children_env_scope();
+        self.sync_consumer_children_env_scope()?;
         let elem_ctx = ElementContext {
             parent_id: Some(self.ctx.comp_node_id),
             parent_name: Some(self.comp_def.name.as_str()),
@@ -1619,6 +1674,7 @@ impl<'a> ComponentExpander<'a> {
                 });
             }
         }
+        self.ensure_caller_slot_envs_expanded()?;
         let body_ctx = InstanceContext {
             comp_node_id: self.ctx.comp_node_id,
             parent_id: self.ctx.parent_id,
@@ -1639,19 +1695,6 @@ impl<'a> ComponentExpander<'a> {
             in_paged_flow: self.ctx.in_paged_flow,
             in_unbreakable_flow_container: self.body_in_unbreakable_flow_container,
         };
-        expand_caller_slot_envs(
-            &body_ctx,
-            self.instance,
-            self.comp_def,
-            &self.comp_scope_ports,
-            self.lexical_scope,
-            &mut self.children_env_scope,
-            self.registry,
-            self.doc,
-            self.node_fonts,
-            &mut self.all_children_ids,
-        )?;
-        self.children_env_scope_dirty = true;
         if !self.schema.is_span_def {
             expand_block_consumer_children(
                 &body_ctx,
@@ -1751,6 +1794,7 @@ impl<'a> ComponentExpander<'a> {
                 }
                 ComponentBodyItem::State(_)
                 | ComponentBodyItem::Text(_)
+                | ComponentBodyItem::InlineExpr(_)
                 | ComponentBodyItem::ParagraphBreak(_)
                 | ComponentBodyItem::Assert(_) => {}
             }
@@ -1777,7 +1821,7 @@ impl<'a> ComponentExpander<'a> {
                 in_paged_flow: self.ctx.in_paged_flow,
                 in_unbreakable_flow_container: self.body_in_unbreakable_flow_container,
             };
-            let (full_text, spans, ibs) = expand_span_consumer_children(
+            let (full_text, spans, ibs, inline_ports) = expand_span_consumer_children(
                 &span_ctx,
                 self.comp_def,
                 &self.comp_scope_ports,
@@ -1791,6 +1835,7 @@ impl<'a> ComponentExpander<'a> {
             self.span_full_text = Some(full_text);
             self.span_text_spans = spans;
             self.span_inline_boxes = ibs;
+            self.span_inline_ports = inline_ports;
         }
 
         let local_scope_borrow = self.local_scope.borrow();
@@ -2375,6 +2420,12 @@ impl<'a> ComponentExpander<'a> {
         let span_full_text = self.span_full_text.take();
         let span_text_spans = std::mem::take(&mut self.span_text_spans);
         let span_inline_boxes = std::mem::take(&mut self.span_inline_boxes);
+        let span_inline_ports = std::mem::take(&mut self.span_inline_ports);
+        let mut extra_private_ports: Vec<String> = Vec::new();
+        for (pname, pexpr) in span_inline_ports {
+            extra_private_ports.push(pname.clone());
+            rewritten_ports.insert(pname, pexpr);
+        }
         {
             let node = self.doc.get_node_mut(self.ctx.comp_node_id).unwrap();
             node.is_component = true;
@@ -2386,7 +2437,15 @@ impl<'a> ComponentExpander<'a> {
                     std::sync::Arc::clone(&self.schema.base_authored_ports),
                     authored_port_overrides,
                 );
-            node.private_ports = std::sync::Arc::clone(&self.schema.private_ports);
+            if extra_private_ports.is_empty() {
+                node.private_ports = std::sync::Arc::clone(&self.schema.private_ports);
+            } else {
+                let mut priv_set = (*self.schema.private_ports).clone();
+                for pname in extra_private_ports {
+                    priv_set.insert(pname);
+                }
+                node.private_ports = std::sync::Arc::new(priv_set);
+            }
             node.state_vars = std::sync::Arc::clone(&self.schema.state_var_types);
             node.env_vars = std::sync::Arc::clone(&self.schema.env_var_types);
             node.preverified_port_types = Some(std::sync::Arc::clone(
@@ -2395,15 +2454,9 @@ impl<'a> ComponentExpander<'a> {
             node.preverified_ports = preverified_ports;
             node.port_table = Some(std::sync::Arc::clone(&self.schema.port_table));
             if let Some(t) = span_full_text {
-                let has_own_text_port_only = t.is_empty()
-                    && span_text_spans.is_empty()
-                    && span_inline_boxes.is_empty()
-                    && rewritten_ports.contains_key("text");
-                if !has_own_text_port_only {
-                    node.text_content = Some(t);
-                    node.text_spans = span_text_spans;
-                    node.inline_boxes = span_inline_boxes;
-                }
+                node.text_content = Some(t);
+                node.text_spans = span_text_spans;
+                node.inline_boxes = span_inline_boxes;
             }
             node.port_types = node_port_types;
             node.ports = rewritten_ports;
@@ -2630,6 +2683,7 @@ impl<'a> ComponentExpander<'a> {
             ComponentBodyItem::Alias(_)
             | ComponentBodyItem::State(_)
             | ComponentBodyItem::Text(_)
+            | ComponentBodyItem::InlineExpr(_)
             | ComponentBodyItem::ParagraphBreak(_) => Ok(()),
         }
     }

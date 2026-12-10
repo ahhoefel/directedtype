@@ -274,10 +274,22 @@ pub(crate) struct ForwardedChildrenDirective<'a> {
 }
 
 #[derive(Clone)]
+pub(crate) struct InlineExprCallerScope<'a> {
+    pub self_id: NodeId,
+    pub parent_id: Option<NodeId>,
+    pub parent_name: Option<&'a str>,
+    pub parent_ports: &'a [String],
+    pub prev_sibling_id: Option<NodeId>,
+    pub has_next_sibling: bool,
+}
+
+#[derive(Clone)]
 pub(crate) struct ConsumerChildEntry<'a> {
     pub elem: ElementNode,
     pub var_name: Option<String>,
     pub raw_text: Option<TextChunk>,
+    pub inline_expr: Option<InlineExpr>,
+    pub caller_inline_scope: Option<InlineExprCallerScope<'a>>,
     pub caller_lexical_scope: &'a RefCell<HashMap<Symbol, LexicalBinding>>,
     pub owned_caller_lexical_scope: Option<std::rc::Rc<RefCell<HashMap<Symbol, LexicalBinding>>>>,
     pub caller_env_scope: HashMap<String, EnvEntry>,

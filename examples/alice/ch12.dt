@@ -27,9 +27,8 @@
         y: y + 28pt,
         width: width,
         font: \Font(font: font, size: 9.5pt, line_height: 12pt, letter_spacing: 0.6pt),
-        paragraph_style: \ParagraphStyle(align: Align.Center),
-        text: "THE END."
-    )
+        paragraph_style: \ParagraphStyle(align: Align.Center)
+    ) { THE END. }
 
     \alias height: Distance = 54pt;
 }

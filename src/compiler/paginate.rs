@@ -401,31 +401,11 @@ fn flatten_flow_children(
         // Breakable `\Text` paragraph
         if exp_node.name == "Text" && exp_node.pagination.breakable {
             let shaped = Arc::new(shape_resolved_text_node(res_node, layout));
-            let active_text = extract_node_active_text(res_node, layout).unwrap_or_default();
+            let (active_text_opt, _, _, deposit_shifts) =
+                resolve_active_rich_text(res_node, layout);
+            let active_text = active_text_opt.unwrap_or_default();
             let gap_before = (res_node.rect.y - *prev_visual_bottom).max(0.0);
             *prev_visual_bottom = (*prev_visual_bottom).max(res_node.rect.y + res_node.rect.height);
-
-            // Compute splice shifts from the un-spliced ExpandedNode placeholders so
-            // `exp_node.inline_deposits` byte offsets align cleanly with `active_text`.
-            let deposit_shifts: Vec<(usize, usize)> = exp_node
-                .text_spans
-                .iter()
-                .filter_map(|ts| {
-                    if ts.range.is_empty() {
-                        let cid2 = ts.node_id?;
-                        let exp_child = doc.get_node(cid2)?;
-                        let res_child = layout.get_node(cid2)?;
-                        if exp_child.text_content.is_none() {
-                            let s = res_child
-                                .properties
-                                .get("text")
-                                .and_then(crate::compiler::text::format_text_port_value)?;
-                            return Some((ts.range.start, s.len()));
-                        }
-                    }
-                    None
-                })
-                .collect();
 
             let box_subtrees: Vec<Vec<NodeId>> = res_node
                 .inline_boxes
@@ -800,6 +780,8 @@ fn expand_standalone_deposit_payload(
             elem: oc.elem.clone(),
             var_name: oc.var_name.clone(),
             raw_text: oc.raw_text.clone(),
+            inline_expr: None,
+            caller_inline_scope: None,
             caller_lexical_scope: &dep_lex_cell,
             owned_caller_lexical_scope: Some(std::rc::Rc::clone(lex_rc)),
             caller_env_scope: oc.caller_env_scope.clone(),

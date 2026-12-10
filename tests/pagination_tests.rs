@@ -255,7 +255,7 @@ fn test_page_prev_alias_rollforward_and_privacy_and_guard_errors() {
     \Component RunningPage(width: Distance = 300pt, height: Distance = 200pt, env font: Font) {
         \let is_opener = page.is_first;
         \alias trail: Integer = is_opener ? 10 : (page.prev ? page.prev.trail + 1 : 0);
-        \Text(x: 20pt, y: 10pt, text: "T=" + trail + " total=" + page.count)
+        \Text(x: 20pt, y: 10pt) { T=\(trail) total=\(page.count) }
         \FlowBody(x: 20pt, y: 40pt, width: 260pt, height: 140pt)
     }
 
@@ -276,9 +276,9 @@ fn test_page_prev_alias_rollforward_and_privacy_and_guard_errors() {
             if let Some(inc) = &pg.included_nodes {
                 for &nid in inc {
                     if let Some(n) = pg.layout.get_node(nid) {
-                        if let Some(Value::String(s)) = n.properties.get("text") {
+                        if let Some(s) = directedtype::compiler::text::resolve_active_rich_text(n, &pg.layout).0 {
                             if s.starts_with("T=") {
-                                found = s.clone();
+                                found = s;
                             }
                         }
                     }
@@ -492,7 +492,7 @@ fn test_forward_page_convergence_and_overflow_error() {
     }
 
     \PagedFlow(page: \ConvPage()) {
-        \Text(id: "xref") { See target on page \Text(text: "" + target_box.page). }
+        \Text(id: "xref") { See target on page \(target_box.page). }
         \PageBreak(to: Break.Recto)
         \let target_box = \Rect(width: 100pt, height: 30pt, color: #0f172a);
     }
@@ -505,11 +505,8 @@ fn test_forward_page_convergence_and_overflow_error() {
         .iter()
         .find(|n| n.properties.get("id").and_then(|v| v.as_str()) == Some("xref"))
         .unwrap();
-    let xref_text = xref_node
-        .properties
-        .get("text")
-        .and_then(|v| v.as_str())
-        .or(xref_node.text_content.as_deref())
+    let xref_text = directedtype::compiler::text::resolve_active_rich_text(xref_node, &paginated.layout)
+        .0
         .unwrap();
     assert_eq!(xref_text, "See target on page 3.");
 
@@ -546,7 +543,7 @@ fn test_multipage_pdf_export_and_sliced_links() {
         \env link_style = link_default;
 
         \Component PdfPage(width: Distance = 360pt, height: Distance = 160pt, env font: Font) {{
-            \Text(x: 20pt, y: 8pt, text: "Page " + page.number + " / " + page.count)
+            \Text(x: 20pt, y: 8pt) {{ Page \(page.number) / \(page.count) }}
             \FlowBody(x: 20pt, y: 30pt, width: 320pt, height: 100pt)
         }}
 

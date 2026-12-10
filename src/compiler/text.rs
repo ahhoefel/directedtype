@@ -4116,6 +4116,8 @@ pub struct TextSpan {
     pub node_ids: Vec<NodeId>,
     /// Typographic style overrides for this range.
     pub style: SpanStyle,
+    /// Optional dynamic inline expression backing this span: `(owner_node_id, internal_port_name)`.
+    pub dynamic_text_port: Option<(NodeId, String)>,
 }
 
 impl TextSpan {
@@ -4125,7 +4127,13 @@ impl TextSpan {
             node_id: None,
             node_ids: Vec::new(),
             style: SpanStyle::default(),
+            dynamic_text_port: None,
         }
+    }
+
+    pub fn with_dynamic_text_port(mut self, owner: NodeId, port: String) -> Self {
+        self.dynamic_text_port = Some((owner, port));
+        self
     }
 
     pub fn with_node(mut self, node_id: NodeId) -> Self {
@@ -4189,8 +4197,8 @@ pub(crate) fn format_text_port_value(v: &crate::compiler::value::Value) -> Optio
 }
 
 /// Resolves a text node's effective text string, adjusted `TextSpan` ranges, `InlineBoxSpan` byte
-/// indices, and `(orig_pos, inserted_len)` shifts after splicing any inline dynamic `text:` child
-/// placeholders (`range.is_empty()` pointing to a child with `text_content == None` and `properties["text"]`).
+/// indices, and `(orig_pos, inserted_len)` shifts after splicing any inline dynamic `\( ... )`
+/// expression placeholders (`ts.dynamic_text_port`).
 pub fn resolve_active_rich_text(
     node: &crate::compiler::layout::ResolvedNode,
     layout: &crate::compiler::layout::ResolvedLayout,
@@ -4202,25 +4210,20 @@ pub fn resolve_active_rich_text(
 ) {
     let mut placeholders: Vec<(usize, usize, String)> = Vec::new();
     for (s_idx, ts) in node.text_spans.iter().enumerate() {
-        if ts.range.is_empty() {
-            if let Some(cid) = ts.node_id {
-                if let Some(cnode) = layout.get_node(cid) {
-                    if cnode.text_content.is_none() {
-                        if let Some(s) =
-                            cnode.properties.get("text").and_then(format_text_port_value)
-                        {
-                            placeholders.push((s_idx, ts.range.start, s));
-                        }
-                    }
-                }
-            }
+        if let Some((owner_id, ref port_name)) = ts.dynamic_text_port {
+            let s = layout
+                .get_node(owner_id)
+                .and_then(|onode| onode.properties.get(port_name.as_str()))
+                .and_then(format_text_port_value)
+                .unwrap_or_default();
+            placeholders.push((s_idx, ts.range.start, s));
         }
     }
 
     if placeholders.is_empty() {
         let active = node
             .properties
-            .get("text")
+            .get("__text")
             .and_then(format_text_port_value)
             .or_else(|| node.text_content.clone());
         return (

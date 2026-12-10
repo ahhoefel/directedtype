@@ -45,7 +45,7 @@
         }
 
         \Text(width: parent.width) {
-            Typography is at its clearest when structural separation and visual rhythm work together across every page spread. Inner margins stay balanced along the spine while outer margins frame footnotes, sidenotes, and crisp vector hairline rules. Because every element reduces to geometric primitives, text glyphs, and internal destination links in pure vector PDF streams, magnification preserves razor-sharp outlines at every zoom factor. In addition, embedded \Text(text: "dynamic expressions") participate inline in line breaking without breaking justification or baseline alignment.
+            Typography is at its clearest when structural separation and visual rhythm work together across every page spread. Inner margins stay balanced along the spine while outer margins frame footnotes, sidenotes, and crisp vector hairline rules. Because every element reduces to geometric primitives, text glyphs, and internal destination links in pure vector PDF streams, magnification preserves razor-sharp outlines at every zoom factor. In addition, embedded \("dynamic expressions") participate inline in line breaking without breaking justification or baseline alignment.
         }
 
         \Text(width: parent.width) {

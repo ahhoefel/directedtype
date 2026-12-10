@@ -386,9 +386,10 @@ pub(in crate::compiler::expand) fn default_builtin_port_type(port_name: &str) ->
             Some(StaticType::Color)
         }
         "src" => Some(StaticType::Path),
-        "family" | "text" | "cursor" | "url" | "name" | "path" | "id" | "alt" | "lang" => {
+        "family" | "cursor" | "url" | "name" | "path" | "id" | "alt" | "lang" => {
             Some(StaticType::String)
         }
+        p if p == "__text" || p.starts_with("__inline_") => Some(StaticType::String),
         "underline" | "italic" | "small_caps" => Some(StaticType::Boolean),
         "clip" | "up" => Some(StaticType::Node("Clip".to_string())),
         "pagination" => Some(StaticType::Node("Pagination".to_string())),
@@ -946,6 +947,7 @@ struct PrimitiveExpander<'a, 'ctx> {
     full_text: String,
     text_spans: Vec<TextSpan>,
     inline_boxes: Vec<InlineBoxSpan>,
+    inline_expr_ports: Vec<(String, Expr)>,
     just_expanded_zero_width_deposit: bool,
 }
 
@@ -1040,6 +1042,7 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
             full_text: String::new(),
             text_spans: Vec::new(),
             inline_boxes: Vec::new(),
+            inline_expr_ports: Vec::new(),
             just_expanded_zero_width_deposit: false,
         }))
     }
@@ -1114,6 +1117,10 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                             &mut self.text_spans,
                         );
                     }
+                    ContentItem::InlineExpr(ie) => {
+                        self.just_expanded_zero_width_deposit = false;
+                        self.expand_content_inline_expr(ie, content_env_scope)?;
+                    }
                     ContentItem::Node(child_elem) => {
                         self.expand_content_node(child_elem, content_env_scope)?;
                     }
@@ -1176,11 +1183,47 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                     self.expand_content_children(dir, content_env_scope)?;
                 }
                 CoalescedBlockItem::Element {
-                    elem: child_elem,
+                    elem: mut child_elem,
                     var_name,
                     type_annotation,
                     ..
                 } => {
+                    if child_elem.name.as_str() == "Text" && child_elem.ports.is_empty() {
+                        if let Some(ref mut cslot) = child_elem.content {
+                            let has_unrewritten_inline = cslot.items.iter().any(|it| {
+                                matches!(it, ContentItem::InlineExpr(ie) if !ie.pre_rewritten)
+                            });
+                            if has_unrewritten_inline {
+                                let empty_children: [NodeId; 0] = [];
+                                let lexical_borrow = self.ctx.lexical_scope.borrow();
+                                let inst_borrow = self
+                                    .ctx
+                                    .enclosing_instantiated_children
+                                    .map(|c| c.borrow());
+                                let enc_child_ids: &[NodeId] = match &inst_borrow {
+                                    Some(b) => b.as_slice(),
+                                    None => &empty_children,
+                                };
+                                let scope_ctx = ScopeContext::from_element(
+                                    self.node_id,
+                                    self.ctx,
+                                    &self.doc.nodes,
+                                    &lexical_borrow,
+                                    self.node_fonts,
+                                    enc_child_ids,
+                                )
+                                .with_env_scope(content_env_scope);
+                                for it in &mut cslot.items {
+                                    if let ContentItem::InlineExpr(ie) = it {
+                                        if !ie.pre_rewritten {
+                                            ie.expr = rewrite_expr(&ie.expr, &scope_ctx)?;
+                                            ie.pre_rewritten = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if let Some(ref ty) = type_annotation {
                         validate_node_type_annotation(
                             child_elem.name.as_str(),
@@ -1361,6 +1404,16 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
         if let Some(single_ast_idx) = analyzed.specialized_single_arm {
             for item in &smatch.arms[single_ast_idx].body {
                 match item {
+                    ContentItem::Text(chunk) => {
+                        self.primitive.on_content_text(
+                            &chunk.text,
+                            &mut self.full_text,
+                            &mut self.text_spans,
+                        );
+                    }
+                    ContentItem::InlineExpr(ie) => {
+                        self.expand_content_inline_expr(ie, content_env_scope)?;
+                    }
                     ContentItem::Node(n) => self.expand_content_node(n, content_env_scope)?,
                     ContentItem::Let(l) => self.expand_content_let(l, content_env_scope)?,
                     ContentItem::Children(d) => self.expand_content_children(d, content_env_scope)?,
@@ -1424,6 +1477,53 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
         )?;
         self.child_ids.push(analyzed.slot_node_id);
         self.last_child_id = Some(analyzed.slot_node_id);
+        Ok(())
+    }
+
+    fn expand_content_inline_expr(
+        &mut self,
+        ie: &crate::ast::InlineExpr,
+        content_env_scope: &HashMap<String, EnvEntry>,
+    ) -> Result<(), CompileError> {
+        if !self.primitive.forwards_font_to_content_env() {
+            return Err(CompileError::Custom {
+                message: format!(
+                    "Inline interpolation '\\(...)' is not allowed inside '\\{}'",
+                    self.elem.name.as_str()
+                ),
+                span: ie.span,
+            });
+        }
+        let rewritten = if ie.pre_rewritten {
+            ie.expr.clone()
+        } else {
+            let empty_children: [NodeId; 0] = [];
+            let lexical_borrow = self.ctx.lexical_scope.borrow();
+            let inst_borrow = self
+                .ctx
+                .enclosing_instantiated_children
+                .map(|c| c.borrow());
+            let enc_child_ids: &[NodeId] = match &inst_borrow {
+                Some(b) => b.as_slice(),
+                None => &empty_children,
+            };
+            let scope_ctx = ScopeContext::from_element(
+                self.node_id,
+                self.ctx,
+                &self.doc.nodes,
+                &lexical_borrow,
+                self.node_fonts,
+                enc_child_ids,
+            )
+            .with_env_scope(content_env_scope);
+            rewrite_expr(&ie.expr, &scope_ctx)?
+        };
+        let wrapped = super::text_flow::wrap_inline_str(rewritten, ie.span);
+        let port_name = format!("__inline_{}", self.inline_expr_ports.len());
+        self.inline_expr_ports.push((port_name.clone(), wrapped));
+        let pos = self.full_text.len();
+        self.text_spans
+            .push(TextSpan::new(pos..pos).with_dynamic_text_port(self.node_id, port_name));
         Ok(())
     }
 
@@ -1554,11 +1654,10 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                     .window_ports
                     .insert(let_binding.name.as_str().to_string(), rewritten);
             } else if is_expr_def
-                || !self
-                    .ctx
-                    .lexical_scope
-                    .borrow()
-                    .contains_key(&let_binding.name.name)
+                || matches!(
+                    self.ctx.lexical_scope.borrow().get(&let_binding.name.name),
+                    None | Some(LexicalBinding::Uninitialized)
+                )
             {
                 self.doc.push_local_binding(
                     rewritten.clone(),
@@ -1607,6 +1706,50 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                         &chunk.text,
                         &mut self.full_text,
                         &mut self.text_spans,
+                    );
+                    continue;
+                }
+            }
+
+            if let Some(ie) = &entry.inline_expr {
+                if self.primitive.forwards_font_to_content_env()
+                    && dir.ports.is_empty()
+                    && entry.forwarded_directives.is_empty()
+                {
+                    let rewritten = if ie.pre_rewritten {
+                        ie.expr.clone()
+                    } else if let Some(ref caller) = entry.caller_inline_scope {
+                        let lexical_borrow = entry.effective_lexical_scope().borrow();
+                        let enc_borrow = entry
+                            .caller_enclosing_instantiated_children
+                            .map(|c| c.borrow());
+                        let enc_ids: &[NodeId] = match &enc_borrow {
+                            Some(b) => b.as_slice(),
+                            None => &empty_children,
+                        };
+                        super::text_flow::rewrite_inline_expr_in_caller_scope(
+                            ie,
+                            caller,
+                            &lexical_borrow,
+                            &entry.caller_env_scope,
+                            entry.caller_enclosing_component_id,
+                            entry.caller_enclosing_num_children,
+                            enc_ids,
+                            entry.effective_shadowed_ports(),
+                            &self.doc.nodes,
+                            self.node_fonts,
+                            self.ctx.enums,
+                            self.ctx.in_page_template,
+                        )?
+                    } else {
+                        ie.expr.clone()
+                    };
+                    let wrapped = super::text_flow::wrap_inline_str(rewritten, ie.span);
+                    let port_name = format!("__inline_{}", self.inline_expr_ports.len());
+                    self.inline_expr_ports.push((port_name.clone(), wrapped));
+                    let pos = self.full_text.len();
+                    self.text_spans.push(
+                        TextSpan::new(pos..pos).with_dynamic_text_port(self.node_id, port_name),
                     );
                     continue;
                 }
@@ -2035,10 +2178,15 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
 
     fn finish(
         mut self: Box<Self>,
-        ports: HashMap<String, Expr>,
+        mut ports: HashMap<String, Expr>,
         authored_ports: HashMap<String, Expr>,
         event_handlers: HashMap<String, EventHandlerBinding>,
     ) -> Result<(), CompileError> {
+        let mut private_port_names: Vec<String> = Vec::new();
+        for (pname, pexpr) in std::mem::take(&mut self.inline_expr_ports) {
+            private_port_names.push(pname.clone());
+            ports.insert(pname, pexpr);
+        }
         let is_inline_span = self
             .ctx
             .parent_id
@@ -2137,10 +2285,20 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
             .or_insert_with(|| Expr::Literal(Literal::Integer(1, self.elem.span)));
 
         let overload_params = std::sync::Arc::new(self.primitive.overload_params(&state));
+        if state.ports.contains_key("__text") {
+            private_port_names.push("__text".to_string());
+        }
         let node = state.doc.get_node_mut(self.node_id).unwrap();
         node.overload_params = overload_params;
         node.children = state.child_ids;
         node.ports = state.ports;
+        if !private_port_names.is_empty() {
+            let mut priv_set = (*node.private_ports).clone();
+            for pname in private_port_names {
+                priv_set.insert(pname);
+            }
+            node.private_ports = std::sync::Arc::new(priv_set);
+        }
         node.authored_ports =
             crate::compiler::expanded::AuthoredPorts::from_map(state.authored_ports);
         node.event_handlers = state.event_handlers;

@@ -746,6 +746,13 @@ pub fn build_variable_graph_with_window_dpi_and_print(
                         let is_internal = var_id_node == dep.node
                             || source_node.and_then(|n| n.enclosing_component) == Some(dep.node)
                             || (target_node.is_span && dep.port == Symbol::BASELINE_SHIFT)
+                            || (target_node.is_span
+                                && dep.port.as_str().starts_with("__inline_")
+                                && (var_node.id.port.as_str() == "__text"
+                                    || source_node.is_some_and(|n| n.name == "Text" || n.is_span)))
+                            || (target_node.name == "Text"
+                                && dep.port.as_str() == "__text"
+                                && source_node.is_some_and(|n| n.is_span || n.is_inline_box))
                             || var_node.id.port.as_str().starts_with("__expr_");
                         let is_ambient = source_node
                             .is_some_and(|n| n.ambient_ports.contains(var_node.id.port.as_str()));

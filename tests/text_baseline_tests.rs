@@ -82,9 +82,9 @@ fn test_font_letter_spacing_widens_text_and_inherits() {
 \let f_plain = \Font(size: 16px)
 \let f_spaced = \Font(font: f_plain, letter_spacing: 2px)
 \let f_inherited = \Font(font: f_spaced, weight: 700)
-\let t_plain = \Text(x: 0px, y: 0px, font: f_plain, text: "CHAPTER IV.")
-\let t_spaced = \Text(x: 0px, y: 30px, font: f_spaced, text: "CHAPTER IV.")
-\let t_inherited = \Text(x: 0px, y: 60px, font: f_inherited, text: "CHAPTER IV.")
+\let t_plain = \Text(x: 0px, y: 0px, font: f_plain) { CHAPTER IV. }
+\let t_spaced = \Text(x: 0px, y: 30px, font: f_spaced) { CHAPTER IV. }
+\let t_inherited = \Text(x: 0px, y: 60px, font: f_inherited) { CHAPTER IV. }
 "#;
 
     let doc = parse_document(source).expect("parse ok");
@@ -94,7 +94,7 @@ fn test_font_letter_spacing_widens_text_and_inherits() {
     let texts: Vec<_> = layout
         .nodes
         .iter()
-        .filter(|n| n.name == "Text" && n.properties.contains_key("text"))
+        .filter(|n| n.name == "Text" && n.text_content.is_some())
         .collect();
     assert_eq!(texts.len(), 3);
     assert!(

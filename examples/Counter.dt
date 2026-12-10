@@ -105,13 +105,11 @@
         ) {
             \HStack(gap: 60px, align: Align.Center) {
                 \Text(
-                    font: \Font(size: 26px, weight: 700, color: is_max ? #ef4444 : (is_zero ? #94a3b8 : #38bdf8)),
-                    text: count_label
-                )
+                    font: \Font(size: 26px, weight: 700, color: is_max ? #ef4444 : (is_zero ? #94a3b8 : #38bdf8))
+                ) { \(count_label) }
                 \Text(
-                    font: \Font(size: 12px, weight: 600, color: is_max ? #f87171 : #64748b),
-                    text: status_label
-                )
+                    font: \Font(size: 12px, weight: 600, color: is_max ? #f87171 : #64748b)
+                ) { \(status_label) }
             }
         }
 

@@ -1,9 +1,66 @@
-use super::context::LexicalBinding;
+use super::context::{EnvEntry, InlineExprCallerScope, LexicalBinding, ScopeContext, SelfTarget};
+use super::rewrite::rewrite_expr;
 use crate::ast::*;
+use crate::compiler::error::CompileError;
 use crate::compiler::expanded::{ExpandedDocument, NodeId};
 use crate::compiler::text::{CursorKind, InlineBoxSpan, SpanStyle, TextSpan};
 use crate::span::Span;
 use std::collections::{HashMap, HashSet};
+
+/// Wraps a rewritten inline interpolation expression in `__inline_str(...)` for static type
+/// checking and runtime scalar formatting.
+pub(super) fn wrap_inline_str(expr: Expr, span: Span) -> Expr {
+    Expr::Call(CallExpr {
+        callee: Ident::new("__inline_str", span),
+        args: vec![expr],
+        span,
+    })
+}
+
+/// Rewrites an `InlineExpr` in the exact scope of its authoring content slot (matching `\let` in `{ ... }`).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn rewrite_inline_expr_in_caller_scope(
+    ie: &InlineExpr,
+    caller: &InlineExprCallerScope<'_>,
+    lexical_scope: &HashMap<Symbol, LexicalBinding>,
+    env_scope: &HashMap<String, EnvEntry>,
+    enclosing_component_id: Option<NodeId>,
+    enclosing_num_children: usize,
+    enclosing_child_ids: &[NodeId],
+    shadowed_ports: Option<&HashSet<String>>,
+    nodes: &[crate::compiler::expanded::ExpandedNode],
+    node_fonts: &HashMap<NodeId, NodeId>,
+    enums: &HashMap<String, EnumDef>,
+    in_page_template: bool,
+) -> Result<Expr, CompileError> {
+    if ie.pre_rewritten {
+        return Ok(ie.expr.clone());
+    }
+    let scope_ctx = ScopeContext {
+        current_node: caller.self_id,
+        self_target: SelfTarget::Literal(caller.self_id),
+        parent_node: caller.parent_id,
+        parent_name: caller.parent_name,
+        prev_sibling: caller.prev_sibling_id,
+        has_next_sibling: caller.has_next_sibling,
+        child_ids: enclosing_child_ids,
+        num_children: enclosing_num_children,
+        child_node: None,
+        nodes,
+        shadowed_ports,
+        is_event_port: false,
+        parent_ports: caller.parent_ports,
+        lexical_scope,
+        env_scope,
+        node_fonts,
+        enclosing_component: enclosing_component_id,
+        comp_ports: None,
+        declared_state_names: None,
+        enums,
+        in_page_template,
+    };
+    rewrite_expr(&ie.expr, &scope_ctx)
+}
 
 pub(super) fn is_span_element(
     elem: &ElementNode,
@@ -48,7 +105,7 @@ pub(super) fn is_allowed_in_single_text(
     }
     matches!(
         elem.name.as_str(),
-        "Font" | "Anchor" | "Text" | "Link" | "Deposit"
+        "Font" | "Anchor" | "Link" | "Deposit"
     )
 }
 
@@ -631,6 +688,7 @@ fn drain_flushed_inline_items(
     }
     let has_text_or_span = pending_inline_items.iter().any(|it| match it {
         ContentItem::Text(t) => !t.text.trim().is_empty(),
+        ContentItem::InlineExpr(_) => true,
         ContentItem::Node(e) => is_span_element(e, registry),
         ContentItem::Let(l) => l
             .value
@@ -727,6 +785,9 @@ pub(super) fn coalesce_block_content_items<'a>(
         match item {
             ContentItem::Text(chunk) => {
                 pending_inline_items.push(ContentItem::Text(chunk.clone()));
+            }
+            ContentItem::InlineExpr(ie) => {
+                pending_inline_items.push(ContentItem::InlineExpr(ie.clone()));
             }
             ContentItem::Node(child_elem) => {
                 if is_inline_element(child_elem, registry)

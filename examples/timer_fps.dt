@@ -32,37 +32,32 @@
 \Text(
     x: 40px,
     y: 44px,
-    font: \Font(family: "sans-serif", size: 20px, weight: 700, color: #f8fafc),
-    text: "Timer & Frame Loop Telemetry"
-)
+    font: \Font(family: "sans-serif", size: 20px, weight: 700, color: #f8fafc)
+) { Timer & Frame Loop Telemetry }
 
 \Text(
     x: 40px,
     y: 80px,
-    font: \Font(family: "sans-serif", size: 16px, weight: 600, color: #38bdf8),
-    text: "Instantaneous FPS: " + inst_fps.to_fixed(1)
-)
+    font: \Font(family: "sans-serif", size: 16px, weight: 600, color: #38bdf8)
+) { \("Instantaneous FPS: " + inst_fps.to_fixed(1)) }
 
 \Text(
     x: 40px,
     y: 108px,
-    font: \Font(family: "sans-serif", size: 16px, weight: 600, color: #34d399),
-    text: "Average FPS: " + avg_fps.to_fixed(1)
-)
+    font: \Font(family: "sans-serif", size: 16px, weight: 600, color: #34d399)
+) { \("Average FPS: " + avg_fps.to_fixed(1)) }
 
 \Text(
     x: 40px,
     y: 136px,
-    font: font,
-    text: "Frame Delta (dt): " + dt_ms.to_fixed(2) + " ms   |   Frames: " + clock.frames
-)
+    font: font
+) { \("Frame Delta (dt): " + dt_ms.to_fixed(2) + " ms   |   Frames: " + clock.frames) }
 
 \Text(
     x: 40px,
     y: 164px,
-    font: font,
-    text: "Elapsed Time: " + clock.time.to_seconds().to_fixed(2) + " s"
-)
+    font: font
+) { \("Elapsed Time: " + clock.time.to_seconds().to_fixed(2) + " s") }
 
 // Fixed-Length 5s Timer Card
 \Rect(x: 24px, y: 224px, width: 448px, height: 116px, radius: 12px, color: #1e293b, border_width: 1px, border_color: #334155)
@@ -70,9 +65,8 @@
 \Text(
     x: 40px,
     y: 244px,
-    font: font,
-    text: "Fixed 5s Timer: " + intro_status
-)
+    font: font
+) { \("Fixed 5s Timer: " + intro_status) }
 
 \Rect(x: 40px, y: 280px, width: 400px, height: 20px, radius: 10px, color: #0f172a)
 \Rect(x: 40px, y: 280px, width: intro_w, height: 20px, radius: 10px, color: #a855f7)
@@ -83,9 +77,8 @@
 \Text(
     x: 40px,
     y: 380px,
-    font: font,
-    text: "Indefinite Oscillator (IndefiniteTimer()):"
-)
+    font: font
+) { Indefinite Oscillator (IndefiniteTimer()): }
 
 \Rect(x: 40px, y: 420px, width: 400px, height: 24px, radius: 12px, color: #0f172a)
 \Rect(x: wave_x, y: 416px, width: 40px, height: 32px, radius: 8px, color: #38bdf8)

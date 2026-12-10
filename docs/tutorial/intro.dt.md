@@ -612,9 +612,8 @@ make expressions using `prev` and `next`.
     \let t = \Text(
         x: x + (16px - t.width)/2,
         y: x + (16px - t.height)/2,
-        font: \Font(family: "Arial", size: 12pt, color: #000),
-        text: n.to_fixed()
-    )
+        font: \Font(family: "Arial", size: 12pt, color: #000)
+    ) { \(n) }
 }
 
 \Component Diagonal {

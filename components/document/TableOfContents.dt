@@ -31,7 +31,7 @@
         y: y,
         font: \Font(font: entry_font, color: #0f172a)
     ) {
-        \Link(to: target, text: display_title)
+        \Link(to: target) { \(display_title) }
     };
 
     \let page_label = \Text(
@@ -39,7 +39,7 @@
         y: y,
         font: \Font(font: entry_font, color: #334155)
     ) {
-        \Link(to: target, text: "" + target.page)
+        \Link(to: target) { \(target.page) }
     };
 
     \let leader_start = title_link.right + 8px;
@@ -84,9 +84,8 @@
     ) {
         \Text(
             font: heading_font,
-            text: title,
             pagination: \Pagination(breakable: false, keep_with_next: true)
-        )
+        ) { \(title) }
         \HDivider(color: #cbd5e1)
         \Children
     };

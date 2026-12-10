@@ -338,7 +338,6 @@ Every `.dt` document has an implicit root viewport node named `window`. You can 
 | `font` | Required Input (or via `\env font`) | `Font` | Ambient `\env font` (or parent `\Text.font` for inline spans) | Reference to a `\Font` node specifying `size`, `weight`, `family`, `line_height`, `italic`, `letter_spacing`, and `color`. |
 | `width` | Optional Input / Computed | `Distance` | `text_width(text, font.size, font.weight, font.family)` | If omitted, shrink-wraps to single-line advance width. If provided, wraps lines to `width`. |
 | `height` | Optional Input / Computed | `Distance` | `text_height(text, font.size, font.weight, font.family, width, ...)` | Automatically computed from wrapped line count and vertical trim settings (`text_bounds`). |
-| `text` | Optional Input | `String` / `Float` / `Integer` / `Bool` | Body `{ "..." }` text content | Dynamic text expression (overrides static `{ "..." }` body when set). |
 | `underline` | Optional Input | `Boolean` | `false` | Draws an underline across the text run. |
 | `paragraph_style` | `env` Input | `ParagraphStyle` | `\ParagraphStyle()` | Controls paragraph alignment (`align`) and first-line indentation (`indent`); resolved via lexical `\env paragraph_style` or explicit port. |
 | `text_bounds` | `env` Input | `TextBounds` | `\TextBounds(start_at: TextStart.Capital, end_at: TextEnd.Baseline)` | Controls vertical metric trimming (`start_at` and `end_at`) of the text bounding box; resolved via lexical `\env text_bounds` or explicit port. |
@@ -360,19 +359,23 @@ You can override vertical metric trimming for an entire subtree using `\env text
   * `TextEnd.EmBottom`: `bottom` aligns with the bottom of the em-square.
   * `TextEnd.GapBottom`: `bottom` includes the lower half of the line gap.
 
-#### Inline Rich Text Spans
-A `\Text` block can mix string literals and inline child `\Text` or `\Link` elements inside its `{ ... }` content block:
+#### Inline Rich Text Spans & Expression Interpolation (`\( ... )`)
+A `\Text` block mixes prose, inline `\Span` / `\InlineBox` elements (such as `\Bold`, `\Italic`, `\Link`), and dynamic expression interpolations `\( expr )` inside its `{ ... }` content slot:
 
 ```dt
 \Text(x: 20px, y: 20px, width: 400px, font: \Font(size: 16px)) {
-    "Read the "
-    \Link(url: "#/guide/intro") { "Introduction" }
-    " or highlight "
-    \Text(font: \Font(color: #dc2626), underline: true) { "important terms" }
-    " inline."
+    Read the \Link(url: "#/guide/intro") { Introduction } on page \Bold { \(target.page) }
+    for Section \(parent.section.number): \(parent.section.title).
 }
 ```
-Inline child nodes inherit `font` from their parent `\Text` node and are shaped as continuous inline glyph runs by Parley.
+
+Inline interpolations `\( expr )`:
+* Are supported inside `{ ... }` content slots (not inside `"..."` string literals).
+* Accept printable scalar types (`String`, `Integer`, `Float`, `Boolean`) and reject dimensional or non-scalar types (`Distance`, `Area`, `Duration`, `Color`, `Enum`, `Path`, `Node`, etc.) at compile time—convert dimensional values first with `.to_px()`, `.to_pt()`, `.to_seconds()`, or `.to_fixed(...)`.
+* Evaluate in the enclosing `{ ... }` body's scope (matching `\let` inside `{ ... }`: `self` is the enclosing element and `parent` is its parent).
+* Stay fully reactive in the layout DAG (updating `text_width`, `text_height`, inline span ranges, and `\PagedFlow` forward `.page` references automatically).
+
+Inline `\Span` children inherit `font` from their parent `\Text` node and are shaped as continuous inline glyph runs by Parley. Nested `\Text` inside `\Text` is not permitted; use `\Span` for inline styling and `\( ... )` for dynamic values.
 
 ---
 

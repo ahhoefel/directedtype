@@ -481,17 +481,15 @@
     \let icon_node = \Text(
         x: icon_x,
         y: icon_y,
-        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000),
-        text: icon
-    );
+        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000)
+    ) { \(icon) };
 
     \let label_node = \Text(
         x: label_x,
         y: label_y,
         font: \Font(font: label_font, color: has_label ? resolved_text_color : #00000000),
-        text_bounds: tab_text_bounds,
-        text: label
-    );
+        text_bounds: tab_text_bounds
+    ) { \(label) };
 }
 
 // 2. Intrinsic Width Tab with `label` prop (and optional `icon`)
@@ -678,17 +676,15 @@
     \let icon_node = \Text(
         x: icon_x,
         y: icon_y,
-        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000),
-        text: icon
-    );
+        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000)
+    ) { \(icon) };
 
     \let label_node = \Text(
         x: label_x,
         y: label_y,
         font: \Font(font: label_font, color: has_label ? resolved_text_color : #00000000),
-        text_bounds: tab_text_bounds,
-        text: label
-    );
+        text_bounds: tab_text_bounds
+    ) { \(label) };
 }
 
 // 3. Explicit Width Tab with Child Label Text (or Icon-Only)
@@ -869,9 +865,8 @@
     \let icon_node = \Text(
         x: icon_x,
         y: icon_y,
-        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000),
-        text: icon
-    );
+        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000)
+    ) { \(icon) };
 
     \let label_node = \Text(
         x: label_x,
@@ -1066,9 +1061,8 @@
     \let icon_node = \Text(
         x: icon_x,
         y: icon_y,
-        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000),
-        text: icon
-    );
+        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000)
+    ) { \(icon) };
 
     \let label_node = \Text(
         x: label_x,

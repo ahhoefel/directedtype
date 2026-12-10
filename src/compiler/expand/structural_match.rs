@@ -1440,6 +1440,7 @@ fn expand_top_level_arm_body(
                 }
             }
             ContentItem::Text(_)
+            | ContentItem::InlineExpr(_)
             | ContentItem::ParagraphBreak(_)
             | ContentItem::Children(_)
             | ContentItem::Alias(_)

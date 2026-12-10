@@ -109,7 +109,6 @@ impl BuiltinPrimitive for TextPrimitive {
     fn default_port_sets(&self) -> &'static [&'static [(&'static str, BuiltinDefault)]] {
         const TEXT_DEFAULTS: &[(&str, BuiltinDefault)] = &[
             ("width", BuiltinDefault::Unset),
-            ("text", BuiltinDefault::String("")),
             ("underline", BuiltinDefault::Bool(false)),
             ("z", BuiltinDefault::Integer(0)),
             ("pagination", BuiltinDefault::Expr("\\Pagination(breakable: true)")),
@@ -133,7 +132,6 @@ impl BuiltinPrimitive for TextPrimitive {
             "width",
             "z",
             "baseline",
-            "text",
             "font",
             "paragraph_style",
             "underline",
@@ -158,7 +156,7 @@ impl BuiltinPrimitive for TextPrimitive {
             "baseline" | "baseline_offset" | "indent" | "word_spacing" | "min_width" => {
                 Some(StaticType::Distance)
             }
-            "text" | "lang" => Some(StaticType::String),
+            "lang" => Some(StaticType::String),
             "align" => Some(StaticType::Enum("Align".to_string())),
             "line_break" => Some(StaticType::Enum("LineBreak".to_string())),
             "hyphens" => Some(StaticType::Enum("Hyphens".to_string())),
@@ -321,9 +319,9 @@ impl BuiltinPrimitive for TextPrimitive {
             });
         }
 
-        if !state.ports.contains_key("text") {
+        if !state.ports.contains_key("__text") {
             if let Some(synth_expr) = synthesize_dynamic_inline_text_expr(state.doc, node_id, elem.span) {
-                state.ports.insert("text".to_string(), synth_expr);
+                state.ports.insert("__text".to_string(), synth_expr);
             }
         }
 
@@ -364,24 +362,18 @@ impl BuiltinPrimitive for TextPrimitive {
     }
 }
 
-/// Builds a concatenated string `text` expression when a `\Text` node embeds inline
-/// `\Text(text: ...)` or `\Span(text: ...)` dynamic children inside mixed content.
+/// Builds a concatenated string `__text` expression when a `\Text` node embeds inline
+/// `\( ... )` dynamic expressions (either directly or inside nested `\Span` children).
 fn synthesize_dynamic_inline_text_expr(
     doc: &ExpandedDocument,
     node_id: NodeId,
     span: Span,
 ) -> Option<Expr> {
     let node = doc.get_node(node_id)?;
-    let mut placeholders: Vec<(usize, NodeId)> = Vec::new();
+    let mut placeholders: Vec<(usize, NodeId, String)> = Vec::new();
     for ts in &node.text_spans {
-        if ts.range.is_empty() {
-            if let Some(cid) = ts.node_id {
-                if let Some(cnode) = doc.get_node(cid) {
-                    if cnode.text_content.is_none() && cnode.ports.contains_key("text") {
-                        placeholders.push((ts.range.start, cid));
-                    }
-                }
-            }
+        if let Some((owner_id, ref port_name)) = ts.dynamic_text_port {
+            placeholders.push((ts.range.start, owner_id, port_name.clone()));
         }
     }
     if placeholders.is_empty() {
@@ -403,7 +395,7 @@ fn synthesize_dynamic_inline_text_expr(
     };
 
     let mut cursor = 0usize;
-    for (pos, cid) in placeholders {
+    for (pos, owner_id, port_name) in placeholders {
         let clamped = pos.min(base.len()).max(cursor);
         if clamped > cursor {
             push_part(Expr::Literal(Literal::String(
@@ -412,18 +404,12 @@ fn synthesize_dynamic_inline_text_expr(
             )));
         }
         cursor = clamped;
-        let child_text_access = Expr::MemberAccess(MemberAccessExpr {
-            target: std::sync::Arc::new(Expr::Ident(Ident::from_node(cid, span))),
-            member: Ident::new("text", span),
+        let dyn_access = Expr::MemberAccess(MemberAccessExpr {
+            target: std::sync::Arc::new(Expr::Ident(Ident::from_node(owner_id, span))),
+            member: Ident::new(port_name, span),
             span,
         });
-        let coerced = Expr::Binary(BinaryExpr {
-            op: BinaryOp::Add,
-            left: std::sync::Arc::new(Expr::Literal(Literal::String(String::new(), span))),
-            right: std::sync::Arc::new(child_text_access),
-            span,
-        });
-        push_part(coerced);
+        push_part(dyn_access);
     }
     if cursor < base.len() {
         push_part(Expr::Literal(Literal::String(
@@ -936,31 +922,127 @@ fn resolve_baseline_and_y(
     }
 }
 
-/// Collects the flat 7-tuple style arguments per inline span and inline box for `text_width`, `text_height`, and `span_metric`.
+fn make_str_len_expr(owner_id: NodeId, port_name: &str, span: Span) -> Expr {
+    let access = Expr::MemberAccess(MemberAccessExpr {
+        target: std::sync::Arc::new(Expr::Ident(Ident::from_node(owner_id, span))),
+        member: Ident::new(port_name, span),
+        span,
+    });
+    Expr::Call(CallExpr {
+        callee: Ident::new("__str_len", span),
+        args: vec![access],
+        span,
+    })
+}
+
+fn build_shifted_offset_expr(
+    base: usize,
+    extra_lens: &[Expr],
+    span: Span,
+) -> Expr {
+    if extra_lens.is_empty() {
+        return Expr::Literal(Literal::Integer(base as i64, span));
+    }
+    let mut acc = if base == 0 {
+        extra_lens[0].clone()
+    } else {
+        Expr::Binary(BinaryExpr {
+            op: BinaryOp::Add,
+            left: std::sync::Arc::new(Expr::Literal(Literal::Integer(base as i64, span))),
+            right: std::sync::Arc::new(extra_lens[0].clone()),
+            span,
+        })
+    };
+    for len_expr in &extra_lens[1..] {
+        acc = Expr::Binary(BinaryExpr {
+            op: BinaryOp::Add,
+            left: std::sync::Arc::new(acc),
+            right: std::sync::Arc::new(len_expr.clone()),
+            span,
+        });
+    }
+    acc
+}
+
+/// Collects the flat 8-tuple style arguments per inline span and inline box for `text_width`, `text_height`, and `span_metric`.
 fn collect_span_and_inline_box_style_args(
     state: &PrimitiveExpandState<'_, '_>,
     size_expr: &Expr,
     weight_expr: &Expr,
     font_expr: &Expr,
-) -> (Vec<Expr>, Vec<(NodeId, usize, usize)>) {
+) -> (Vec<Expr>, Vec<(NodeId, Expr, Expr)>) {
     let elem = state.elem;
     let node_id = state.node_id;
     let mut span_style_args: Vec<Expr> = Vec::new();
-    let mut unique_span_nodes: Vec<(NodeId, usize, usize)> = Vec::new();
+    let mut unique_span_nodes: Vec<(NodeId, Expr, Expr)> = Vec::new();
     let ts_list = state.doc.nodes[node_id.0].text_spans.clone();
 
-    for ts in &ts_list {
+    let placeholders: Vec<(usize, usize, Expr)> = ts_list
+        .iter()
+        .enumerate()
+        .filter_map(|(s_idx, ts)| {
+            ts.dynamic_text_port.as_ref().map(|(owner_id, port_name)| {
+                (
+                    s_idx,
+                    ts.range.start,
+                    make_str_len_expr(*owner_id, port_name, elem.span),
+                )
+            })
+        })
+        .collect();
+
+    for (s_idx, ts) in ts_list.iter().enumerate() {
+        let is_dynamic = ts.dynamic_text_port.is_some();
+        let (ts_start, ts_end) = if placeholders.is_empty() {
+            (
+                Expr::Literal(Literal::Integer(ts.range.start as i64, elem.span)),
+                Expr::Literal(Literal::Integer(ts.range.end as i64, elem.span)),
+            )
+        } else if let Some((owner_id, ref port_name)) = ts.dynamic_text_port {
+            let start_shifts: Vec<Expr> = placeholders
+                .iter()
+                .filter(|&&(p_idx, p_pos, _)| {
+                    p_pos < ts.range.start || (p_pos == ts.range.start && p_idx < s_idx)
+                })
+                .map(|(_, _, e)| e.clone())
+                .collect();
+            let start_expr = build_shifted_offset_expr(ts.range.start, &start_shifts, elem.span);
+            let self_len = make_str_len_expr(owner_id, port_name, elem.span);
+            let mut end_shifts = start_shifts;
+            end_shifts.push(self_len);
+            let end_expr = build_shifted_offset_expr(ts.range.start, &end_shifts, elem.span);
+            (start_expr, end_expr)
+        } else {
+            let start_shifts: Vec<Expr> = placeholders
+                .iter()
+                .filter(|&&(p_idx, p_pos, _)| {
+                    p_pos < ts.range.start || (p_pos == ts.range.start && p_idx < s_idx)
+                })
+                .map(|(_, _, e)| e.clone())
+                .collect();
+            let end_shifts: Vec<Expr> = placeholders
+                .iter()
+                .filter(|&&(p_idx, p_pos, _)| {
+                    p_pos < ts.range.end || (p_pos == ts.range.end && p_idx < s_idx)
+                })
+                .map(|(_, _, e)| e.clone())
+                .collect();
+            (
+                build_shifted_offset_expr(ts.range.start, &start_shifts, elem.span),
+                build_shifted_offset_expr(ts.range.end, &end_shifts, elem.span),
+            )
+        };
+
         for &nid in ts.node_ids.iter().chain(ts.node_id.iter()) {
             if let Some(entry) = unique_span_nodes.iter_mut().find(|(id, _, _)| *id == nid) {
-                entry.1 = entry.1.min(ts.range.start);
-                entry.2 = entry.2.max(ts.range.end);
+                entry.2 = ts_end.clone();
             } else {
-                unique_span_nodes.push((nid, ts.range.start, ts.range.end));
+                unique_span_nodes.push((nid, ts_start.clone(), ts_end.clone()));
             }
         }
-        if (!ts.node_ids.is_empty() || ts.node_id.is_some()) && ts.range.start < ts.range.end {
-            let ts_start = Expr::Literal(Literal::Integer(ts.range.start as i64, elem.span));
-            let ts_end = Expr::Literal(Literal::Integer(ts.range.end as i64, elem.span));
+        if (!ts.node_ids.is_empty() || ts.node_id.is_some())
+            && (ts.range.start < ts.range.end || is_dynamic)
+        {
             let fid_opt = ts
                 .node_ids
                 .iter()
@@ -1054,7 +1136,16 @@ fn collect_span_and_inline_box_style_args(
     for ib in &ib_list {
         let ib_ident = Expr::Ident(Ident::from_node(ib.node_id, elem.span));
         let ib_first = Expr::Literal(Literal::Integer(-(ib.node_id.0 as i64 + 1), elem.span));
-        let ib_index = Expr::Literal(Literal::Integer(ib.index as i64, elem.span));
+        let ib_index = if placeholders.is_empty() {
+            Expr::Literal(Literal::Integer(ib.index as i64, elem.span))
+        } else {
+            let ib_shifts: Vec<Expr> = placeholders
+                .iter()
+                .filter(|&&(_, p_pos, _)| p_pos <= ib.index)
+                .map(|(_, _, e)| e.clone())
+                .collect();
+            build_shifted_offset_expr(ib.index, &ib_shifts, elem.span)
+        };
         let ib_width = Expr::MemberAccess(MemberAccessExpr {
             target: std::sync::Arc::new(ib_ident.clone()),
             member: Ident::new("width", elem.span),
@@ -1104,7 +1195,7 @@ fn synthesize_span_and_inline_box_metrics(
     font_expr: &Expr,
     start_at_expr: &Expr,
     span_style_args: &[Expr],
-    unique_span_nodes: Vec<(NodeId, usize, usize)>,
+    unique_span_nodes: Vec<(NodeId, Expr, Expr)>,
 ) {
     let elem = state.elem;
     let node_id = state.node_id;
@@ -1116,10 +1207,10 @@ fn synthesize_span_and_inline_box_metrics(
         .doc
         .get_node(node_id)
         .and_then(|n| n.text_content.clone());
-    let text_arg_expr = if state.ports.contains_key("text") {
+    let text_arg_expr = if state.ports.contains_key("__text") {
         Expr::MemberAccess(MemberAccessExpr {
             target: std::sync::Arc::new(self_ident.clone()),
-            member: Ident::new("text", elem.span),
+            member: Ident::new("__text", elem.span),
             span: elem.span,
         })
     } else {
@@ -1207,8 +1298,8 @@ fn synthesize_span_and_inline_box_metrics(
         for metric_name in ["x", "y", "width", "height", "baseline"] {
             let mut m_args = vec![
                 Expr::Literal(Literal::String(metric_name.to_string(), elem.span)),
-                Expr::Literal(Literal::Integer(s_start as i64, elem.span)),
-                Expr::Literal(Literal::Integer(s_end as i64, elem.span)),
+                s_start.clone(),
+                s_end.clone(),
                 own_shift.clone(),
                 text_arg_expr.clone(),
                 text_x_expr.clone(),
@@ -1360,7 +1451,7 @@ fn resolve_text_dimensions(
         .doc
         .get_node(node_id)
         .and_then(|n| n.text_content.clone());
-    let has_dynamic_text = state.ports.contains_key("text");
+    let has_dynamic_text = state.ports.contains_key("__text");
     let has_inline_boxes = state
         .doc
         .get_node(node_id)
@@ -1379,10 +1470,10 @@ fn resolve_text_dimensions(
     let (size_expr, weight_expr, font_expr, start_at_expr) =
         build_text_font_metric_refs(state, &self_ident);
 
-    let text_arg_expr = if state.ports.contains_key("text") {
+    let text_arg_expr = if state.ports.contains_key("__text") {
         Expr::MemberAccess(MemberAccessExpr {
             target: std::sync::Arc::new(self_ident.clone()),
-            member: Ident::new("text", elem.span),
+            member: Ident::new("__text", elem.span),
             span: elem.span,
         })
     } else {

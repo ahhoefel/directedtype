@@ -178,9 +178,8 @@
     \let btn_text = \Text(
         x: x + max(0, (width - btn_text.width) / 2),
         y: y + max(0, (btn_height - btn_text.height) / 2),
-        font: \Font(font: env.font, color: text_color),
-        text: label
-    );
+        font: \Font(font: env.font, color: text_color)
+    ) { \(label) };
 }
 
 // 2. Intrinsic Width Button with `label` prop
@@ -350,9 +349,8 @@
     \let btn_text = \Text(
         x: x + max(0, (resolved_width - btn_text.width) / 2),
         y: y + max(0, (btn_height - btn_text.height) / 2),
-        font: \Font(font: env.font, color: text_color),
-        text: label
-    );
+        font: \Font(font: env.font, color: text_color)
+    ) { \(label) };
 }
 
 // 3. Explicit Width Button with child text content (`\Button(width: 120px) { Click Me }`)

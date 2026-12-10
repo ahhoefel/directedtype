@@ -785,7 +785,7 @@ fn test_property_bullet_vertical_centering() {
 fn test_let_bound_var_name_in_dom_tree() {
     let source = r#"
         \let heading_font = \Font(size: 24px, weight: 700, family: "Arial")
-        \Text(x: 0, y: 0, font: heading_font, text: "Hello World")
+        \Text(x: 0, y: 0, font: heading_font) { Hello World }
     "#;
     let doc = directedtype::parse(source).expect("Parse ok");
     let layout = directedtype::evaluate_document_with_window(&doc, 800.0, 600.0).expect("Layout ok");
@@ -804,7 +804,7 @@ fn test_let_bound_var_name_in_dom_tree() {
 fn test_expandable_reference_properties() {
     let source = r#"
         \let heading_font = \Font(size: 24px, weight: 700, family: "Arial")
-        \Text(id: "my_text", x: 0, y: 0, font: heading_font, text: "Hello World")
+        \Text(id: "my_text", x: 0, y: 0, font: heading_font) { Hello World }
     "#;
     let doc = directedtype::parse(source).expect("Parse ok");
     let layout = directedtype::evaluate_document_with_window(&doc, 800.0, 600.0).expect("Layout ok");

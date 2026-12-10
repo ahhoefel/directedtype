@@ -3769,34 +3769,28 @@ fn test_number_to_string_builtins() {
 
     \Text(
         x: 0, y: 0,
-        text: to_fixed(pi, 2),
         font: \Font(size: 14px, color: #fff), width: 100px
-    )
+    ) { \(to_fixed(pi, 2)) }
     \Text(
         x: 0, y: 0,
-        text: pi.to_fixed(4),
         font: \Font(size: 14px, color: #fff), width: 100px
-    )
+    ) { \(pi.to_fixed(4)) }
     \Text(
         x: 0, y: 0,
-        text: whole.to_fixed(0),
         font: \Font(size: 14px, color: #fff), width: 100px
-    )
+    ) { \(whole.to_fixed(0)) }
     \Text(
         x: 0, y: 0,
-        text: to_precision(n1, 4),
         font: \Font(size: 14px, color: #fff), width: 100px
-    )
+    ) { \(to_precision(n1, 4)) }
     \Text(
         x: 0, y: 0,
-        text: small.to_precision(2),
         font: \Font(size: 14px, color: #fff), width: 100px
-    )
+    ) { \(small.to_precision(2)) }
     \Text(
         x: 0, y: 0,
-        text: n1.to_precision(2),
         font: \Font(size: 14px, color: #fff), width: 100px
-    )
+    ) { \(n1.to_precision(2)) }
     "#;
 
     let doc = parse(input).expect("parse ok");
@@ -3805,7 +3799,7 @@ fn test_number_to_string_builtins() {
         .nodes
         .iter()
         .filter(|n| n.name == "Text")
-        .map(|n| n.properties.get("text").and_then(|v| v.as_str()).map(|s| s.to_string()))
+        .map(|n| directedtype::compiler::text::resolve_active_rich_text(n, &layout).0)
         .collect();
     assert_eq!(texts.len(), 6);
 
@@ -3842,7 +3836,7 @@ fn test_list_component_custom_bullet_port() {
         .nodes
         .iter()
         .filter(|n| n.name == "Text")
-        .filter_map(|n| n.properties.get("text").and_then(|v| v.as_str()).map(|s| s.to_string()))
+        .filter_map(|n| directedtype::compiler::text::resolve_active_rich_text(n, &layout).0)
         .collect();
 
     assert!(texts.contains(&"•".to_string()), "Expected default bullet '•', got: {:?}", texts);
@@ -3926,9 +3920,8 @@ fn test_distance_units_px_and_pt_and_conversions() {
     \Text(
         x: 0,
         y: 0,
-        font: \Font(size: 12pt),
-        text: px_num.to_fixed(0) + "," + pt_num.to_fixed(0) + "," + px_fn.to_fixed(0) + "," + pt_fn.to_fixed(0)
-    )
+        font: \Font(size: 12pt)
+    ) { \(px_num.to_fixed(0)),\(pt_num.to_fixed(0)),\(px_fn.to_fixed(0)),\(pt_fn.to_fixed(0)) }
     "#;
 
     let doc = parse(input).expect("parse ok");
@@ -3949,7 +3942,7 @@ fn test_distance_units_px_and_pt_and_conversions() {
 
     let text = layout.nodes.iter().find(|n| n.name == "Text").unwrap();
     assert_eq!(
-        text.properties.get("text").and_then(|v| v.as_str()),
+        directedtype::compiler::text::resolve_active_rich_text(text, &layout).0.as_deref(),
         Some("16,12,32,24")
     );
 }

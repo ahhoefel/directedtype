@@ -1087,6 +1087,15 @@ pub fn validate_registered_component_def(
                         }
                     }
                 }
+                ContentItem::InlineExpr(ie) => {
+                    return Err(CompileError::Custom {
+                        message: format!(
+                            "Inline interpolation '\\(...)' is not allowed directly inside a \\Span definition ('{}'); \\Span bodies may only contain port/environment directives and \\Children",
+                            comp_def.name.as_str()
+                        ),
+                        span: ie.span,
+                    });
+                }
                 ContentItem::Text(chunk) if !chunk.text.trim().is_empty() => {
                     return Err(CompileError::Custom {
                         message: format!(
@@ -1229,6 +1238,7 @@ fn validate_component_directive_self_in_body(
             ComponentBodyItem::Node(_)
             | ComponentBodyItem::Children(_)
             | ComponentBodyItem::Text(_)
+            | ComponentBodyItem::InlineExpr(_)
             | ComponentBodyItem::ParagraphBreak(_) => {}
         }
     }
@@ -1497,6 +1507,7 @@ pub(super) fn collect_nested_lets<'a>(items: &'a [ContentItem], out: &mut Vec<&'
                     collect_nested_lets(&arm.body, out);
                 }
             }
+            ContentItem::InlineExpr(ie) => collect_expr_lets(&ie.expr, out),
             ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => {}
         }
     }

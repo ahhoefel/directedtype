@@ -1622,6 +1622,52 @@ pub fn eval_expr_with_env<E: EvalEnv>(expr: &Expr, env: &E) -> Result<Value, Com
                     let sigfigs = evaluated_args.get(1).and_then(|v| v.as_f64()).unwrap_or(1.0).max(1.0) as usize;
                     Ok(Value::String(format_sigfigs(val, sigfigs)))
                 }
+                "__inline_str" => {
+                    let Some(val) = evaluated_args.first() else {
+                        return Ok(Value::String(String::new()));
+                    };
+                    match val {
+                        Value::String(s) => Ok(Value::String(s.clone())),
+                        Value::Integer(i) => Ok(Value::String(format!("{i}"))),
+                        Value::Float(f) => {
+                            if *f == 0.0 {
+                                Ok(Value::String("0".to_string()))
+                            } else if f.fract() == 0.0 && f.is_finite() {
+                                Ok(Value::String(format!("{:.0}", f)))
+                            } else {
+                                Ok(Value::String(format!("{f}")))
+                            }
+                        }
+                        Value::Bool(b) => Ok(Value::String(format!("{b}"))),
+                        Value::Distance(_) => Err(CompileError::Custom {
+                            message: "Cannot interpolate Distance directly in \\(...); convert to a unitless number first (e.g. .to_px(), .to_pt()) or format with .to_fixed(...)".to_string(),
+                            span: c.span,
+                        }),
+                        Value::Area(_) => Err(CompileError::Custom {
+                            message: "Cannot interpolate Area directly in \\(...); convert to a unitless number first or format with .to_fixed(...)".to_string(),
+                            span: c.span,
+                        }),
+                        Value::Duration(_) => Err(CompileError::Custom {
+                            message: "Cannot interpolate Duration directly in \\(...); convert to a unitless number first (e.g. .to_seconds(), .to_ms())".to_string(),
+                            span: c.span,
+                        }),
+                        other => Err(CompileError::Custom {
+                            message: format!(
+                                "Cannot interpolate {} in \\(...); only String, Integer, Float, and Boolean values are allowed",
+                                other.type_name()
+                            ),
+                            span: c.span,
+                        }),
+                    }
+                }
+                "__str_len" => {
+                    let len = evaluated_args
+                        .first()
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.len() as i64)
+                        .unwrap_or(0);
+                    Ok(Value::Integer(len))
+                }
                 name if crate::ast::DistanceUnit::from_conversion_fn(name).is_some() => {
                     let target_unit = crate::ast::DistanceUnit::from_conversion_fn(name).unwrap();
                     let Some(arg) = evaluated_args.first() else {

@@ -222,9 +222,8 @@
     \let switch_label = \Text(
         x: x + control_w + eff_gap,
         y: y + max(0px, (resolved_h - switch_label.height) / 2),
-        font: \Font(font: env.font, color: has_label ? label_color : #00000000),
-        text: label
-    );
+        font: \Font(font: env.font, color: has_label ? label_color : #00000000)
+    ) { \(label) };
 }
 
 // 2. Standalone Switch or Switch with child text content (`\Switch(checked: true)` or `\Switch(checked: true) { Wi-Fi }`)

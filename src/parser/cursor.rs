@@ -1,4 +1,4 @@
-use crate::ast::{ContentItem, ContentSlot, TextChunk};
+use crate::ast::{ContentItem, ContentSlot, InlineExpr, TextChunk};
 use crate::error::ParseError;
 use crate::span::{intern_file_name, LineIndex, Span};
 use crate::token::Token;
@@ -520,7 +520,61 @@ impl<'a> ParserCursor<'a> {
                             }
                         }
                         continue;
+                    } else if after_backslash.starts_with('(') {
+                        flush_text(
+                            &self.line_index,
+                            &mut raw_buf,
+                            &mut items,
+                            text_start,
+                            self.pos,
+                            false,
+                        );
+                        let bs_start = self.pos;
+                        self.reset_pos(self.pos + 1);
+                        let open_span = self.consume_token(&Token::LParen)?;
+                        if matches!(self.peek_token()?, Some((Token::RParen, _))) {
+                            let close_span = self.consume_token(&Token::RParen)?;
+                            return Err(ParseError::Custom {
+                                message: "Empty inline interpolation '\\()' requires an expression"
+                                    .to_string(),
+                                span: self.span(bs_start, close_span.end),
+                            });
+                        }
+                        let expr = crate::parser::expr::parse_expr(self)?;
+                        let close_span = match self.peek_token()?.cloned() {
+                            Some((Token::RParen, _)) => self.consume_token(&Token::RParen)?,
+                            Some((other, span)) => {
+                                return Err(ParseError::UnexpectedToken {
+                                    expected: "')' to close inline interpolation '\\(...)'"
+                                        .to_string(),
+                                    found: other.to_string(),
+                                    span,
+                                });
+                            }
+                            None => {
+                                return Err(ParseError::UnclosedDelimiter {
+                                    delimiter: ')',
+                                    open_span,
+                                });
+                            }
+                        };
+                        let span = self.span(bs_start, close_span.end);
+                        items.push(ContentItem::InlineExpr(InlineExpr {
+                            expr,
+                            span,
+                            pre_rewritten: false,
+                        }));
+                        self.reset_pos(close_span.end);
+                        text_start = self.pos;
+                        continue;
                     }
+                } else if after_backslash.starts_with('(') {
+                    let span = self.span(self.pos, self.pos + 2.min(rem.len()));
+                    return Err(ParseError::Custom {
+                        message: "Inline interpolation '\\(...)' is not allowed directly in a component definition body; wrap it in \\Text { ... }"
+                            .to_string(),
+                        span,
+                    });
                 }
 
                 if after_backslash
@@ -649,6 +703,7 @@ const FORCED_BREAK_SENTINEL: char = '\u{E001}';
 fn is_visual_content_item(item: &ContentItem) -> bool {
     match item {
         ContentItem::Text(_)
+        | ContentItem::InlineExpr(_)
         | ContentItem::Node(_)
         | ContentItem::Children(_)
         | ContentItem::Match(_) => true,

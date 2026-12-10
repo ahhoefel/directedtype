@@ -118,9 +118,8 @@
     \Text(
         x: left + 12px,
         y: top + 8px,
-        text: label,
         font: font_body
-    )
+    ) { \(label) }
     \Rect(
         x: left + 12px,
         y: top + 28px,

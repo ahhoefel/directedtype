@@ -572,10 +572,21 @@ pub struct ContentSlot {
     pub span: Span,
 }
 
-/// Content items inside a content slot: raw text runs interleaved with inline nodes.
+/// Inline expression interpolation inside a content slot: `\(expr)`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InlineExpr {
+    pub expr: Expr,
+    pub span: Span,
+    /// Set to `true` when already rewritten into the caller's scope (e.g. during
+    /// synthetic paragraph coalescing in a block container).
+    pub pre_rewritten: bool,
+}
+
+/// Content items inside a content slot: raw text runs interleaved with inline nodes and expressions.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ContentItem {
     Text(TextChunk),
+    InlineExpr(InlineExpr),
     ParagraphBreak(Span),
     Node(ElementNode),
     Children(ChildrenDirective),
@@ -591,6 +602,7 @@ impl ContentItem {
     pub fn span(&self) -> Span {
         match self {
             ContentItem::Text(t) => t.span,
+            ContentItem::InlineExpr(e) => e.span,
             ContentItem::ParagraphBreak(s) => *s,
             ContentItem::Node(n) => n.span,
             ContentItem::Children(c) => c.span,
