@@ -133,9 +133,8 @@ To extract the numeric `Float` value of a `Distance` in a specific unit—for ex
 \Rect(x: 0, y: 0, width: bar_w, height: 28px, color: #e0f2fe, border_color: #0284c7, border_width: 1px, radius: 4px)
 \let lbl = \Text(
     x: (bar_w - lbl.width) / 2,
-    y: (28px - lbl.height) / 2,
-    text: bar_w.to_in().to_fixed(0) + "in = " + bar_w.to_px().to_fixed(0) + "px = " + bar_w.to_pt().to_fixed(0) + "pt"
-)
+    y: (28px - lbl.height) / 2
+) { \(bar_w.to_in().to_fixed(0))in = \(bar_w.to_px().to_fixed(0))px = \(bar_w.to_pt().to_fixed(0))pt }
 ```
 
 <img src="images/values_and_expressions/example_2.png" alt="Example 2" width="228" height="64">
@@ -267,9 +266,8 @@ To branch on an enum (or any value) and produce a computed result, DirectedType 
     \Rect(x, y, width, height, color: bg, radius: 13px)
     \let t = \Text(
         x: x + 10px,
-        y: y + (height - t.height) / 2,
-        text: label
-    )
+        y: y + (height - t.height) / 2
+    ) { \(label) }
 }
 
 \Component Row {
@@ -360,9 +358,8 @@ Adding a `String` to another `String` with `+` concatenates them. To include num
     \Rect(x: 0, y: y, width: track_w * clamped, height: 18px, color: #3b82f6, radius: 4px)
     \let lbl = \Text(
         x: track_w + 10px,
-        y: y + (18px - lbl.height) / 2,
-        text: pct
-    )
+        y: y + (18px - lbl.height) / 2
+    ) { \(pct) }
 }
 
 \Meter(y: 0, value: 0.25)
@@ -481,8 +478,8 @@ The `parent` prefix is used to refer to a public property on the parent componen
 \Frame{
     \Icon(width: parent.width) { // from \Frame's width
        \let text = parent.text; // from \Frame's text
-       \Text(x: 4px, y: 4px, text)  
-       \Text(x: 4px, y: 24px, text: parent.parent.text) // also from \Frame's text
+       \Text(x: 4px, y: 4px) { \(text) }
+       \Text(x: 4px, y: 24px) { \(parent.parent.text) } // also from \Frame's text
     }
 }
 ```
@@ -500,7 +497,7 @@ wherever that component is instantiated.
 \Component TextFromParent(x: Distance, y: Distance) {
     \let text = parent.text; // reads from the component containing \TextFromParent
     \env font = \Font(family: "Arial", size: 12pt, color: #0f172a);
-    \Text(x: x, y: y, text)
+    \Text(x: x, y: y) { \(text) }
 }
 
 \TextContainer(text: "Hello world!") {
@@ -512,7 +509,7 @@ wherever that component is instantiated.
 ```
 
 <img src="images/values_and_expressions/example_6.png" alt="Example 6" width="188" height="68">
-In the example above we could have replaced `\Text(x: x, y: y, text)` with `\Text(x: x, y: y, text: parent.parent.text)` because the `parent.parent.text` expression is in the context of the `\Text` literal. So, its parent's parent is the parent of `\TextFromParent`.
+In the example above we could have replaced `\Text(x: x, y: y) { \(text) }` with `\Text(x: x, y: y) { \(parent.parent.text) }` because the `parent.parent.text` expression is in the context of the `\Text` literal. So, its parent's parent is the parent of `\TextFromParent`.
 
 Also, we could move the local `text` property in `\TextFromParent` to the signature in the following way and with the same effect:
 

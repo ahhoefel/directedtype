@@ -863,9 +863,8 @@
 <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: bar_w, <span class="tok-prop">height</span>: <span class="tok-number">28px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e0f2fe"></span>#e0f2fe</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0284c7"></span>#0284c7</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
 <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(
     <span class="tok-prop">x</span>: (bar_w - lbl.width) / <span class="tok-number">2</span>,
-    <span class="tok-prop">y</span>: (<span class="tok-number">28px</span> - lbl.height) / <span class="tok-number">2</span>,
-    <span class="tok-prop">text</span>: bar_w.to_in().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;in = &quot;</span> + bar_w.to_px().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;px = &quot;</span> + bar_w.to_pt().to_fixed(<span class="tok-number">0</span>) + <span class="tok-string">&quot;pt&quot;</span>
-)</code></pre>
+    <span class="tok-prop">y</span>: (<span class="tok-number">28px</span> - lbl.height) / <span class="tok-number">2</span>
+) { \(bar_w.to_in().to_fixed(<span class="tok-number">0</span>))in = \(bar_w.to_px().to_fixed(<span class="tok-number">0</span>))px = \(bar_w.to_pt().to_fixed(<span class="tok-number">0</span>))pt }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/values_and_expressions/example_2.png" alt="Example 2" width="228" height="64"></figure>
 <h3 id="duration-units">Duration Units<a class="dt-anchor" href="#duration-units" aria-label="Link to section">#</a></h3>
@@ -988,9 +987,8 @@
     <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: bg, <span class="tok-prop">radius</span>: <span class="tok-number">13px</span>)
     <span class="tok-keyword">\let</span> t = <span class="tok-component">\Text</span>(
         <span class="tok-prop">x</span>: x + <span class="tok-number">10px</span>,
-        <span class="tok-prop">y</span>: y + (height - t.height) / <span class="tok-number">2</span>,
-        <span class="tok-prop">text</span>: label
-    )
+        <span class="tok-prop">y</span>: y + (height - t.height) / <span class="tok-number">2</span>
+    ) { \(label) }
 }
 
 <span class="tok-keyword">\Component</span> Row {
@@ -1082,9 +1080,8 @@
     <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: track_w * clamped, <span class="tok-prop">height</span>: <span class="tok-number">18px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
     <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(
         <span class="tok-prop">x</span>: track_w + <span class="tok-number">10px</span>,
-        <span class="tok-prop">y</span>: y + (<span class="tok-number">18px</span> - lbl.height) / <span class="tok-number">2</span>,
-        <span class="tok-prop">text</span>: pct
-    )
+        <span class="tok-prop">y</span>: y + (<span class="tok-number">18px</span> - lbl.height) / <span class="tok-number">2</span>
+    ) { \(pct) }
 }
 
 <span class="tok-component">\Meter</span>(<span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">value</span>: <span class="tok-number">0.25</span>)
@@ -1186,8 +1183,8 @@
 <span class="tok-component">\Frame</span>{
     <span class="tok-component">\Icon</span>(<span class="tok-prop">width</span>: <span class="tok-keyword">parent</span>.width) { <span class="tok-comment">// from \Frame's width</span>
        <span class="tok-keyword">\let</span> text = <span class="tok-keyword">parent</span>.text; <span class="tok-comment">// from \Frame's text</span>
-       <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">4px</span>, <span class="tok-prop">y</span>: <span class="tok-number">4px</span>, text)  
-       <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">4px</span>, <span class="tok-prop">y</span>: <span class="tok-number">24px</span>, <span class="tok-prop">text</span>: <span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.text) <span class="tok-comment">// also from \Frame's text</span>
+       <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">4px</span>, <span class="tok-prop">y</span>: <span class="tok-number">4px</span>) { \(text) }
+       <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">4px</span>, <span class="tok-prop">y</span>: <span class="tok-number">24px</span>) { \(<span class="tok-keyword">parent</span>.<span class="tok-keyword">parent</span>.text) } <span class="tok-comment">// also from \Frame's text</span>
     }
 }</code></pre>
 </div>
@@ -1200,7 +1197,7 @@
 <span class="tok-keyword">\Component</span> TextFromParent(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>) {
     <span class="tok-keyword">\let</span> text = <span class="tok-keyword">parent</span>.text; <span class="tok-comment">// reads from the component containing \TextFromParent</span>
     <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
-    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, text)
+    <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y) { \(text) }
 }
 
 <span class="tok-component">\TextContainer</span>(<span class="tok-prop">text</span>: <span class="tok-string">&quot;Hello world!&quot;</span>) {
@@ -1211,7 +1208,7 @@
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/values_and_expressions/example_6.png" alt="Example 6" width="188" height="68"></figure>
-<p>In the example above we could have replaced <code>\Text(x: x, y: y, text)</code> with <code>\Text(x: x, y: y, text: parent.parent.text)</code> because the <code>parent.parent.text</code> expression is in the context of the <code>\Text</code> literal. So, its parent's parent is the parent of <code>\TextFromParent</code>.</p>
+<p>In the example above we could have replaced <code>\Text(x: x, y: y) { \(text) }</code> with <code>\Text(x: x, y: y) { \(parent.parent.text) }</code> because the <code>parent.parent.text</code> expression is in the context of the <code>\Text</code> literal. So, its parent's parent is the parent of <code>\TextFromParent</code>.</p>
 <p>Also, we could move the local <code>text</code> property in <code>\TextFromParent</code> to the signature in the following way and with the same effect:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>

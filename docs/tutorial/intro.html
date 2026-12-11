@@ -1080,9 +1080,8 @@
     <span class="tok-keyword">\let</span> t = <span class="tok-component">\Text</span>(
         <span class="tok-prop">x</span>: x + (<span class="tok-number">16px</span> - t.width)/<span class="tok-number">2</span>,
         <span class="tok-prop">y</span>: x + (<span class="tok-number">16px</span> - t.height)/<span class="tok-number">2</span>,
-        <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000"></span>#000</span>),
-        <span class="tok-prop">text</span>: n.to_fixed()
-    )
+        <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#000"></span>#000</span>)
+    ) { \(n) }
 }
 
 <span class="tok-keyword">\Component</span> Diagonal {

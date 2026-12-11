@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modules, Components &amp; Composition Patterns</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --surface: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --code-bg: #f8fafc;
+      --code-header-bg: #f1f5f9;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-text: #0f172a;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-header: #fee2e2;
+      --error-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+      --tok-keyword: #7c3aed;
+      --tok-component: #0369a1;
+      --tok-type: #0f766e;
+      --tok-prop: #1d4ed8;
+      --tok-fn: #b45309;
+      --tok-string: #15803d;
+      --tok-number: #c2410c;
+      --tok-color: #be185d;
+      --tok-comment: #64748b;
+      --sidebar-width: 272px;
+      --topbar-height: 54px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --bg-subtle: #0f172a;
+        --surface: #1e293b;
+        --text: #e2e8f0;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --code-bg: #0f172a;
+        --code-header-bg: #162033;
+        --inline-code-bg: #1e293b;
+        --inline-code-text: #e2e8f0;
+        --error-bg: rgba(127, 29, 29, 0.25);
+        --error-border: #7f1d1d;
+        --error-header: rgba(127, 29, 29, 0.45);
+        --error-text: #fecaca;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+        --tok-keyword: #c4b5fd;
+        --tok-component: #7dd3fc;
+        --tok-type: #5eead4;
+        --tok-prop: #93c5fd;
+        --tok-fn: #fcd34d;
+        --tok-string: #86efac;
+        --tok-number: #fdba74;
+        --tok-color: #f9a8d4;
+        --tok-comment: #64748b;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --code-bg: #0f172a;
+      --code-header-bg: #162033;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #e2e8f0;
+      --error-bg: rgba(127, 29, 29, 0.25);
+      --error-border: #7f1d1d;
+      --error-header: rgba(127, 29, 29, 0.45);
+      --error-text: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --tok-keyword: #c4b5fd;
+      --tok-component: #7dd3fc;
+      --tok-type: #5eead4;
+      --tok-prop: #93c5fd;
+      --tok-fn: #fcd34d;
+      --tok-string: #86efac;
+      --tok-number: #fdba74;
+      --tok-color: #f9a8d4;
+      --tok-comment: #64748b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    /* Top bar */
+    .dt-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--topbar-height);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-topbar-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dt-topbar-title {
+      font-weight: 650;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+      margin-right: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dt-menu-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .dt-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-theme-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Page layout */
+    .dt-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: grid;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .dt-layout.has-sidebar {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .dt-layout.no-sidebar {
+      grid-template-columns: minmax(0, 800px);
+      justify-content: center;
+    }
+
+    /* Floating sticky sidebar */
+    .dt-sidebar {
+      position: sticky;
+      top: calc(var(--topbar-height) + 24px);
+      max-height: calc(100vh - var(--topbar-height) - 48px);
+      overflow-y: auto;
+      padding: 16px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .dt-sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    .dt-sidebar-header {
+      padding: 0 8px 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-sidebar-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .dt-sidebar-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .dt-toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-toc-item {
+      margin: 2px 0;
+    }
+
+    .dt-toc-link {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border-left: 2px solid transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.4;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dt-toc-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-toc-link.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dt-toc-depth-0 .dt-toc-link {
+      font-weight: 550;
+      margin-top: 6px;
+    }
+
+    .dt-toc-depth-0:first-child .dt-toc-link {
+      margin-top: 0;
+    }
+
+    .dt-toc-depth-1 .dt-toc-link {
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .dt-toc-depth-2 .dt-toc-link {
+      padding-left: 32px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .dt-toc-depth-3 .dt-toc-link {
+      padding-left: 42px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Inline TOC (when <!-- toc --> is used) */
+    .dt-inline-toc {
+      margin: 24px 0 32px;
+      padding: 18px 22px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .dt-inline-toc-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .dt-inline-toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-inline-toc li {
+      margin: 4px 0;
+    }
+
+    .dt-inline-toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14.5px;
+    }
+
+    .dt-inline-toc a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .dt-inline-toc-depth-1 { padding-left: 16px; }
+    .dt-inline-toc-depth-2 { padding-left: 32px; }
+    .dt-inline-toc-depth-3 { padding-left: 48px; }
+
+    /* Article typography */
+    .dt-content {
+      min-width: 0;
+    }
+
+    .dt-article {
+      max-width: 780px;
+    }
+
+    .dt-article h1,
+    .dt-article h2,
+    .dt-article h3,
+    .dt-article h4,
+    .dt-article h5,
+    .dt-article h6 {
+      scroll-margin-top: calc(var(--topbar-height) + 24px);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      position: relative;
+    }
+
+    .dt-article h1 {
+      font-size: 2.25rem;
+      font-weight: 750;
+      margin: 0 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin: 48px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h3 {
+      font-size: 1.28rem;
+      font-weight: 650;
+      margin: 34px 0 12px;
+    }
+
+    .dt-article h4 {
+      font-size: 1.08rem;
+      font-weight: 650;
+      margin: 26px 0 10px;
+    }
+
+    .dt-anchor {
+      margin-left: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+
+    .dt-article h2:hover .dt-anchor,
+    .dt-article h3:hover .dt-anchor,
+    .dt-article h4:hover .dt-anchor,
+    .dt-anchor:focus {
+      opacity: 1;
+    }
+
+    .dt-anchor:hover {
+      color: var(--accent);
+    }
+
+    .dt-article p {
+      margin: 0 0 16px;
+    }
+
+    .dt-article a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+
+    .dt-article ul,
+    .dt-article ol {
+      margin: 0 0 18px;
+      padding-left: 24px;
+    }
+
+    .dt-article li {
+      margin: 6px 0;
+    }
+
+    .dt-article hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 32px 0;
+    }
+
+    .dt-article blockquote {
+      margin: 20px 0;
+      padding: 12px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-secondary);
+    }
+
+    .dt-article blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Inline code */
+    .dt-article :not(pre) > code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.875em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      border: 1px solid var(--border);
+    }
+
+    /* Code blocks */
+    .dt-code-block {
+      margin: 18px 0 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--code-header-bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dt-code-lang {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 11px;
+    }
+
+    .dt-copy-btn {
+      padding: 2px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-copy-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-code-block pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .dt-code-block code {
+      font-family: inherit;
+    }
+
+    /* Error code block */
+    .dt-error-block {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .dt-error-block .dt-code-header {
+      background: var(--error-header);
+      border-bottom-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .dt-error-block pre {
+      color: var(--error-text);
+    }
+
+    /* Syntax tokens */
+    .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+    .tok-component { color: var(--tok-component); font-weight: 600; }
+    .tok-type { color: var(--tok-type); font-weight: 500; }
+    .tok-prop { color: var(--tok-prop); }
+    .tok-fn { color: var(--tok-fn); }
+    .tok-string { color: var(--tok-string); }
+    .tok-number { color: var(--tok-number); }
+    .tok-color { color: var(--tok-color); }
+    .tok-comment { color: var(--tok-comment); font-style: italic; }
+
+    .tok-swatch {
+      display: inline-block;
+      width: 0.72em;
+      height: 0.72em;
+      margin-right: 4px;
+      vertical-align: -1px;
+      border-radius: 2px;
+      border: 1px solid rgba(128, 128, 128, 0.45);
+    }
+
+    /* Rendered DirectedType output figures */
+    .dt-figure {
+      margin: 14px 0 26px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    .dt-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Side-by-side docgen tables */
+    .dt-side-by-side {
+      margin: 18px 0 24px;
+      overflow-x: auto;
+    }
+
+    .dt-side-by-side > table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 16px 0;
+      margin: 0 -16px;
+    }
+
+    .dt-side-by-side > table > tbody > tr > td,
+    .dt-side-by-side > table > tr > td {
+      vertical-align: top;
+      width: 50%;
+    }
+
+    /* GFM data tables */
+    .dt-table-wrap {
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .dt-table-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .dt-table-wrap th,
+    .dt-table-wrap td {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .dt-table-wrap th {
+      background: var(--bg-subtle);
+      font-weight: 650;
+    }
+
+    /* Responsive drawer on narrower screens */
+    .dt-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    @media (max-width: 960px) {
+      .dt-menu-btn {
+        display: inline-flex;
+      }
+
+      .dt-layout.has-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding-top: 24px;
+      }
+
+      .dt-sidebar {
+        position: fixed;
+        top: var(--topbar-height);
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        width: min(300px, 85vw);
+        max-height: none;
+        border-radius: 0;
+        border-top: 0;
+        border-left: 0;
+        border-bottom: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+
+      .dt-sidebar.is-open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dt-topbar">
+    <div class="dt-topbar-inner">
+      <button class="dt-menu-btn" id="dt-menu-btn" type="button" aria-label="Toggle table of contents" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="15" y2="18"/></svg>
+        <span>Contents</span>
+      </button>
+      <a class="dt-topbar-title" href="#">Modules, Components &amp; Composition Patterns</a>
+      <button class="dt-theme-btn" id="dt-theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="dt-theme-icon" aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+  <div class="dt-backdrop" id="dt-backdrop" hidden></div>
+  <div class="dt-layout has-sidebar">
+    <aside class="dt-sidebar" id="dt-sidebar" aria-label="Table of Contents">
+  <div class="dt-sidebar-header">
+    <div class="dt-sidebar-eyebrow">On this page</div>
+    <a class="dt-sidebar-title" href="#">Modules, Components &amp; Composition Patterns</a>
+  </div>
+  <nav class="dt-toc">
+    <ul class="dt-toc-list">
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#module-imports-use" data-target="module-imports-use">Module Imports (\use)</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#file-resolution" data-target="file-resolution">File Resolution</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#hermetic-modules-diamond-imports--avoiding-conflicts" data-target="hermetic-modules-diamond-imports--avoiding-conflicts">Hermetic Modules, Diamond Imports &amp; Avoiding Conflicts</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#component-overloading" data-target="component-overloading">Component Overloading</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#defining-overloads" data-target="defining-overloads">Defining Overloads</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#overload-disjointness--ambiguity-rules" data-target="overload-disjointness--ambiguity-rules">Overload Disjointness &amp; Ambiguity Rules</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#how-call-site-selection-works" data-target="how-call-site-selection-works">How Call-Site Selection Works</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#style--theme-components" data-target="style--theme-components">Style &amp; Theme Components</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#shared-theme-files-themedefaultdt" data-target="shared-theme-files-themedefaultdt">Shared Theme Files (theme/default.dt)</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-tour-componentslayout" data-target="standard-layout-library-tour-componentslayout">Standard Layout Library Tour (components/layout/)</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" data-target="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align" data-target="alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spacing--dividers-spacer-hdivider-vdivider" data-target="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#choosing-the-right-component-for-your-dag-direction" data-target="choosing-the-right-component-for-your-dag-direction">Choosing the Right Component for Your DAG Direction</a></li>
+    </ul>
+  </nav>
+</aside>
+
+    <main class="dt-content" id="dt-content">
+      <article class="dt-article">
+<h1 id="modules-components--composition-patterns">Modules, Components &amp; Composition Patterns</h1>
+<nav class="dt-inline-toc" aria-label="Table of Contents">
+  <div class="dt-inline-toc-title">Table of Contents</div>
+  <ul>
+    <li class="dt-inline-toc-depth-0"><a href="#module-imports-use">Module Imports (\use)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#file-resolution">File Resolution</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#hermetic-modules-diamond-imports--avoiding-conflicts">Hermetic Modules, Diamond Imports &amp; Avoiding Conflicts</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#component-overloading">Component Overloading</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#defining-overloads">Defining Overloads</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#overload-disjointness--ambiguity-rules">Overload Disjointness &amp; Ambiguity Rules</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#how-call-site-selection-works">How Call-Site Selection Works</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#style--theme-components">Style &amp; Theme Components</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#shared-theme-files-themedefaultdt">Shared Theme Files (theme/default.dt)</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-tour-componentslayout">Standard Layout Library Tour (components/layout/)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#choosing-the-right-component-for-your-dag-direction">Choosing the Right Component for Your DAG Direction</a></li>
+  </ul>
+</nav>
+<p>In the <a href="intro.html">Introduction</a> and <a href="values_and_expressions.html">Values, Types, Expressions &amp; Scoping</a>, we built components in a single file using DirectedType's expression language and DAG model. Real documents and applications quickly grow beyond one file: you want to split components into reusable modules, support multiple sizing directions cleanly, bundle visual tokens into themes, and compose layouts from battle-tested building blocks.</p>
+<p>This chapter covers module imports (<code>\use</code>), component overloading, style and theme bundles, and a tour of DirectedType's standard layout library (<code>components/layout/</code>).</p>
+<h2 id="module-imports-use">Module Imports (<code>\use</code>)<a class="dt-anchor" href="#module-imports-use" aria-label="Link to section">#</a></h2>
+<p>Any <code>.dt</code> file can act as a module exporting its <code>\Component</code> definitions, <code>\Enum</code> declarations, and top-level <code>\let</code>, <code>\env</code>, and <code>\state</code> bindings. DirectedType provides three forms of <code>\use</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-comment">// 1. Whole-module import: brings all symbols defined directly in the file into scope</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStack.dt&quot;</span>
+
+<span class="tok-comment">// 2. Selective named import, with optional `as` renaming</span>
+<span class="tok-keyword">\use</span> { card_light, card_dark <span class="tok-keyword">as</span> dark_surface } from <span class="tok-string">&quot;theme/default.dt&quot;</span>;
+
+<span class="tok-comment">// 3. Primary-component alias: imports and renames the file's primary component</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span> <span class="tok-keyword">as</span> Row</code></pre>
+</div>
+<p>Trailing semicolons on <code>\use</code> statements are optional.</p>
+<p>When you use form 3 (<code>\use &quot;path/to/Foo.dt&quot; as Alias</code>), the compiler looks for the component whose name matches the file stem (<code>Foo</code>), or the single component (or enum) defined in the file, and binds it under <code>\Alias</code>. This is convenient when two modules export components with the same name or when a domain-specific name reads more clearly in your document.</p>
+<h3 id="file-resolution">File Resolution<a class="dt-anchor" href="#file-resolution" aria-label="Link to section">#</a></h3>
+<p>Import paths are resolved in two steps:</p>
+<ol>
+  <li><strong>Relative to the importing file's directory</strong> — e.g., <code>\use &quot;./Card.dt&quot;</code> or <code>\use &quot;../shared/Tokens.dt&quot;</code>.</li>
+  <li><strong>Relative to the workspace root</strong> — if the path is not found next to the current file, the compiler looks from the project root, which is how standard library imports like <code>&quot;components/layout/VStack.dt&quot;</code> and <code>&quot;theme/default.dt&quot;</code> work from anywhere in a repository.</li>
+</ol>
+<p>Built-in primitives (<code>\Rect</code>, <code>\Text</code>, <code>\Font</code>, <code>\Window</code>, <code>\Clip</code>, <code>\Image</code>, <code>\Line</code>, etc.) are always available in every file. Their signature files in <code>components/lang/</code> are documentation stubs and must not be explicitly imported:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/lang/Rect.dt&quot;</span></code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Import failed for 'components/lang/Rect.dt' (1:1): Built-in declarations in 'components/lang/' are automatically in scope and cannot be explicitly imported</code></pre>
+</div>
+<h3 id="hermetic-modules-diamond-imports--avoiding-conflicts">Hermetic Modules, Diamond Imports &amp; Avoiding Conflicts<a class="dt-anchor" href="#hermetic-modules-diamond-imports--avoiding-conflicts" aria-label="Link to section">#</a></h3>
+<p>DirectedType's module system is designed so adding or reorganizing imports never creates subtle action-at-a-distance:</p>
+<ul>
+  <li><strong>Non-transitive (hermetic) imports:</strong> <code>\use &quot;A.dt&quot;</code> only exports symbols defined <em>directly</em> in <code>A.dt</code>. If <code>A.dt</code> itself imports <code>B.dt</code> to implement its internals, <code>B.dt</code>'s components remain private helpers inside <code>A</code> and do not pollute your file's namespace. For example, <code>VStack.dt</code> imports <code>Align</code> from <code>components/Align.dt</code>, so if your file also wants to write <code>Align.Center</code>, you import <code>components/Align.dt</code> explicitly.</li>
+  <li><strong>Idempotent diamond imports:</strong> If <code>Main.dt</code> imports both <code>Header.dt</code> and <code>Footer.dt</code>, and both of them import <code>components/layout/HStack.dt</code>, the compiler recognizes identical component definitions and deduplicates them automatically—no duplicate-definition errors.</li>
+  <li><strong>Cyclic imports are rejected:</strong> If <code>A.dt</code> imports <code>B.dt</code> and <code>B.dt</code> imports <code>A.dt</code>, compilation stops immediately with a cyclic import diagnostic.</li>
+  <li><strong>Resolving name collisions:</strong> If two <em>different</em> files define components with the same name (say, a local <code>Card</code> and an imported <code>Card</code>), import one selectively with an alias—<code>\use { Card as ThemeCard } from &quot;examples/components/Card.dt&quot;;</code>—so both can coexist cleanly.</li>
+</ul>
+<h2 id="component-overloading">Component Overloading<a class="dt-anchor" href="#component-overloading" aria-label="Link to section">#</a></h2>
+<p>In a single-pass DAG layout engine, a component's sizing mode determines the direction of its dependency edges:</p>
+<ul>
+  <li>A component with <strong>top-down width</strong> accepts <code>width: Distance</code> as an input parameter and passes width down to its children.</li>
+  <li>A component with <strong>bottom-up width</strong> omits <code>width</code> from its parameters and computes <code>\alias width = ...</code> from its children or content.</li>
+</ul>
+<p>If you try to merge both modes into one signature with a sentinel default (like <code>width: Distance = 0</code> and <code>width &gt; 0 ? width : parent.width</code>), the unused <code>parent.width</code> branch can remain in the dependency graph and trigger phantom cycle errors whenever the component is placed inside a bottom-up container.</p>
+<p>DirectedType solves this with <strong>compile-time component overloading</strong>: multiple <code>\Component</code> definitions can share the same name as long as their parameter signatures are statically unambiguous.</p>
+<h3 id="defining-overloads">Defining Overloads<a class="dt-anchor" href="#defining-overloads" aria-label="Link to section">#</a></h3>
+<p>In the <a href="intro.html">Introduction</a>, we briefly saw <code>\Rectangle</code> overloaded by <code>(area, width)</code> and <code>(area, height)</code>. Each overload exposes the missing dimension as an <code>\alias</code>, so both produce the same <code>width</code> and <code>height</code> public ports while computing them in opposite directions:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
+
+<span class="tok-comment">// Overload 1: given area and width, compute height</span>
+<span class="tok-keyword">\Component</span> AreaBox(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">area</span>: <span class="tok-type">Area</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> height = area / width;
+    <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+    <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(
+        <span class="tok-prop">x</span>: x + (width - lbl.width) / <span class="tok-number">2</span>,
+        <span class="tok-prop">y</span>: y + (height - lbl.height) / <span class="tok-number">2</span>
+    ) { \(width.to_px().to_fixed(<span class="tok-number">0</span>))x\(height.to_px().to_fixed(<span class="tok-number">0</span>)) }
+}
+
+<span class="tok-comment">// Overload 2: given area and height, compute width</span>
+<span class="tok-keyword">\Component</span> AreaBox(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">area</span>: <span class="tok-type">Area</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> width = area / height;
+    <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+    <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(
+        <span class="tok-prop">x</span>: x + (width - lbl.width) / <span class="tok-number">2</span>,
+        <span class="tok-prop">y</span>: y + (height - lbl.height) / <span class="tok-number">2</span>
+    ) { \(width.to_px().to_fixed(<span class="tok-number">0</span>))x\(height.to_px().to_fixed(<span class="tok-number">0</span>)) }
+}
+
+<span class="tok-keyword">\let</span> target_area = <span class="tok-number">4800px</span> * <span class="tok-number">1px</span>;
+<span class="tok-component">\AreaBox</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">area</span>: target_area, <span class="tok-prop">width</span>: <span class="tok-number">120px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>)
+<span class="tok-component">\AreaBox</span>(<span class="tok-prop">x</span>: <span class="tok-number">136px</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">area</span>: target_area, <span class="tok-prop">height</span>: <span class="tok-number">60px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#7c3aed"></span>#7c3aed</span>)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_1.png" alt="Example 1" width="252" height="96"></figure>
+<p>Notice that both boxes have the exact same area (<code>4800px²</code>): the blue box takes <code>width: 120px</code> and derives <code>height = 40px</code>, while the purple box takes <code>height: 60px</code> and derives <code>width = 80px</code>.</p>
+<p>The standard library uses this exact pattern everywhere:</p>
+<ul>
+  <li><strong><code>PadIn</code></strong> defines four overloads: 2D uniform (<code>padding</code>), 2D asymmetric (<code>padding_x</code>, <code>padding_y</code>), 1D horizontal (<code>padding_x</code> only, passing height bottom-up), and 1D vertical (<code>padding_y</code> only, passing width bottom-up).</li>
+  <li><strong><code>HDivider</code></strong> defines two overloads: a fluid divider that spans <code>parent.width</code> (no <code>width</code> parameter, exposes <code>\alias width = parent.width</code>), and a fixed divider that requires <code>width: Distance</code>.</li>
+  <li><strong><code>VStackStretch</code></strong> defines two overloads: <code>(width, height)</code> for a fixed box, and <code>(width)</code> with <code>\alias height</code> derived bottom-up from children.</li>
+</ul>
+<h3 id="overload-disjointness--ambiguity-rules">Overload Disjointness &amp; Ambiguity Rules<a class="dt-anchor" href="#overload-disjointness--ambiguity-rules" aria-label="Link to section">#</a></h3>
+<p>To guarantee that overload resolution never relies on fragile heuristics, the compiler enforces a strict <strong>definition-time disjointness rule</strong>:</p>
+<blockquote>
+<p>Two overloads of the same component are valid together if and only if <strong>at least one of them requires a parameter that the other overload does not accept at all</strong> (neither as a required parameter nor as an optional parameter).</p>
+</blockquote>
+<p>Equivalently, if every required parameter of overload A is accepted by overload B, <em>and</em> every required parameter of overload B is accepted by overload A, then a caller passing the union of both required sets could match both overloads. The compiler rejects such pairs immediately when the component is defined—even before any call site is written:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Panel(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = <span class="tok-number">40px</span>) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>)
+}
+
+<span class="tok-keyword">\Component</span> Panel(<span class="tok-prop">height</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">100px</span>) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#94a3b8"></span>#94a3b8</span>)
+}
+
+<span class="tok-component">\Panel</span>(<span class="tok-prop">width</span>: <span class="tok-number">120px</span>, <span class="tok-prop">height</span>: <span class="tok-number">60px</span>)</code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Potentially ambiguous overloads for component 'Panel': signatures [&quot;width&quot;, &quot;height&quot;] and [&quot;height&quot;, &quot;width&quot;] both accept properties [&quot;height&quot;, &quot;width&quot;] (1:1)</code></pre>
+</div>
+<p>Look at why <code>PadIn</code>'s 1D and 2D overloads <em>do</em> pass this check:</p>
+<ul>
+  <li>2D asymmetric <code>PadIn(padding_x, padding_y, ...)</code> requires both <code>padding_x</code> and <code>padding_y</code>.</li>
+  <li>1D horizontal <code>PadIn(padding_x, ...)</code> does <strong>not</strong> accept <code>padding_y</code> at all—so the 2D overload requires a parameter (<code>padding_y</code>) outside the 1D overload's parameter set.</li>
+  <li>Similarly, in <code>HDivider</code>, the fluid overload exposes <code>width</code> as an <code>\alias</code> rather than a parameter, so the fixed overload's required <code>width</code> parameter separates the two cleanly.</li>
+</ul>
+<h3 id="how-call-site-selection-works">How Call-Site Selection Works<a class="dt-anchor" href="#how-call-site-selection-works" aria-label="Link to section">#</a></h3>
+<p>When you instantiate an overloaded component like <code>\PadIn(padding_x: 16px) { ... }</code>, the compiler collects all ports supplied to that instance from three sources:</p>
+<ol>
+  <li>Explicit arguments written on the element (<code>padding_x: 16px</code>).</li>
+  <li>Ambient ports pushed down by the enclosing parent's <code>\Children(...)</code> directive (for example, <code>x</code>, <code>y</code>, or <code>width</code>).</li>
+  <li>Matching <code>\env</code> bindings in scope for <code>env</code> parameters.</li>
+</ol>
+<p>It then selects the unique overload whose required parameters are all satisfied and whose parameter list accepts every supplied port.</p>
+<p>Because ports injected by <code>\Children(...)</code> participate in overload selection, the exact same component literal can resolve to different overloads depending on its parent container. In the example below, <code>\Tag</code> has an intrinsic-width overload (blue) and a fixed-width overload (teal). Neither call site writes <code>width:</code>, yet placing <code>\Tag</code> inside <code>\StretchedList</code> supplies <code>width</code> via <code>\Children</code> and switches it to the second overload:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
+
+<span class="tok-comment">// Overload 1: intrinsic width (does not accept a `width` parameter)</span>
+<span class="tok-keyword">\Component</span> Tag(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> width = lbl.width + <span class="tok-number">20px</span>;
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">26px</span>;
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+    <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x + <span class="tok-number">10px</span>, <span class="tok-prop">y</span>: y + (height - lbl.height) / <span class="tok-number">2</span>) { \(label) }
+}
+
+<span class="tok-comment">// Overload 2: explicit width (requires `width`)</span>
+<span class="tok-keyword">\Component</span> Tag(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">26px</span>;
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0d9488"></span>#0d9488</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+    <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x + (width - lbl.width) / <span class="tok-number">2</span>, <span class="tok-prop">y</span>: y + (height - lbl.height) / <span class="tok-number">2</span>) { \(label) }
+}
+
+<span class="tok-keyword">\Component</span> FreeList(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.bottom + <span class="tok-number">8px</span> : <span class="tok-number">0</span>)
+}
+
+<span class="tok-keyword">\Component</span> StretchedList(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.bottom + <span class="tok-number">8px</span> : <span class="tok-number">0</span>, <span class="tok-prop">width</span>: width)
+}
+
+<span class="tok-comment">// Identical \Tag literals select different overloads based on their parent's \Children:</span>
+<span class="tok-component">\FreeList</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>) {
+    <span class="tok-component">\Tag</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Compact&quot;</span>)
+    <span class="tok-component">\Tag</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Intrinsic Width&quot;</span>)
+}
+
+<span class="tok-component">\StretchedList</span>(<span class="tok-prop">x</span>: <span class="tok-number">140px</span>, <span class="tok-prop">width</span>: <span class="tok-number">150px</span>) {
+    <span class="tok-component">\Tag</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Compact&quot;</span>)
+    <span class="tok-component">\Tag</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Stretched Width&quot;</span>)
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_2.png" alt="Example 2" width="326" height="96"></figure>
+<h2 id="style--theme-components">Style &amp; Theme Components<a class="dt-anchor" href="#style--theme-components" aria-label="Link to section">#</a></h2>
+<p>As components grow richer—cards with backgrounds, borders, corner radii, and padding, or buttons with normal, hover, and disabled colors—passing ten visual parameters into every call site quickly becomes tedious.</p>
+<p>Because custom <code>\Component</code> definitions do <strong>not</strong> need to receive spatial ports (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>) and can be used as a simple struct. This is useful, for example, for bundling information into style components:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span>
+
+<span class="tok-comment">// Style bundle with uniform-padding and asymmetric-padding overloads</span>
+<span class="tok-keyword">\Component</span> NoteStyle(
+    <span class="tok-prop">bg</span>: <span class="tok-type">Color</span>,
+    <span class="tok-prop">border</span>: <span class="tok-type">Color</span>,
+    <span class="tok-prop">accent</span>: <span class="tok-type">Color</span>,
+    <span class="tok-prop">text_color</span>: <span class="tok-type">Color</span>,
+    <span class="tok-prop">radius</span>: <span class="tok-type">Distance</span> = <span class="tok-number">8px</span>,
+    <span class="tok-prop">padding</span>: <span class="tok-type">Distance</span> = <span class="tok-number">12px</span>
+) {
+    <span class="tok-keyword">\alias</span> padding_x = padding;
+    <span class="tok-keyword">\alias</span> padding_y = padding;
+}
+
+<span class="tok-keyword">\Component</span> NoteStyle(
+    <span class="tok-prop">bg</span>: <span class="tok-type">Color</span>,
+    <span class="tok-prop">border</span>: <span class="tok-type">Color</span>,
+    <span class="tok-prop">accent</span>: <span class="tok-type">Color</span>,
+    <span class="tok-prop">text_color</span>: <span class="tok-type">Color</span>,
+    <span class="tok-prop">padding_x</span>: <span class="tok-type">Distance</span>,
+    <span class="tok-prop">padding_y</span>: <span class="tok-type">Distance</span>,
+    <span class="tok-prop">radius</span>: <span class="tok-type">Distance</span> = <span class="tok-number">8px</span>
+) {}
+
+<span class="tok-comment">// Component that consumes a NoteStyle via an env parameter (overridable per instance)</span>
+<span class="tok-keyword">\Component</span> NoteCard(
+    <span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left,
+    <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top,
+    <span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">196px</span>,
+    <span class="tok-prop">title</span>: <span class="tok-type">String</span>,
+    <span class="tok-keyword">env</span> <span class="tok-prop">note_style</span>: NoteStyle
+) {
+    <span class="tok-keyword">\let</span> header_font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: note_style.accent);
+    <span class="tok-keyword">\let</span> body_font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">color</span>: note_style.text_color);
+
+    <span class="tok-keyword">\let</span> inner_w = width - <span class="tok-number">2</span> * note_style.padding_x;
+    <span class="tok-keyword">\alias</span> height = title_t.height + <span class="tok-number">6px</span> + body_t.height + <span class="tok-number">2</span> * note_style.padding_y;
+
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: note_style.bg, <span class="tok-prop">border_color</span>: note_style.border, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: note_style.radius)
+    <span class="tok-keyword">\let</span> title_t = <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x + note_style.padding_x, <span class="tok-prop">y</span>: y + note_style.padding_y, <span class="tok-prop">width</span>: inner_w, <span class="tok-prop">font</span>: header_font) { \(title) }
+    <span class="tok-keyword">\let</span> body_t = <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x + note_style.padding_x, <span class="tok-prop">y</span>: title_t.bottom + <span class="tok-number">6px</span>, <span class="tok-prop">width</span>: inner_w, <span class="tok-prop">font</span>: body_font) { <span class="tok-keyword">\Children</span> }
+}
+
+<span class="tok-keyword">\let</span> light_note = <span class="tok-component">\NoteStyle</span>(<span class="tok-prop">bg</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">accent</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>, <span class="tok-prop">text_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>, <span class="tok-prop">padding_x</span>: <span class="tok-number">14px</span>, <span class="tok-prop">padding_y</span>: <span class="tok-number">12px</span>);
+<span class="tok-keyword">\let</span> dark_note = <span class="tok-component">\NoteStyle</span>(<span class="tok-prop">bg</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>, <span class="tok-prop">border</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>, <span class="tok-prop">accent</span>: <span class="tok-color"><span class="tok-swatch" style="background:#38bdf8"></span>#38bdf8</span>, <span class="tok-prop">text_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#e2e8f0"></span>#e2e8f0</span>, <span class="tok-prop">padding_x</span>: <span class="tok-number">14px</span>, <span class="tok-prop">padding_y</span>: <span class="tok-number">12px</span>);
+
+<span class="tok-keyword">\env</span> note_style = light_note;
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
+    <span class="tok-component">\NoteCard</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Light Theme&quot;</span>) {
+        Uses the ambient <span class="tok-keyword">env</span> note_style automatically.
+    }
+    <span class="tok-component">\NoteCard</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Dark Override&quot;</span>, <span class="tok-prop">note_style</span>: dark_note) {
+        Overrides note_style for just this instance.
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_3.png" alt="Example 3" width="442" height="105"></figure>
+<p>This pattern combines two strengths of DirectedType:</p>
+<ul>
+  <li><strong>Overloaded style constructors</strong> (like <code>NoteStyle</code> above, or <code>CardStyle</code> and <code>LinkStyle</code> in the repository) let callers pass either compact uniform values (<code>padding: 12px</code>) or detailed per-axis/per-state values (<code>padding_x: 14px, padding_y: 12px</code>), while exposing a uniform set of aliases (<code>style.padding_x</code>, <code>style.padding_y</code>) to consumer components.</li>
+  <li><strong>Environmental propagation (<code>\env</code>)</strong> lets you set a theme once for an entire document or section (<code>\env note_style = light_note;</code>) while still permitting local overrides (<code>note_style: dark_note</code>) on any individual instance.</li>
+</ul>
+<h3 id="shared-theme-files-themedefaultdt">Shared Theme Files (<code>theme/default.dt</code>)<a class="dt-anchor" href="#shared-theme-files-themedefaultdt" aria-label="Link to section">#</a></h3>
+<p>In larger projects, you collect reusable style tokens into a dedicated theme file and import only what you need. DirectedType ships with <a href="../../theme/default.dt"><code>theme/default.dt</code></a>, which defines ready-to-use <code>CardStyle</code> (<code>card_light</code>, <code>card_dark</code>), <code>ButtonStyle</code> (<code>button_primary</code>, <code>button_secondary</code>, <code>button_outline</code>, <code>button_danger</code>, <code>button_success</code>, <code>button_ghost</code>), and <code>LinkStyle</code> (<code>link_default</code>, <code>link_subtle</code>, <code>link_danger</code>) presets:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span>
+<span class="tok-keyword">\use</span> { Card } from <span class="tok-string">&quot;examples/components/Card.dt&quot;</span>;
+<span class="tok-keyword">\use</span> { card_light, card_dark } from <span class="tok-string">&quot;theme/default.dt&quot;</span>;
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
+    <span class="tok-component">\Card</span>(<span class="tok-prop">style</span>: card_light, <span class="tok-prop">width</span>: <span class="tok-number">204px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) { card_light }
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#475569"></span>#475569</span>)) { Imported directly from theme/default.dt. }
+    }
+    <span class="tok-component">\Card</span>(<span class="tok-prop">style</span>: card_dark, <span class="tok-prop">width</span>: <span class="tok-number">204px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>)) { card_dark }
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>)) { Same Card component, swapped style bundle. }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_4.png" alt="Example 4" width="458" height="118"></figure>
+<h2 id="standard-layout-library-tour-componentslayout">Standard Layout Library Tour (<code>components/layout/</code>)<a class="dt-anchor" href="#standard-layout-library-tour-componentslayout" aria-label="Link to section">#</a></h2>
+<p>Rather than rewriting <code>prev ? prev.bottom + gap : y</code> or centering math in every document, DirectedType provides a small, orthogonal set of layout primitives in <code>components/layout/</code>. Each component encodes one clear DAG flow so you can compose arbitrarily complex layouts without guessing how constraints propagate.</p>
+<h3 id="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: <code>VStack</code>, <code>HStack</code>, <code>VStackStretch</code>, <code>HStackStretch</code><a class="dt-anchor" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" aria-label="Link to section">#</a></h3>
+<p>Stacks arrange any number of children sequentially along a main axis with an optional <code>gap</code>:</p>
+<ul>
+  <li><strong><code>VStack</code></strong> stacks children top-to-bottom (<code>y: prev ? prev.bottom + gap : y</code>). By default, both <code>width</code> (<code>max(min_width, max(children.width))</code>) and <code>height</code> (<code>max(min_height, sum(children.height) + ...)</code>) flow <strong>bottom-up</strong> from children. Cross-axis alignment is controlled with <code>align: Align</code> (<code>Align.Left</code> default, <code>Align.Center</code>, or <code>Align.Right</code>).</li>
+  <li><strong><code>HStack</code></strong> stacks children left-to-right (<code>x: prev ? prev.right + gap : x</code>). Both <code>width</code> and <code>height</code> default to <strong>bottom-up</strong>, with cross-axis <code>align</code> (<code>Align.Top</code> default, <code>Align.Center</code>, or <code>Align.Bottom</code>).</li>
+  <li><strong><code>VStackStretch</code></strong> is the workhorse for document columns and vertical panels: it <strong>requires <code>width</code></strong> (or receives <code>width</code> from its parent) and <strong>pushes <code>width</code> down</strong> to every child so text wraps and cards fill the column cleanly. It provides two overloads: <code>(width)</code> with bottom-up <code>height</code>, and <code>(width, height)</code> for a fixed box.</li>
+  <li><strong><code>HStackStretch</code></strong> is the horizontal counterpart: it <strong>requires <code>height</code></strong> and <strong>pushes <code>height</code> down</strong> to every child (with <code>(height)</code> for bottom-up <code>width</code> and <code>(width, height)</code> for a fixed box).</li>
+</ul>
+<p>Here is a side-by-side comparison of <code>VStack(align: Align.Center)</code> (intrinsic child widths, centered) and <code>VStackStretch(width: 140px)</code> (every child stretched to <code>140px</code>):</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/Align.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStack.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStackStretch.dt&quot;</span>
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
+
+<span class="tok-keyword">\Component</span> Chip(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">20px</span>;
+    <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+}
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">24px</span>) {
+    <span class="tok-component">\VStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">6px</span>, <span class="tok-prop">align</span>: Align.Center) {
+        <span class="tok-component">\Text</span> { VStack (Center) }
+        <span class="tok-component">\Chip</span>(<span class="tok-prop">width</span>: <span class="tok-number">60px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>)
+        <span class="tok-component">\Chip</span>(<span class="tok-prop">width</span>: <span class="tok-number">110px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#6366f1"></span>#6366f1</span>)
+        <span class="tok-component">\Chip</span>(<span class="tok-prop">width</span>: <span class="tok-number">80px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#8b5cf6"></span>#8b5cf6</span>)
+    }
+
+    <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">width</span>: <span class="tok-number">140px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
+        <span class="tok-component">\Text</span> { VStackStretch }
+        <span class="tok-component">\Chip</span>(<span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0ea5e9"></span>#0ea5e9</span>)
+        <span class="tok-component">\Chip</span>(<span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#14b8a6"></span>#14b8a6</span>)
+        <span class="tok-component">\Chip</span>(<span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#10b981"></span>#10b981</span>)
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_5.png" alt="Example 5" width="310" height="124"></figure>
+<p>Notice that inside <code>\VStackStretch</code>, the <code>\Chip</code> elements do not even specify a <code>width</code>—they inherit <code>width: 140px</code> automatically from <code>\VStackStretch</code>'s <code>\Children(...)</code>.</p>
+<h3 id="padding-pad-padin-padout">Padding: <code>Pad</code>, <code>PadIn</code>, <code>PadOut</code><a class="dt-anchor" href="#padding-pad-padin-padout" aria-label="Link to section">#</a></h3>
+<p>All three padding containers wrap a <strong>single child</strong> (<code>\assert children.len == 1</code>) and differ strictly in which axes flow top-down vs bottom-up:</p>
+<ul>
+  <li><strong><code>Pad</code></strong> follows the standard <strong>width-down, height-up</strong> document flow: it receives <code>width</code> from its parent (defaulting to <code>parent.width - 2 * (x - parent.left)</code>), subtracts <code>2 * padding_x</code> before passing <code>width</code> to its child, and computes its own <code>\alias height = only(children.height) + 2 * padding_y</code>. Accepts <code>padding</code> (default <code>0px</code>), or overrides <code>padding_x</code> and <code>padding_y</code>.</li>
+  <li><strong><code>PadIn</code></strong> pushes dimensions <strong>inward (top-down)</strong> from the parent to the child. Its four overloads cover 2D uniform (<code>padding</code>), 2D asymmetric (<code>padding_x, padding_y</code>), 1D horizontal (<code>padding_x</code>, height bottom-up), and 1D vertical (<code>padding_y</code>, width bottom-up).</li>
+  <li><strong><code>PadOut</code></strong> expands dimensions <strong>outward (bottom-up)</strong> around the child's intrinsic size. Its six overloads cover 2D uniform (<code>padding</code>), 2D asymmetric (<code>padding_x, padding_y</code>), 1D <code>padding_x</code> (with either bottom-up height or top-down <code>height</code> pass-through), and 1D <code>padding_y</code> (with either bottom-up width or top-down <code>width</code> pass-through).</li>
+</ul>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Center.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Pad.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/PadIn.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/PadOut.dt&quot;</span>
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+
+<span class="tok-comment">// Helper frame that outlines whatever size its single child resolves to</span>
+<span class="tok-keyword">\Component</span> Frame(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top) {
+    <span class="tok-keyword">\alias</span> width = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.width);
+    <span class="tok-keyword">\alias</span> height = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.height);
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#94a3b8"></span>#94a3b8</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y)
+}
+
+<span class="tok-keyword">\Component</span> LabeledBox(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+    <span class="tok-component">\Center</span>(x, y, width, height) { <span class="tok-component">\Text</span> { \(label) } }
+}
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
+    <span class="tok-comment">// 1. Pad: width flows down (126px -&gt; 102px text), height flows up</span>
+    <span class="tok-component">\Frame</span> {
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">width</span>: <span class="tok-number">126px</span>, <span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+            <span class="tok-component">\Text</span> { <span class="tok-prop">Pad</span>: width down, height up. }
+        }
+    }
+
+    <span class="tok-comment">// 2. PadIn: both width (120px) and height (64px) flow down into the inner box</span>
+    <span class="tok-component">\Frame</span> {
+        <span class="tok-component">\PadIn</span>(<span class="tok-prop">width</span>: <span class="tok-number">120px</span>, <span class="tok-prop">height</span>: <span class="tok-number">64px</span>, <span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+            <span class="tok-component">\LabeledBox</span>(<span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#bfdbfe"></span>#bfdbfe</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;PadIn&quot;</span>)
+        }
+    }
+
+    <span class="tok-comment">// 3. PadOut: both width and height flow up from the inner box (68x28 -&gt; 92x52)</span>
+    <span class="tok-component">\Frame</span> {
+        <span class="tok-component">\PadOut</span>(<span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+            <span class="tok-component">\LabeledBox</span>(<span class="tok-prop">width</span>: <span class="tok-number">68px</span>, <span class="tok-prop">height</span>: <span class="tok-number">28px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#bbf7d0"></span>#bbf7d0</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;PadOut&quot;</span>)
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_6.png" alt="Example 6" width="402" height="100"></figure>
+<h3 id="alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: <code>Center</code>, <code>CenterNoClamp</code>, <code>HCenter</code>, <code>VCenter</code>, <code>HCenterUp</code>, <code>VCenterUp</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align" aria-label="Link to section">#</a></h3>
+<p>Cross-axis alignment enums live in <code>components/Align.dt</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-component">\Enum</span> Align {
+    Left, Center, Right,
+    Justify, JustifyAll,
+    Top, Bottom, Stretch,
+}</code></pre>
+</div>
+<p>(<code>Left</code>, <code>Center</code>, <code>Right</code>, <code>Justify</code>, and <code>JustifyAll</code> are also used by <code>\ParagraphStyle</code>, while <code>VStack</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code> and <code>HStack</code> uses <code>Top</code>/<code>Center</code>/<code>Bottom</code>.)</p>
+<p>For centering a child inside available space, <code>components/layout/</code> provides six focused containers so the off-axis always flows in the direction your layout needs:</p>
+<ul>
+  <li><strong><code>Center</code></strong> — centers a single child both horizontally and vertically. If the child is larger than the parent, <code>max(0, ...)</code> clamps the offset to the parent's <code>left</code>/<code>top</code> edge and expands <code>Center</code>'s own <code>width</code>/<code>height</code> to fit the child.</li>
+  <li><strong><code>CenterNoClamp</code></strong> — centers one or more children geometrically within the parent's exact <code>width</code>/<code>height</code> without clamping (so a child wider than the container overflows symmetrically on both sides).</li>
+  <li><strong><code>HCenter</code></strong> vs <strong><code>HCenterUp</code></strong> — both center a single child horizontally. <code>HCenter</code> takes its height <strong>top-down</strong> (<code>parent.bottom - y</code>), whereas <code>HCenterUp</code> takes its height <strong>bottom-up</strong> (<code>\alias height = only(children.height)</code>). Use <code>HCenterUp</code> inside vertical stacks so the container shrinks vertically to fit the centered item!</li>
+  <li><strong><code>VCenter</code></strong> vs <strong><code>VCenterUp</code></strong> — mirror image for vertical centering. <code>VCenter</code> takes its width <strong>top-down</strong> (<code>parent.right - x</code>), whereas <code>VCenterUp</code> takes its width <strong>bottom-up</strong> (<code>\alias width = only(children.width)</code>). Use <code>VCenterUp</code> inside horizontal rows (<code>HStackStretch</code>)!</li>
+</ul>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStackStretch.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStackStretch.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Center.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HCenterUp.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VCenterUp.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Pad.dt&quot;</span>
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+
+<span class="tok-keyword">\Component</span> Pill(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
+    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
+    <span class="tok-keyword">\alias</span> width = lbl.width + <span class="tok-number">14px</span>;
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">20px</span>;
+    <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">10px</span>)
+    <span class="tok-component">\Center</span>(x, y, width, height) {
+        <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span> { \(label) }
+    }
+}
+
+<span class="tok-keyword">\let</span> card = <span class="tok-component">\Pad</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">280px</span>, <span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+    <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+        <span class="tok-comment">// HCenterUp centers horizontally while shrinking height to its text</span>
+        <span class="tok-component">\HCenterUp</span> {
+            <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) {
+                Centered Header (HCenterUp)
+            }
+        }
+
+        <span class="tok-comment">// HStackStretch pushes height: 32px down; VCenterUp centers vertically &amp; keeps intrinsic width</span>
+        <span class="tok-component">\HStackStretch</span>(<span class="tok-prop">height</span>: <span class="tok-number">32px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">8px</span>) {
+            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Pill</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;NEW&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>) }
+            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Text</span> { Aligned on midline (VCenterUp) } }
+        }
+    }
+}
+<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: card.x, <span class="tok-prop">y</span>: card.y, <span class="tok-prop">width</span>: card.width, <span class="tok-prop">height</span>: card.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>, <span class="tok-prop">z</span>: -<span class="tok-number">1</span>)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_7.png" alt="Example 7" width="316" height="113"></figure>
+<h3 id="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: <code>Spacer</code>, <code>HDivider</code>, <code>VDivider</code><a class="dt-anchor" href="#spacing--dividers-spacer-hdivider-vdivider" aria-label="Link to section">#</a></h3>
+<p>When a uniform <code>gap</code> isn't enough—for instance, when you want extra breathing room before a footer or a hairline rule separating sections—use <code>Spacer</code>, <code>HDivider</code>, and <code>VDivider</code>:</p>
+<ul>
+  <li><strong><code>Spacer</code></strong> is a non-rendering spatial element with three overloads:
+<ul>
+  <li><code>\Spacer(height: 16px)</code> inside a vertical stack (<code>\alias width = 0px</code>).</li>
+  <li><code>\Spacer(width: 24px)</code> inside a horizontal stack (<code>\alias height = 0px</code>).</li>
+  <li><code>\Spacer(width: 16px, height: 16px)</code> for explicit 2D separation.</li>
+</ul>
+</li>
+  <li><strong><code>HDivider</code></strong> draws a horizontal hairline (<code>thickness: Distance = 1px</code>, <code>color: Color = #334155</code>). It has two overloads: fluid (<code>\alias width = parent.width</code>) and fixed (<code>width: Distance</code>).</li>
+  <li><strong><code>VDivider</code></strong> draws a vertical hairline (<code>thickness: Distance = 1px</code>, <code>color: Color = #334155</code>). It also has fluid (<code>\alias height = parent.height</code>) and fixed (<code>height: Distance</code>) overloads.</li>
+</ul>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStackStretch.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStackStretch.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VCenterUp.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Pad.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Spacer.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HDivider.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VDivider.dt&quot;</span>
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
+
+<span class="tok-keyword">\let</span> panel = <span class="tok-component">\Pad</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">260px</span>, <span class="tok-prop">padding</span>: <span class="tok-number">14px</span>) {
+    <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">8px</span>) {
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) { Deployment Summary }
+        <span class="tok-component">\HDivider</span>(<span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>)
+        <span class="tok-component">\Text</span> { All checks passed across <span class="tok-number">3</span> regions. }
+        <span class="tok-component">\Spacer</span>(<span class="tok-prop">height</span>: <span class="tok-number">4px</span>)
+        <span class="tok-component">\HStackStretch</span>(<span class="tok-prop">height</span>: <span class="tok-number">22px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>)) { US-<span class="tok-prop">East</span>: OK } }
+            <span class="tok-component">\VDivider</span>(<span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>)
+            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>)) { EU-<span class="tok-prop">West</span>: OK } }
+            <span class="tok-component">\Spacer</span>(<span class="tok-prop">width</span>: <span class="tok-number">8px</span>)
+            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)) { <span class="tok-number">42ms</span> } }
+        }
+    }
+}
+<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: panel.x, <span class="tok-prop">y</span>: panel.y, <span class="tok-prop">width</span>: panel.width, <span class="tok-prop">height</span>: panel.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>, <span class="tok-prop">z</span>: -<span class="tok-number">1</span>)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_8.png" alt="Example 8" width="296" height="144"></figure>
+<h3 id="choosing-the-right-component-for-your-dag-direction">Choosing the Right Component for Your DAG Direction<a class="dt-anchor" href="#choosing-the-right-component-for-your-dag-direction" aria-label="Link to section">#</a></h3>
+<p>Every DAG cycle in layout comes from pairing a container that reads a dimension <em>bottom-up</em> with a child that reads the same dimension <em>top-down</em> (or vice versa). Use this reference table to pick the library component whose width and height flow match its parent and children:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Component</th><th style="text-align:center">Children</th><th style="text-align:left">Width Flow</th><th style="text-align:left">Height Flow</th><th style="text-align:left">Common Use</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><strong><code>VStack</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Compact vertical lists, icon+label stacks</td></tr>
+<tr><td style="text-align:left"><strong><code>HStack</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Button bars, inline badges, side-by-side cards</td></tr>
+<tr><td style="text-align:left"><strong><code>VStackStretch(width)</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left"><strong>Bottom-up</strong></td><td style="text-align:left">Document columns, cards, form sections</td></tr>
+<tr><td style="text-align:left"><strong><code>VStackStretch(width, height)</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left"><strong>Top-down</strong> (fixed)</td><td style="text-align:left">Fixed-height panels with stretched rows</td></tr>
+<tr><td style="text-align:left"><strong><code>HStackStretch(height)</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Bottom-up</strong></td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Toolbars, metadata strips with <code>VDivider</code></td></tr>
+<tr><td style="text-align:left"><strong><code>HStackStretch(width, height)</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (fixed)</td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Fixed-size header bars</td></tr>
+<tr><td style="text-align:left"><strong><code>Pad</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_y</code>)</td><td style="text-align:left">Standard width-down, height-up page/card padding</td></tr>
+<tr><td style="text-align:left"><strong><code>PadIn(padding)</code> / <code>(padding_x, padding_y)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left">Insetting content inside a fixed-size box</td></tr>
+<tr><td style="text-align:left"><strong><code>PadIn(padding_x)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left"><strong>Bottom-up</strong> (pass-through)</td><td style="text-align:left">Horizontal page margins in a vertical flow</td></tr>
+<tr><td style="text-align:left"><strong><code>PadIn(padding_y)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (pass-through)</td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left">Vertical inset inside a fixed-height row</td></tr>
+<tr><td style="text-align:left"><strong><code>PadOut(padding)</code> / <code>(padding_x, padding_y)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_x</code>)</td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_y</code>)</td><td style="text-align:left">Wrapping intrinsic badges, pills, or fixed boxes</td></tr>
+<tr><td style="text-align:left"><strong><code>PadOut(padding_x)</code></strong> / <strong><code>(padding_x, height)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_x</code>)</td><td style="text-align:left">Bottom-up / Top-down pass-through</td><td style="text-align:left">Horizontal padding around intrinsic items in a row</td></tr>
+<tr><td style="text-align:left"><strong><code>PadOut(padding_y)</code></strong> / <strong><code>(padding_y, width)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Bottom-up / Top-down pass-through</td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_y</code>)</td><td style="text-align:left">Vertical padding around wrapped text in a column</td></tr>
+<tr><td style="text-align:left"><strong><code>Center</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left">Centering a label inside a button or box</td></tr>
+<tr><td style="text-align:left"><strong><code>CenterNoClamp</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (strict parent bounds)</td><td style="text-align:left"><strong>Top-down</strong> (strict parent bounds)</td><td style="text-align:left">Unclamped overlays or multi-child centering</td></tr>
+<tr><td style="text-align:left"><strong><code>HCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left"><strong>Top-down</strong> (<code>parent.bottom - y</code>)</td><td style="text-align:left">Horizontally centering inside a fixed-height box</td></tr>
+<tr><td style="text-align:left"><strong><code>HCenterUp</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left"><strong>Bottom-up</strong> (<code>only(children.height)</code>)</td><td style="text-align:left">Horizontally centering headings/figures in a <code>VStackStretch</code></td></tr>
+<tr><td style="text-align:left"><strong><code>VCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (<code>parent.right - x</code>)</td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left">Vertically centering inside a fixed-width box</td></tr>
+<tr><td style="text-align:left"><strong><code>VCenterUp</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (<code>only(children.width)</code>)</td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left">Vertically centering badges/text in an <code>HStackStretch</code></td></tr>
+<tr><td style="text-align:left"><strong><code>HDivider</code></strong> <em>(fluid / fixed)</em></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Top-down (<code>parent.width</code>) / Explicit</td><td style="text-align:left">Explicit (<code>thickness</code>)</td><td style="text-align:left">Separating sections in <code>VStackStretch</code> (fluid) or <code>VStack</code> (fixed)</td></tr>
+<tr><td style="text-align:left"><strong><code>VDivider</code></strong> <em>(fluid / fixed)</em></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Explicit (<code>thickness</code>)</td><td style="text-align:left">Top-down (<code>parent.height</code>) / Explicit</td><td style="text-align:left">Separating items in <code>HStackStretch</code> (fluid) or <code>HStack</code> (fixed)</td></tr>
+<tr><td style="text-align:left"><strong><code>Spacer</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Inserting custom gaps inside stacks</td></tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>Rule of thumb:</strong> In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), reach for <strong><code>Pad</code></strong>, <strong><code>HCenterUp</code></strong>, and fluid <strong><code>HDivider</code></strong>. Inside an intrinsic <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), avoid fluid children that read <code>parent.width</code> or <code>parent.height</code>—use <strong><code>PadOut</code></strong>, <strong><code>VCenterUp</code></strong>, and fixed-size dividers (<code>\HDivider(width: ...)</code> / <code>\VDivider(height: ...)</code>) instead.</p>
+</blockquote>
+<hr>
+<p>With modules, overloading, style bundles, and the standard layout library in hand, you can structure reusable layouts cleanly without fighting dependency cycles. Next, we'll look at DirectedType's visual primitives—<code>\Window</code>, painter's order (<code>z</code>), <code>\Rect</code>, <code>\Line</code>, <code>\Image</code>, <code>\Shadow</code>, <code>\Clip</code>, and <code>ScrollView</code>.</p>
+
+      </article>
+    </main>
+  </div>
+  <script>
+    (function () {
+      // 1. Light/dark theme toggle
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('dt-theme-btn');
+      const storedTheme = (() => {
+        try { return localStorage.getItem('dt-doc-theme'); } catch (_) { return null; }
+      })();
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        root.setAttribute('data-theme', storedTheme);
+      }
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const current = root.getAttribute('data-theme') || (prefersDark ? 'dark' : 'light');
+          const next = current === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('dt-doc-theme', next); } catch (_) {}
+        });
+      }
+
+      // 2. Mobile drawer toggle
+      const sidebar = document.getElementById('dt-sidebar');
+      const menuBtn = document.getElementById('dt-menu-btn');
+      const backdrop = document.getElementById('dt-backdrop');
+      function setSidebarOpen(open) {
+        if (!sidebar) return;
+        sidebar.classList.toggle('is-open', open);
+        if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (backdrop) backdrop.hidden = !open;
+      }
+      if (menuBtn) {
+        menuBtn.addEventListener('click', () => {
+          setSidebarOpen(!sidebar.classList.contains('is-open'));
+        });
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', () => setSidebarOpen(false));
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setSidebarOpen(false);
+      });
+
+      // 3. Active-section scroll-spy for floating sidebar TOC
+      const tocLinks = Array.from(document.querySelectorAll('.dt-toc-link'));
+      if (tocLinks.length > 0) {
+        const sections = tocLinks
+          .map((link) => {
+            const id = link.getAttribute('data-target');
+            const el = id ? document.getElementById(id) : null;
+            return el ? { id, el, link } : null;
+          })
+          .filter(Boolean);
+
+        let activeId = null;
+        function setActive(id) {
+          if (id === activeId) return;
+          activeId = id;
+          for (const s of sections) {
+            const match = s.id === id;
+            s.link.classList.toggle('is-active', match);
+            if (match && sidebar) {
+              const linkRect = s.link.getBoundingClientRect();
+              const sideRect = sidebar.getBoundingClientRect();
+              if (linkRect.top < sideRect.top + 40 || linkRect.bottom > sideRect.bottom - 40) {
+                s.link.scrollIntoView({ block: 'nearest' });
+              }
+            }
+          }
+        }
+
+        function updateActiveFromScroll() {
+          const offset = 110;
+          let current = sections[0]?.id || null;
+          for (const s of sections) {
+            if (s.el.getBoundingClientRect().top <= offset) {
+              current = s.id;
+            } else {
+              break;
+            }
+          }
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+            current = sections[sections.length - 1]?.id || current;
+          }
+          setActive(current);
+        }
+
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(() => {
+              updateActiveFromScroll();
+              ticking = false;
+            });
+          }
+        }, { passive: true });
+        updateActiveFromScroll();
+
+        for (const s of sections) {
+          s.link.addEventListener('click', () => {
+            setActive(s.id);
+            setSidebarOpen(false);
+          });
+        }
+      }
+
+      // 4. Copy buttons on code blocks
+      for (const btn of document.querySelectorAll('.dt-copy-btn')) {
+        btn.addEventListener('click', async () => {
+          const block = btn.closest('.dt-code-block');
+          const code = block ? block.querySelector('pre code') : null;
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch (_) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
