@@ -1,13 +1,38 @@
 use crate::ast::{
-    ComponentDef, ContentItem, Document, ElementNode, Expr, Ident, Item, LetValue,
-    UseDeclaration,
+    ComponentDef, ContentItem, Document, ElementNode, Expr, Ident, Item, LetValue, ModuleRoot,
+    UseDeclaration, UseItem, Visibility,
 };
 use crate::compiler::error::{AmbiguousOverloadDetails, CompileError};
+use crate::package::{DtManifest, MANIFEST_FILENAME, STD_PACKAGE_NAME};
 use crate::parser::parse_document_with_file;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+
+/// Identifies which DirectedType package owns a given source file.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum PackageId {
+    /// Embedded standard library package (`std:`).
+    Std,
+    /// Package rooted at a concrete (canonicalized or virtual) directory containing `dt.toml`.
+    Directory(PathBuf),
+    /// Standalone manifest-less entry document (may import `std:`, cannot import `/` or external packages).
+    Standalone,
+}
+
+impl PackageId {
+    fn display_name(&self, manifest_cache: &HashMap<PathBuf, DtManifest>) -> String {
+        match self {
+            PackageId::Std => STD_PACKAGE_NAME.to_string(),
+            PackageId::Standalone => "<standalone>".to_string(),
+            PackageId::Directory(root) => manifest_cache
+                .get(root)
+                .and_then(|m| m.package.name.clone())
+                .unwrap_or_else(|| root.display().to_string()),
+        }
+    }
+}
 
 /// Trait for resolving and loading source files (supports disk and in-memory virtual filesystems).
 pub trait FileResolver {
@@ -17,6 +42,31 @@ pub trait FileResolver {
     }
     fn read_bytes(&self, path: &Path) -> Result<Vec<u8>, String> {
         std::fs::read(path).map_err(|e| e.to_string())
+    }
+    /// Discovers the nearest enclosing package root containing `dt.toml` starting from `start_dir`.
+    fn find_package_root(&self, start_dir: &Path) -> Option<PathBuf> {
+        let mut current = self
+            .canonicalize(start_dir)
+            .unwrap_or_else(|_| normalize_path(start_dir));
+        loop {
+            let candidate = normalize_path(&current.join(MANIFEST_FILENAME));
+            if self.read(&candidate).is_ok() {
+                return Some(current);
+            }
+            if current == Path::new(".") || current.as_os_str().is_empty() {
+                return None;
+            }
+            match current.parent() {
+                Some(parent) if parent != current => {
+                    if parent.as_os_str().is_empty() {
+                        current = PathBuf::from(".");
+                    } else {
+                        current = parent.to_path_buf();
+                    }
+                }
+                _ => return None,
+            }
+        }
     }
     /// Checks if a companion Rust file exists for the given DirectedType file.
     fn find_companion_rs(&self, dt_path: &Path) -> Option<PathBuf> {
@@ -51,6 +101,10 @@ impl FileResolver for FsResolver {
 
     fn canonicalize(&self, path: &Path) -> Result<PathBuf, String> {
         std::fs::canonicalize(path).map_err(|e| e.to_string())
+    }
+
+    fn find_package_root(&self, start_dir: &Path) -> Option<PathBuf> {
+        crate::package::find_package_root(start_dir)
     }
 }
 
@@ -318,6 +372,62 @@ pub fn verify_overload_set(name: &str, overloads: &[ComponentDef]) -> Result<(),
     Ok(())
 }
 
+/// Validates that all overloads of the same component name declared within a single file share
+/// the exact same visibility tier (`\export`, package-internal, or `\private`).
+fn validate_file_overload_visibility(doc: &Document) -> Result<(), CompileError> {
+    let mut seen: HashMap<&str, (Visibility, crate::span::Span)> = HashMap::new();
+    for item in &doc.items {
+        if let Item::Component(comp) = item {
+            let name = comp.name.as_str();
+            if let Some(&(prev_vis, _prev_span)) = seen.get(name) {
+                if prev_vis != comp.visibility {
+                    return Err(CompileError::Custom {
+                        message: format!(
+                            "Inconsistent visibility across overloads of component '{}': found both {} and {}. All overloads of a component in the same file must have identical visibility",
+                            name, prev_vis, comp.visibility
+                        ),
+                        span: comp.span,
+                    });
+                }
+            } else {
+                seen.insert(name, (comp.visibility, comp.span));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Loads and caches the parsed `dt.toml` manifest for a package root directory.
+fn load_manifest_for_root<R: FileResolver>(
+    root: &Path,
+    resolver: &R,
+    manifest_cache: &mut HashMap<PathBuf, DtManifest>,
+    import_path_display: &str,
+    span: crate::span::Span,
+) -> Result<DtManifest, CompileError> {
+    if let Some(m) = manifest_cache.get(root) {
+        return Ok(m.clone());
+    }
+    let manifest_path = normalize_path(&root.join(MANIFEST_FILENAME));
+    let source = resolver.read(&manifest_path).map_err(|e| CompileError::ImportError {
+        path: import_path_display.to_string(),
+        message: format!(
+            "Failed to read package manifest '{}': {}",
+            manifest_path.display(),
+            e
+        ),
+        span,
+    })?;
+    let manifest =
+        DtManifest::parse_str(&source, &manifest_path).map_err(|e| CompileError::ImportError {
+            path: import_path_display.to_string(),
+            message: e.to_string(),
+            span,
+        })?;
+    manifest_cache.insert(root.to_path_buf(), manifest.clone());
+    Ok(manifest)
+}
+
 /// Resolves all `\use` declarations in a document and returns the merged component registry and imported items.
 pub fn resolve_imports<R: FileResolver>(
     doc: &Document,
@@ -348,8 +458,16 @@ pub fn resolve_imports_with_enums<R: FileResolver>(
     let mut cache = HashMap::new();
     let mut module_exports = HashMap::new();
     let mut all_module_enums = HashMap::new();
+    let mut manifest_cache: HashMap<PathBuf, DtManifest> = HashMap::new();
 
-    // 1. Index locally declared components in the root document
+    // Determine enclosing package root (if any) via upward dt.toml discovery
+    let root_package = match resolver.find_package_root(base_dir) {
+        Some(pkg_root) => PackageId::Directory(pkg_root),
+        None => PackageId::Standalone,
+    };
+
+    // 1. Validate uniform overload visibility and index locally declared components in the root document
+    validate_file_overload_visibility(doc)?;
     for item in &doc.items {
         if let Item::Component(comp) = item {
             register_component_overload(&mut registry, comp.clone())?;
@@ -361,7 +479,7 @@ pub fn resolve_imports_with_enums<R: FileResolver>(
         if let Item::Use(u) = item {
             resolve_use_decl(
                 u,
-                base_dir,
+                &root_package,
                 resolver,
                 &mut registry,
                 &mut imported_items,
@@ -369,6 +487,7 @@ pub fn resolve_imports_with_enums<R: FileResolver>(
                 &mut cache,
                 &mut module_exports,
                 &mut all_module_enums,
+                &mut manifest_cache,
             )?;
         }
     }
@@ -376,10 +495,47 @@ pub fn resolve_imports_with_enums<R: FileResolver>(
     Ok((registry, imported_items, all_module_enums))
 }
 
+fn check_symbol_visibility(
+    symbol_name: &str,
+    visibility: Visibility,
+    same_package: bool,
+    import_path_display: &str,
+    target_pkg: &PackageId,
+    manifest_cache: &HashMap<PathBuf, DtManifest>,
+    span: crate::span::Span,
+) -> Result<(), CompileError> {
+    match visibility {
+        Visibility::Export => Ok(()),
+        Visibility::Internal => {
+            if same_package {
+                Ok(())
+            } else {
+                let pkg_label = target_pkg.display_name(manifest_cache);
+                Err(CompileError::ImportError {
+                    path: import_path_display.to_string(),
+                    message: format!(
+                        "Cannot import '{}' from '{}': symbol is package-internal to '{}' (mark it '\\export' to import across packages)",
+                        symbol_name, import_path_display, pkg_label
+                    ),
+                    span,
+                })
+            }
+        }
+        Visibility::Private => Err(CompileError::ImportError {
+            path: import_path_display.to_string(),
+            message: format!(
+                "Cannot import '{}' from '{}': symbol is '\\private' to that file",
+                symbol_name, import_path_display
+            ),
+            span,
+        }),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn resolve_use_decl<R: FileResolver>(
     u: &UseDeclaration,
-    base_dir: &Path,
+    current_pkg: &PackageId,
     resolver: &R,
     registry: &mut HashMap<String, Vec<ComponentDef>>,
     imported_items: &mut Vec<crate::ast::Item>,
@@ -387,45 +543,191 @@ fn resolve_use_decl<R: FileResolver>(
     cache: &mut HashMap<PathBuf, Document>,
     module_exports: &mut HashMap<PathBuf, HashMap<String, Vec<ComponentDef>>>,
     all_module_enums: &mut HashMap<String, crate::ast::EnumDef>,
+    manifest_cache: &mut HashMap<PathBuf, DtManifest>,
 ) -> Result<(), CompileError> {
-    if u.path.ends_with(".wasm") {
+    if u.module_path.is_wasm {
         return Ok(());
     }
-    let raw_path = Path::new(&u.path);
-    if crate::span::is_components_lang_path(raw_path) {
-        return Err(CompileError::ImportError {
-            path: u.path.clone(),
-            message: "Built-in declarations in 'components/lang/' are automatically in scope and cannot be explicitly imported".to_string(),
-            span: u.span,
-        });
-    }
-    let mut resolved_path = if raw_path.is_absolute() {
-        raw_path.to_path_buf()
-    } else {
-        base_dir.join(raw_path)
+
+    let import_display = u.path_str();
+    let rel_file = u.module_path.relative_file_path();
+    let rel_str = rel_file.to_string_lossy().replace('\\', "/");
+
+    // Resolve target package, canonical cache key, and source loader
+    let (target_pkg, canonical_path, resolved_display_path, embedded_source): (
+        PackageId,
+        PathBuf,
+        PathBuf,
+        Option<&'static str>,
+    ) = match &u.module_path.root {
+        ModuleRoot::Package(pkg_name) if pkg_name == STD_PACKAGE_NAME => {
+            if u.module_path.segments.first().map(|s| s.as_str()) == Some("lang") {
+                return Err(CompileError::ImportError {
+                    path: import_display,
+                    message: "Built-in declarations in 'lang' are automatically in scope and cannot be explicitly imported".to_string(),
+                    span: u.span,
+                });
+            }
+            let src = crate::package::embedded_std::lookup_std_file(&rel_str).ok_or_else(|| {
+                CompileError::ImportError {
+                    path: import_display.clone(),
+                    message: format!(
+                        "Standard library module '{}' not found (no '{}' in embedded std package)",
+                        import_display, rel_str
+                    ),
+                    span: u.span,
+                }
+            })?;
+            let virtual_key = PathBuf::from(format!("std:{}", rel_str));
+            (PackageId::Std, virtual_key.clone(), virtual_key, Some(src))
+        }
+        ModuleRoot::CurrentPackage => match current_pkg {
+            PackageId::Std => {
+                if u.module_path.segments.first().map(|s| s.as_str()) == Some("lang") {
+                    return Err(CompileError::ImportError {
+                        path: import_display,
+                        message: "Built-in declarations in 'lang' are automatically in scope and cannot be explicitly imported".to_string(),
+                        span: u.span,
+                    });
+                }
+                let src =
+                    crate::package::embedded_std::lookup_std_file(&rel_str).ok_or_else(|| {
+                        CompileError::ImportError {
+                            path: import_display.clone(),
+                            message: format!(
+                                "Standard library module '{}' not found (no '{}' in embedded std package)",
+                                import_display, rel_str
+                            ),
+                            span: u.span,
+                        }
+                    })?;
+                let virtual_key = PathBuf::from(format!("std:{}", rel_str));
+                (PackageId::Std, virtual_key.clone(), virtual_key, Some(src))
+            }
+            PackageId::Standalone => {
+                return Err(CompileError::ImportError {
+                    path: import_display.clone(),
+                    message: format!(
+                        "Cannot resolve package-rooted import '{}': no '{}' package manifest found in any enclosing directory (standalone files may only import from 'std:')",
+                        import_display, MANIFEST_FILENAME
+                    ),
+                    span: u.span,
+                });
+            }
+            PackageId::Directory(pkg_root) => {
+                if crate::span::is_components_lang_path(&rel_file) {
+                    return Err(CompileError::ImportError {
+                        path: import_display,
+                        message: "Built-in declarations in 'components/lang/' are automatically in scope and cannot be explicitly imported".to_string(),
+                        span: u.span,
+                    });
+                }
+                let target_file = normalize_path(&pkg_root.join(&rel_file));
+                let canon = resolver
+                    .canonicalize(&target_file)
+                    .unwrap_or_else(|_| target_file.clone());
+                (
+                    PackageId::Directory(pkg_root.clone()),
+                    canon,
+                    target_file,
+                    None,
+                )
+            }
+        },
+        ModuleRoot::Package(pkg_name) => {
+            let pkg_root = match current_pkg {
+                PackageId::Directory(r) => r,
+                PackageId::Standalone => {
+                    return Err(CompileError::ImportError {
+                        path: import_display.clone(),
+                        message: format!(
+                            "Cannot import external package '{}' in '{}': no '{}' package manifest found in any enclosing directory",
+                            pkg_name, import_display, MANIFEST_FILENAME
+                        ),
+                        span: u.span,
+                    });
+                }
+                PackageId::Std => {
+                    return Err(CompileError::ImportError {
+                        path: import_display.clone(),
+                        message: format!(
+                            "Standard library cannot import external package '{}'",
+                            pkg_name
+                        ),
+                        span: u.span,
+                    });
+                }
+            };
+
+            let manifest =
+                load_manifest_for_root(pkg_root, resolver, manifest_cache, &import_display, u.span)?;
+            let Some(dep_spec) = manifest.dependencies.get(pkg_name) else {
+                return Err(CompileError::ImportError {
+                    path: import_display.clone(),
+                    message: format!(
+                        "Unknown package '{}' in '{}': add '{}' under [dependencies] in '{}'",
+                        pkg_name,
+                        import_display,
+                        pkg_name,
+                        pkg_root.join(MANIFEST_FILENAME).display()
+                    ),
+                    span: u.span,
+                });
+            };
+
+            let dep_root = match dep_spec {
+                crate::package::DependencySpec::Detailed(d) if d.path.is_some() => {
+                    let raw = d.path.as_deref().unwrap();
+                    let joined = normalize_path(&pkg_root.join(raw));
+                    resolver.canonicalize(&joined).unwrap_or(joined)
+                }
+                crate::package::DependencySpec::Version(v) => {
+                    return Err(CompileError::ImportError {
+                        path: import_display,
+                        message: format!(
+                            "Dependency '{}' specifies registry version '{}', which is not yet supported locally",
+                            pkg_name, v
+                        ),
+                        span: u.span,
+                    });
+                }
+                crate::package::DependencySpec::Detailed(_) => {
+                    return Err(CompileError::ImportError {
+                        path: import_display,
+                        message: format!(
+                            "Dependency '{}' uses a remote source that is not yet supported locally",
+                            pkg_name
+                        ),
+                        span: u.span,
+                    });
+                }
+            };
+
+            // Pre-load dependency manifest if present so diagnostics show its package name
+            let dep_manifest_path = normalize_path(&dep_root.join(MANIFEST_FILENAME));
+            if resolver.read(&dep_manifest_path).is_ok() {
+                let _ = load_manifest_for_root(
+                    &dep_root,
+                    resolver,
+                    manifest_cache,
+                    &import_display,
+                    u.span,
+                )?;
+            }
+
+            let target_file = normalize_path(&dep_root.join(&rel_file));
+            let canon = resolver
+                .canonicalize(&target_file)
+                .unwrap_or_else(|_| target_file.clone());
+            (PackageId::Directory(dep_root), canon, target_file, None)
+        }
     };
 
-    if !raw_path.is_absolute() && resolver.read(&resolved_path).is_err() {
-        if resolver.read(raw_path).is_ok() {
-            resolved_path = raw_path.to_path_buf();
-        } else if let Ok(stripped) = raw_path.strip_prefix("..") {
-            if resolver.read(stripped).is_ok() {
-                resolved_path = stripped.to_path_buf();
-            } else if resolver.read(&base_dir.join(stripped)).is_ok() {
-                resolved_path = base_dir.join(stripped);
-            }
-        }
-    }
-
-    let canonical_path = resolver
-        .canonicalize(&resolved_path)
-        .unwrap_or_else(|_| normalize_path(&resolved_path));
-
-    if crate::span::is_components_lang_path(&resolved_path)
+    if crate::span::is_components_lang_path(&resolved_display_path)
         || crate::span::is_components_lang_path(&canonical_path)
     {
         return Err(CompileError::ImportError {
-            path: u.path.clone(),
+            path: import_display,
             message: "Built-in declarations in 'components/lang/' are automatically in scope and cannot be explicitly imported".to_string(),
             span: u.span,
         });
@@ -434,7 +736,7 @@ fn resolve_use_decl<R: FileResolver>(
     // Cycle detection on the active resolution stack
     if !active_stack.insert(canonical_path.clone()) {
         return Err(CompileError::CyclicImport {
-            path: u.path.clone(),
+            path: import_display,
             span: u.span,
         });
     }
@@ -443,26 +745,31 @@ fn resolve_use_decl<R: FileResolver>(
     let imported_doc = if let Some(cached) = cache.get(&canonical_path) {
         cached.clone()
     } else {
-        let source = resolver.read(&resolved_path).map_err(|e| CompileError::ImportError {
-            path: u.path.clone(),
-            message: e,
-            span: u.span,
-        })?;
+        let source = match embedded_source {
+            Some(s) => s.to_string(),
+            None => resolver.read(&resolved_display_path).map_err(|e| {
+                CompileError::ImportError {
+                    path: import_display.clone(),
+                    message: e,
+                    span: u.span,
+                }
+            })?,
+        };
 
-        let normalized_resolved = normalize_path(&resolved_path);
+        let normalized_resolved = normalize_path(&resolved_display_path);
         let parsed = parse_document_with_file(&source, &normalized_resolved).map_err(|e| {
             CompileError::ImportError {
-                path: u.path.clone(),
-                message: format!("Parse error in '{}': {}", u.path, e),
+                path: import_display.clone(),
+                message: format!("Parse error in '{}': {}", import_display, e),
                 span: u.span,
             }
         })?;
 
+        validate_file_overload_visibility(&parsed)?;
+
         cache.insert(canonical_path.clone(), parsed.clone());
         parsed
     };
-
-    let imported_base_dir = resolved_path.parent().unwrap_or(Path::new("."));
 
     // Resolve this module's own \use declarations into a hermetic module-local scope
     let mut nested_registry: HashMap<String, Vec<ComponentDef>> = HashMap::new();
@@ -471,7 +778,7 @@ fn resolve_use_decl<R: FileResolver>(
         if let Item::Use(nested_u) = item {
             resolve_use_decl(
                 nested_u,
-                imported_base_dir,
+                &target_pkg,
                 resolver,
                 &mut nested_registry,
                 &mut nested_imported_items,
@@ -479,6 +786,7 @@ fn resolve_use_decl<R: FileResolver>(
                 cache,
                 module_exports,
                 all_module_enums,
+                manifest_cache,
             )?;
         }
     }
@@ -528,150 +836,105 @@ fn resolve_use_decl<R: FileResolver>(
         available_components.insert(name.clone(), comps.clone());
     }
 
+    // Pool of all top-level `\let` bindings in scope inside `imported_doc` (its own imports + its own definitions)
+    let mut available_lets: HashMap<String, crate::ast::LetBinding> = HashMap::new();
+    for item in &nested_imported_items {
+        if let Item::Let(l) = item {
+            available_lets.insert(l.name.as_str().to_string(), l.clone());
+        }
+    }
+    for item in &imported_doc.items {
+        if let Item::Let(l) = item {
+            let mut resolved_let = l.clone();
+            if let Some(val) = &mut resolved_let.value {
+                match val {
+                    LetValue::Node(n) => resolve_element_node_enum_literals(n, &module_scope_enums),
+                    LetValue::Expr(e) => resolve_expr_enum_literals(e, &module_scope_enums),
+                    LetValue::Match(m) => {
+                        resolve_structural_match_enum_literals(m, &module_scope_enums)
+                    }
+                }
+            }
+            available_lets.insert(resolved_let.name.as_str().to_string(), resolved_let);
+        }
+    }
+
+    let same_package = current_pkg == &target_pkg;
+
+    // Normalize both Form 1 (`\use path/Stem [as Alias]`) and Form 2 (`\use { a, b as c } from path`)
+    // into a single list of explicitly requested symbols.
+    let requested_items: Vec<UseItem> = if !u.items.is_empty() {
+        u.items.clone()
+    } else {
+        let stem = u.module_path.stem();
+        vec![UseItem {
+            name: Ident::new(stem, u.module_path.span),
+            alias: u.alias.clone(),
+            span: u.span,
+        }]
+    };
+    let is_form1 = u.items.is_empty();
+
     let mut exported_comp_names: HashSet<String> = HashSet::new();
     let mut exported_top_items: Vec<crate::ast::Item> = Vec::new();
-    let mut aliased_target_comp: Option<(String, String, crate::span::Span, Vec<ComponentDef>)> =
-        None;
 
-    if !u.items.is_empty() {
-        // Named symbol imports: \use { a, b as c } from "..."
-        for use_item in &u.items {
-            let symbol_name = use_item.name.as_str();
-            let mut found = false;
+    for use_item in &requested_items {
+        let symbol_name = use_item.name.as_str();
+        let mut found = false;
 
-            // 1. Check if it's a component defined directly in this file
-            if imported_components.contains_key(symbol_name) {
-                found = true;
-                exported_comp_names.insert(symbol_name.to_string());
-            }
-
-            // 2. Check if it's an available enum defined directly in this file
-            if let Some(e) = available_enums.get(symbol_name) {
-                found = true;
-                let mut target_enum = e.clone();
-                if let Some(alias) = &use_item.alias {
-                    target_enum.name = Ident::new(alias.as_str(), alias.span);
-                    all_module_enums.insert(alias.as_str().to_string(), target_enum.clone());
-                }
-                exported_top_items.push(Item::Enum(target_enum));
-            }
-
-            // 3. Check top-level items (Let, Env, State) defined directly in this file
-            for item in &imported_doc.items {
-                match item {
-                    Item::Let(l) if l.name.as_str() == symbol_name => {
-                        found = true;
-                        let mut target_let = l.clone();
-                        if let Some(val) = &mut target_let.value {
-                            match val {
-                                crate::ast::LetValue::Node(n) => {
-                                    resolve_element_node_enum_literals(n, &module_scope_enums)
-                                }
-                                crate::ast::LetValue::Expr(e) => {
-                                    resolve_expr_enum_literals(e, &module_scope_enums)
-                                }
-                                crate::ast::LetValue::Match(m) => {
-                                    resolve_structural_match_enum_literals(m, &module_scope_enums)
-                                }
-                            }
-                        }
-                        if let Some(alias) = &use_item.alias {
-                            target_let.name = Ident::new(alias.as_str(), alias.span);
-                        }
-                        exported_top_items.push(Item::Let(target_let));
-                    }
-                    Item::Env(env) if env.name.as_str() == symbol_name => {
-                        found = true;
-                        let mut target_env = env.clone();
-                        if let Some(e) = &mut target_env.value {
-                            resolve_expr_enum_literals(e, &module_scope_enums);
-                        }
-                        if let Some(alias) = &use_item.alias {
-                            target_env.name = Ident::new(alias.as_str(), alias.span);
-                        }
-                        exported_top_items.push(Item::Env(target_env));
-                    }
-                    Item::State(s) if s.name.as_str() == symbol_name => {
-                        found = true;
-                        let mut target_state = s.clone();
-                        if let Some(e) = &mut target_state.default {
-                            resolve_expr_enum_literals(e, &module_scope_enums);
-                        }
-                        if let Some(alias) = &use_item.alias {
-                            target_state.name = Ident::new(alias.as_str(), alias.span);
-                        }
-                        exported_top_items.push(Item::State(target_state));
-                    }
-                    _ => {}
-                }
-            }
-
-            if !found {
-                return Err(CompileError::ImportError {
-                    path: u.path.clone(),
-                    message: format!(
-                        "Cannot import '{}': symbol not found in '{}'",
-                        symbol_name, u.path
-                    ),
-                    span: use_item.name.span,
-                });
-            }
-        }
-    } else if let Some(alias) = &u.alias {
-        if imported_components.is_empty() {
-            for item in &imported_doc.items {
-                if let Item::Enum(e) = item {
-                    let mut aliased_enum = e.clone();
-                    aliased_enum.name = alias.clone();
-                    all_module_enums.insert(alias.as_str().to_string(), aliased_enum.clone());
-                    exported_top_items.push(Item::Enum(aliased_enum));
-                }
-            }
+        // 1. Component defined directly in this file
+        if let Some(overloads) = imported_components.get(symbol_name) {
+            found = true;
+            let vis = overloads
+                .first()
+                .map(|c| c.visibility)
+                .unwrap_or(Visibility::Internal);
+            check_symbol_visibility(
+                symbol_name,
+                vis,
+                same_package,
+                &import_display,
+                &target_pkg,
+                manifest_cache,
+                use_item.name.span,
+            )?;
+            exported_comp_names.insert(symbol_name.to_string());
         }
 
-        let alias_name = alias.as_str();
-        let file_stem = raw_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("");
-
-        if !imported_components.is_empty() {
-            let (original_name, target_comps) =
-                if let Some(comps) = imported_components.get(file_stem) {
-                    (file_stem.to_string(), comps.clone())
-                } else if imported_components.len() == 1 {
-                    let (name, comps) = imported_components.iter().next().unwrap();
-                    (name.clone(), comps.clone())
-                } else if let Some(comps) = imported_components.get(alias_name) {
-                    (alias_name.to_string(), comps.clone())
-                } else {
-                    return Err(CompileError::ImportError {
-                        path: u.path.clone(),
-                        message: format!(
-                            "Cannot alias import '{}' as '{}': file defines {} components ({:?}) and none matches file stem '{}'",
-                            u.path,
-                            alias_name,
-                            imported_components.len(),
-                            imported_components.keys().collect::<Vec<_>>(),
-                            file_stem
-                        ),
-                        span: alias.span,
-                    });
-                };
-
-            exported_comp_names.insert(original_name.clone());
-            aliased_target_comp = Some((
-                original_name,
-                alias_name.to_string(),
-                alias.span,
-                target_comps,
-            ));
+        // 2. Enum defined directly in this file
+        if let Some(e) = available_enums.get(symbol_name) {
+            found = true;
+            check_symbol_visibility(
+                symbol_name,
+                e.visibility,
+                same_package,
+                &import_display,
+                &target_pkg,
+                manifest_cache,
+                use_item.name.span,
+            )?;
+            let mut target_enum = e.clone();
+            if let Some(alias) = &use_item.alias {
+                target_enum.name = Ident::new(alias.as_str(), alias.span);
+                all_module_enums.insert(alias.as_str().to_string(), target_enum.clone());
+            }
+            exported_top_items.push(Item::Enum(target_enum));
         }
-    } else {
-        // Plain \use "...": export only items and components defined directly in `imported_doc`
+
+        // 3. Top-level items (Let, Env, State) defined directly in this file
         for item in &imported_doc.items {
             match item {
-                Item::Let(l) => {
+                Item::Let(l) if l.name.as_str() == symbol_name => {
+                    found = true;
+                    check_symbol_visibility(
+                        symbol_name,
+                        l.visibility,
+                        same_package,
+                        &import_display,
+                        &target_pkg,
+                        manifest_cache,
+                        use_item.name.span,
+                    )?;
                     let mut target_let = l.clone();
                     if let Some(val) = &mut target_let.value {
                         match val {
@@ -686,22 +949,73 @@ fn resolve_use_decl<R: FileResolver>(
                             }
                         }
                     }
+                    if let Some(alias) = &use_item.alias {
+                        target_let.name = Ident::new(alias.as_str(), alias.span);
+                    }
                     exported_top_items.push(Item::Let(target_let));
                 }
-                Item::Env(env) => {
+                Item::Env(env) if env.name.as_str() == symbol_name => {
+                    found = true;
+                    check_symbol_visibility(
+                        symbol_name,
+                        env.visibility,
+                        same_package,
+                        &import_display,
+                        &target_pkg,
+                        manifest_cache,
+                        use_item.name.span,
+                    )?;
                     let mut target_env = env.clone();
                     if let Some(e) = &mut target_env.value {
                         resolve_expr_enum_literals(e, &module_scope_enums);
                     }
+                    if let Some(alias) = &use_item.alias {
+                        target_env.name = Ident::new(alias.as_str(), alias.span);
+                    }
                     exported_top_items.push(Item::Env(target_env));
                 }
-                Item::Enum(e) => {
-                    exported_top_items.push(Item::Enum(e.clone()));
+                Item::State(s) if s.name.as_str() == symbol_name => {
+                    found = true;
+                    check_symbol_visibility(
+                        symbol_name,
+                        s.visibility,
+                        same_package,
+                        &import_display,
+                        &target_pkg,
+                        manifest_cache,
+                        use_item.name.span,
+                    )?;
+                    let mut target_state = s.clone();
+                    if let Some(e) = &mut target_state.default {
+                        resolve_expr_enum_literals(e, &module_scope_enums);
+                    }
+                    if let Some(alias) = &use_item.alias {
+                        target_state.name = Ident::new(alias.as_str(), alias.span);
+                    }
+                    exported_top_items.push(Item::State(target_state));
                 }
                 _ => {}
             }
         }
-        exported_comp_names.extend(imported_components.keys().cloned());
+
+        if !found {
+            let msg = if is_form1 {
+                format!(
+                    "Cannot import '{}' from '{}': no symbol matching file stem '{}' is defined in '{}'. Use '\\use {{ ... }} from {}' to import specific symbols",
+                    symbol_name, import_display, symbol_name, import_display, import_display
+                )
+            } else {
+                format!(
+                    "Cannot import '{}': symbol not found in '{}'",
+                    symbol_name, import_display
+                )
+            };
+            return Err(CompileError::ImportError {
+                path: import_display,
+                message: msg,
+                span: use_item.name.span,
+            });
+        }
     }
 
     // Compute reachable components from exported components and exported top-level items
@@ -768,12 +1082,167 @@ fn resolve_use_decl<R: FileResolver>(
     canonical_path.hash(&mut hasher);
     let path_hash = hasher.finish();
 
+    // Compute reachable internal/private top-level `\let` bindings referenced by reachable components
+    // or exported top-level items (e.g. `list_text_bounds` or `typography_variant_size`).
+    let exported_let_orig_names: HashSet<String> = requested_items
+        .iter()
+        .filter(|ui| ui.alias.is_none() && available_lets.contains_key(ui.name.as_str()))
+        .map(|ui| ui.name.as_str().to_string())
+        .collect();
+
+    let mut reachable_lets: HashSet<String> = HashSet::new();
+    let mut let_worklist: Vec<String> = Vec::new();
+    {
+        let mut seed_idents: HashSet<String> = HashSet::new();
+        for comp_name in &reachable {
+            if let Some(overloads) = available_components.get(comp_name) {
+                for o in overloads {
+                    collect_ident_refs_in_component(o, &mut seed_idents);
+                }
+            }
+        }
+        for item in &exported_top_items {
+            collect_ident_refs_in_top_item(item, &mut seed_idents);
+        }
+        for id in seed_idents {
+            if available_lets.contains_key(&id) && !exported_let_orig_names.contains(&id) {
+                let_worklist.push(id);
+            }
+        }
+    }
+    while let Some(let_name) = let_worklist.pop() {
+        if reachable_lets.insert(let_name.clone()) {
+            if let Some(l) = available_lets.get(&let_name) {
+                let mut refs = HashSet::new();
+                collect_ident_refs_in_top_item(&Item::Let(l.clone()), &mut refs);
+                for r in refs {
+                    if available_lets.contains_key(&r)
+                        && !exported_let_orig_names.contains(&r)
+                        && !reachable_lets.contains(&r)
+                    {
+                        let_worklist.push(r);
+                    }
+                }
+                // Also pull in any components constructed by this private `\let`
+                let mut comp_refs = HashSet::new();
+                if let Some(ty) = &l.type_annotation {
+                    comp_refs.insert(ty.name.as_str().to_string());
+                }
+                if let Some(val) = &l.value {
+                    match val {
+                        LetValue::Node(n) => collect_from_element_node(n, &mut comp_refs),
+                        LetValue::Expr(e) => collect_from_expr(e, &mut comp_refs),
+                        LetValue::Match(m) => collect_from_structural_match(m, &mut comp_refs),
+                    }
+                }
+                for cr in comp_refs {
+                    if available_components.contains_key(&cr) && !reachable.contains(&cr) {
+                        worklist.push(cr);
+                    }
+                }
+                while let Some(comp_name) = worklist.pop() {
+                    if reachable.insert(comp_name.clone()) {
+                        if let Some(overloads) = available_components.get(&comp_name) {
+                            for o in overloads {
+                                let mut crefs = HashSet::new();
+                                collect_referenced_component_names(o, &mut crefs);
+                                for r in crefs {
+                                    if available_components.contains_key(&r)
+                                        && !reachable.contains(&r)
+                                    {
+                                        worklist.push(r);
+                                    }
+                                }
+                                let mut irefs = HashSet::new();
+                                collect_ident_refs_in_component(o, &mut irefs);
+                                for ir in irefs {
+                                    if available_lets.contains_key(&ir)
+                                        && !exported_let_orig_names.contains(&ir)
+                                        && !reachable_lets.contains(&ir)
+                                    {
+                                        let_worklist.push(ir);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Mangle unexported internal/transitive helper `\let` bindings
+    let mut let_renames: HashMap<String, String> = HashMap::new();
+    for let_name in &reachable_lets {
+        if !let_name.starts_with("__dt_") {
+            let mangled = format!("__dt_{:x}_let_{}", path_hash, let_name);
+            let_renames.insert(let_name.clone(), mangled);
+        }
+    }
+
     // Mangle unexported internal/transitive helper components
     let mut renames: HashMap<String, String> = HashMap::new();
     for comp_name in &reachable {
         if !exported_comp_names.contains(comp_name) && !comp_name.starts_with("__dt_") {
             let mangled = format!("__dt_{:x}_{}", path_hash, comp_name);
             renames.insert(comp_name.clone(), mangled);
+        }
+    }
+
+    // Emit mangled internal/private `\let` bindings (in topological/declaration order)
+    if !reachable_lets.is_empty() {
+        let mut emitted_lets: HashSet<String> = HashSet::new();
+        let ordered_lets: Vec<&crate::ast::LetBinding> = nested_imported_items
+            .iter()
+            .filter_map(|it| match it {
+                Item::Let(l) => Some(l),
+                _ => None,
+            })
+            .chain(imported_doc.items.iter().filter_map(|it| match it {
+                Item::Let(l) => Some(l),
+                _ => None,
+            }))
+            .collect();
+        for orig_l in ordered_lets {
+            let orig_name = orig_l.name.as_str();
+            if reachable_lets.contains(orig_name) && emitted_lets.insert(orig_name.to_string()) {
+                if let Some(resolved_l) = available_lets.get(orig_name) {
+                    let mut target_let = resolved_l.clone();
+                    let target_name = let_renames
+                        .get(orig_name)
+                        .cloned()
+                        .unwrap_or_else(|| orig_name.to_string());
+                    target_let.name = Ident::new(&target_name, target_let.name.span);
+                    if let Some(ty) = &mut target_let.type_annotation {
+                        if let Some(new_name) = renames.get(ty.name.as_str()) {
+                            if !new_name.starts_with("__dt_") {
+                                ty.name = Ident::new(new_name, ty.name.span);
+                            }
+                        }
+                    }
+                    if let Some(val) = &mut target_let.value {
+                        match val {
+                            LetValue::Node(n) => {
+                                rewrite_element_node(n, &renames);
+                                rewrite_let_idents_in_node(n, &let_renames, &HashSet::new());
+                            }
+                            LetValue::Expr(e) => {
+                                rewrite_expr(e, &renames);
+                                rewrite_let_idents_in_expr(e, &let_renames, &HashSet::new());
+                            }
+                            LetValue::Match(m) => {
+                                rewrite_structural_match(m, &renames);
+                                rewrite_let_idents_in_match(m, &let_renames, &HashSet::new());
+                            }
+                        }
+                    }
+                    if !imported_items.iter().any(|existing| {
+                        matches!(existing, Item::Let(ex_l) if ex_l.name.as_str() == target_let.name.as_str())
+                    }) {
+                        imported_items.push(Item::Let(target_let));
+                    }
+                }
+            }
         }
     }
 
@@ -785,6 +1254,9 @@ fn resolve_use_decl<R: FileResolver>(
                 for o in overloads {
                     let mut comp = o.clone();
                     rewrite_component_node_names(&mut comp, &renames);
+                    if !let_renames.is_empty() {
+                        rewrite_let_idents_in_component(&mut comp, &let_renames);
+                    }
                     comp.name = Ident::new(target_name.clone(), comp.name.span);
                     register_component_overload(registry, comp)?;
                 }
@@ -792,47 +1264,29 @@ fn resolve_use_decl<R: FileResolver>(
         }
     }
 
-    // Register exported components under their imported/aliased names
-    if !u.items.is_empty() {
-        for use_item in &u.items {
-            let symbol_name = use_item.name.as_str();
-            let target_name = use_item.bound_name();
-            if let Some(overloads) = imported_components.get(symbol_name) {
-                for o in overloads {
-                    let mut comp = o.clone();
-                    let mut local_renames = renames.clone();
-                    if symbol_name != target_name {
-                        local_renames.insert(symbol_name.to_string(), target_name.to_string());
-                    }
-                    rewrite_component_node_names(&mut comp, &local_renames);
-                    comp.name = Ident::new(
-                        target_name,
-                        use_item
-                            .alias
-                            .as_ref()
-                            .map(|a| a.span)
-                            .unwrap_or(use_item.name.span),
-                    );
-                    register_component_overload(registry, comp)?;
+    // Register requested components under their imported/aliased names
+    for use_item in &requested_items {
+        let symbol_name = use_item.name.as_str();
+        let target_name = use_item.bound_name();
+        if let Some(overloads) = imported_components.get(symbol_name) {
+            for o in overloads {
+                let mut comp = o.clone();
+                let mut local_renames = renames.clone();
+                if symbol_name != target_name {
+                    local_renames.insert(symbol_name.to_string(), target_name.to_string());
                 }
-            }
-        }
-    } else if let Some((original_name, alias_name, alias_span, target_comps)) = aliased_target_comp
-    {
-        for target_comp in target_comps {
-            let mut comp = target_comp.clone();
-            let mut local_renames = renames.clone();
-            if original_name != alias_name {
-                local_renames.insert(original_name.clone(), alias_name.clone());
-            }
-            rewrite_component_node_names(&mut comp, &local_renames);
-            comp.name = Ident::new(&alias_name, alias_span);
-            register_component_overload(registry, comp)?;
-        }
-    } else {
-        for (_name, comps) in imported_components {
-            for mut comp in comps {
-                rewrite_component_node_names(&mut comp, &renames);
+                rewrite_component_node_names(&mut comp, &local_renames);
+                if !let_renames.is_empty() {
+                    rewrite_let_idents_in_component(&mut comp, &let_renames);
+                }
+                comp.name = Ident::new(
+                    target_name,
+                    use_item
+                        .alias
+                        .as_ref()
+                        .map(|a| a.span)
+                        .unwrap_or(use_item.name.span),
+                );
                 register_component_overload(registry, comp)?;
             }
         }
@@ -851,9 +1305,24 @@ fn resolve_use_decl<R: FileResolver>(
                 }
                 if let Some(val) = &mut target_let.value {
                     match val {
-                        LetValue::Node(n) => rewrite_element_node(n, &renames),
-                        LetValue::Expr(e) => rewrite_expr(e, &renames),
-                        LetValue::Match(m) => rewrite_structural_match(m, &renames),
+                        LetValue::Node(n) => {
+                            rewrite_element_node(n, &renames);
+                            if !let_renames.is_empty() {
+                                rewrite_let_idents_in_node(n, &let_renames, &HashSet::new());
+                            }
+                        }
+                        LetValue::Expr(e) => {
+                            rewrite_expr(e, &renames);
+                            if !let_renames.is_empty() {
+                                rewrite_let_idents_in_expr(e, &let_renames, &HashSet::new());
+                            }
+                        }
+                        LetValue::Match(m) => {
+                            rewrite_structural_match(m, &renames);
+                            if !let_renames.is_empty() {
+                                rewrite_let_idents_in_match(m, &let_renames, &HashSet::new());
+                            }
+                        }
                     }
                 }
                 if !imported_items.iter().any(|existing| {
@@ -872,6 +1341,9 @@ fn resolve_use_decl<R: FileResolver>(
                 }
                 if let Some(e) = &mut target_env.value {
                     rewrite_expr(e, &renames);
+                    if !let_renames.is_empty() {
+                        rewrite_let_idents_in_expr(e, &let_renames, &HashSet::new());
+                    }
                 }
                 if !imported_items.iter().any(|existing| {
                     matches!(existing, Item::Env(ex_env) if ex_env.name.as_str() == target_env.name.as_str() && ex_env.span == target_env.span)
@@ -889,6 +1361,9 @@ fn resolve_use_decl<R: FileResolver>(
                 }
                 if let Some(e) = &mut target_state.default {
                     rewrite_expr(e, &renames);
+                    if !let_renames.is_empty() {
+                        rewrite_let_idents_in_expr(e, &let_renames, &HashSet::new());
+                    }
                 }
                 if !imported_items.iter().any(|existing| {
                     matches!(existing, Item::State(ex_s) if ex_s.name.as_str() == target_state.name.as_str() && ex_s.span == target_state.span)
@@ -1426,6 +1901,398 @@ fn resolve_structural_match_enum_literals(
         for item in &mut arm.body {
             resolve_content_item_enum_literals(item, enums);
         }
+    }
+}
+
+fn collect_ident_refs_in_top_item(item: &Item, out: &mut HashSet<String>) {
+    match item {
+        Item::Let(l) => {
+            if let Some(val) = &l.value {
+                match val {
+                    LetValue::Node(n) => collect_ident_refs_in_node(n, out),
+                    LetValue::Expr(e) => collect_ident_refs_in_expr(e, out),
+                    LetValue::Match(m) => collect_ident_refs_in_match(m, out),
+                }
+            }
+        }
+        Item::Env(e) => {
+            if let Some(v) = &e.value {
+                collect_ident_refs_in_expr(v, out);
+            }
+        }
+        Item::State(s) => {
+            if let Some(v) = &s.default {
+                collect_ident_refs_in_expr(v, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collect_ident_refs_in_component(comp: &ComponentDef, out: &mut HashSet<String>) {
+    for param in &comp.params {
+        if let Some(d) = &param.default_edge {
+            collect_ident_refs_in_expr(d, out);
+        }
+    }
+    for item in &comp.body {
+        collect_ident_refs_in_content_item(item, out);
+    }
+}
+
+fn collect_ident_refs_in_content_item(item: &ContentItem, out: &mut HashSet<String>) {
+    match item {
+        ContentItem::Node(n) => collect_ident_refs_in_node(n, out),
+        ContentItem::Let(l) => {
+            if let Some(val) = &l.value {
+                match val {
+                    LetValue::Node(n) => collect_ident_refs_in_node(n, out),
+                    LetValue::Expr(e) => collect_ident_refs_in_expr(e, out),
+                    LetValue::Match(m) => collect_ident_refs_in_match(m, out),
+                }
+            }
+        }
+        ContentItem::Children(c) => {
+            for p in &c.ports {
+                collect_ident_refs_in_expr(&p.expr, out);
+            }
+        }
+        ContentItem::Alias(a) => {
+            if let Some(v) = &a.value {
+                collect_ident_refs_in_expr(v, out);
+            }
+        }
+        ContentItem::Assert(a) => collect_ident_refs_in_expr(&a.condition, out),
+        ContentItem::Match(m) => collect_ident_refs_in_match(m, out),
+        ContentItem::State(s) => {
+            if let Some(v) = &s.default {
+                collect_ident_refs_in_expr(v, out);
+            }
+        }
+        ContentItem::Env(e) => {
+            if let Some(v) = &e.value {
+                collect_ident_refs_in_expr(v, out);
+            }
+        }
+        ContentItem::InlineExpr(ie) => collect_ident_refs_in_expr(&ie.expr, out),
+        ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => {}
+    }
+}
+
+fn collect_ident_refs_in_node(node: &ElementNode, out: &mut HashSet<String>) {
+    if let Some(k) = &node.key {
+        for p in &k.parts {
+            collect_ident_refs_in_expr(p, out);
+        }
+    }
+    for p in &node.ports {
+        collect_ident_refs_in_expr(&p.expr, out);
+    }
+    if let Some(slot) = &node.content {
+        for item in &slot.items {
+            collect_ident_refs_in_content_item(item, out);
+        }
+    }
+}
+
+fn collect_ident_refs_in_match(m: &crate::ast::StructuralMatchNode, out: &mut HashSet<String>) {
+    if let Some(s) = &m.scrutinee {
+        collect_ident_refs_in_expr(s, out);
+    }
+    for arm in &m.arms {
+        if let crate::ast::MatchPattern::Condition(c) = &arm.pattern {
+            collect_ident_refs_in_expr(c, out);
+        }
+        for item in &arm.body {
+            collect_ident_refs_in_content_item(item, out);
+        }
+    }
+}
+
+fn collect_ident_refs_in_expr(expr: &Expr, out: &mut HashSet<String>) {
+    match expr {
+        Expr::Ident(id) => {
+            out.insert(id.as_str().to_string());
+        }
+        Expr::Call(c) => {
+            out.insert(c.callee.as_str().to_string());
+            for a in &c.args {
+                collect_ident_refs_in_expr(a, out);
+            }
+        }
+        Expr::Node(n) => collect_ident_refs_in_node(n, out),
+        Expr::MemberAccess(m) => collect_ident_refs_in_expr(&m.target, out),
+        Expr::Index(idx) => {
+            collect_ident_refs_in_expr(&idx.target, out);
+            collect_ident_refs_in_expr(&idx.index, out);
+        }
+        Expr::Ternary(t) => {
+            collect_ident_refs_in_expr(&t.condition, out);
+            collect_ident_refs_in_expr(&t.then_expr, out);
+            collect_ident_refs_in_expr(&t.else_expr, out);
+        }
+        Expr::MethodCall(m) => {
+            collect_ident_refs_in_expr(&m.target, out);
+            for a in &m.args {
+                collect_ident_refs_in_expr(a, out);
+            }
+        }
+        Expr::Binary(b) => {
+            collect_ident_refs_in_expr(&b.left, out);
+            collect_ident_refs_in_expr(&b.right, out);
+        }
+        Expr::Unary(u) => collect_ident_refs_in_expr(&u.operand, out),
+        Expr::Paren(p, _) => collect_ident_refs_in_expr(p, out),
+        Expr::ExprDef(def) => {
+            for p in &def.params {
+                if let Some(d) = &p.default_edge {
+                    collect_ident_refs_in_expr(d, out);
+                }
+            }
+            collect_ident_refs_in_expr(&def.body, out);
+        }
+        Expr::Match(m) => {
+            if let Some(s) = &m.scrutinee {
+                collect_ident_refs_in_expr(s, out);
+            }
+            for arm in &m.arms {
+                if let crate::ast::MatchPattern::Condition(c) = &arm.pattern {
+                    collect_ident_refs_in_expr(c, out);
+                }
+                collect_ident_refs_in_expr(&arm.body, out);
+            }
+        }
+        Expr::SlotMux(m) => {
+            for (_, e) in &m.arms {
+                collect_ident_refs_in_expr(e, out);
+            }
+        }
+        Expr::Literal(_) | Expr::DomNodeRef(_, _) => {}
+    }
+}
+
+fn rewrite_let_idents_in_component(
+    comp: &mut ComponentDef,
+    let_renames: &HashMap<String, String>,
+) {
+    let mut shadowed: HashSet<String> = HashSet::new();
+    for param in &comp.params {
+        shadowed.insert(param.name.as_str().to_string());
+    }
+    for param in &mut comp.params {
+        if let Some(d) = &mut param.default_edge {
+            rewrite_let_idents_in_expr(d, let_renames, &shadowed);
+        }
+    }
+    for item in &comp.body {
+        match item {
+            ContentItem::Let(l) => {
+                shadowed.insert(l.name.as_str().to_string());
+            }
+            ContentItem::State(s) => {
+                shadowed.insert(s.name.as_str().to_string());
+            }
+            ContentItem::Alias(a) => {
+                shadowed.insert(a.name.as_str().to_string());
+            }
+            ContentItem::Env(e) => {
+                shadowed.insert(e.name.as_str().to_string());
+            }
+            _ => {}
+        }
+    }
+    for item in &mut comp.body {
+        rewrite_let_idents_in_content_item(item, let_renames, &shadowed);
+    }
+}
+
+fn rewrite_let_idents_in_content_item(
+    item: &mut ContentItem,
+    let_renames: &HashMap<String, String>,
+    shadowed: &HashSet<String>,
+) {
+    match item {
+        ContentItem::Node(n) => rewrite_let_idents_in_node(n, let_renames, shadowed),
+        ContentItem::Let(l) => {
+            if let Some(val) = &mut l.value {
+                match val {
+                    LetValue::Node(n) => rewrite_let_idents_in_node(n, let_renames, shadowed),
+                    LetValue::Expr(e) => rewrite_let_idents_in_expr(e, let_renames, shadowed),
+                    LetValue::Match(m) => rewrite_let_idents_in_match(m, let_renames, shadowed),
+                }
+            }
+        }
+        ContentItem::Children(c) => {
+            for p in &mut c.ports {
+                rewrite_let_idents_in_expr(&mut p.expr, let_renames, shadowed);
+            }
+        }
+        ContentItem::Alias(a) => {
+            if let Some(v) = &mut a.value {
+                rewrite_let_idents_in_expr(v, let_renames, shadowed);
+            }
+        }
+        ContentItem::Assert(a) => {
+            rewrite_let_idents_in_expr(&mut a.condition, let_renames, shadowed)
+        }
+        ContentItem::Match(m) => rewrite_let_idents_in_match(m, let_renames, shadowed),
+        ContentItem::State(s) => {
+            if let Some(v) = &mut s.default {
+                rewrite_let_idents_in_expr(v, let_renames, shadowed);
+            }
+        }
+        ContentItem::Env(e) => {
+            if let Some(v) = &mut e.value {
+                rewrite_let_idents_in_expr(v, let_renames, shadowed);
+            }
+        }
+        ContentItem::InlineExpr(ie) => {
+            rewrite_let_idents_in_expr(&mut ie.expr, let_renames, shadowed)
+        }
+        ContentItem::Text(_) | ContentItem::ParagraphBreak(_) => {}
+    }
+}
+
+fn rewrite_let_idents_in_node(
+    node: &mut ElementNode,
+    let_renames: &HashMap<String, String>,
+    shadowed: &HashSet<String>,
+) {
+    if let Some(k) = &mut node.key {
+        for p in &mut k.parts {
+            rewrite_let_idents_in_expr(p, let_renames, shadowed);
+        }
+    }
+    for p in &mut node.ports {
+        rewrite_let_idents_in_expr(&mut p.expr, let_renames, shadowed);
+    }
+    if let Some(slot) = &mut node.content {
+        let mut inner_shadowed = shadowed.clone();
+        for item in &slot.items {
+            if let ContentItem::Let(l) = item {
+                inner_shadowed.insert(l.name.as_str().to_string());
+            }
+        }
+        for item in &mut slot.items {
+            rewrite_let_idents_in_content_item(item, let_renames, &inner_shadowed);
+        }
+    }
+}
+
+fn rewrite_let_idents_in_match(
+    m: &mut crate::ast::StructuralMatchNode,
+    let_renames: &HashMap<String, String>,
+    shadowed: &HashSet<String>,
+) {
+    if let Some(s) = &mut m.scrutinee {
+        rewrite_let_idents_in_expr(s, let_renames, shadowed);
+    }
+    for arm in &mut m.arms {
+        if let crate::ast::MatchPattern::Condition(c) = &mut arm.pattern {
+            rewrite_let_idents_in_expr(c, let_renames, shadowed);
+        }
+        let mut inner_shadowed = shadowed.clone();
+        for item in &arm.body {
+            if let ContentItem::Let(l) = item {
+                inner_shadowed.insert(l.name.as_str().to_string());
+            }
+        }
+        for item in &mut arm.body {
+            rewrite_let_idents_in_content_item(item, let_renames, &inner_shadowed);
+        }
+    }
+}
+
+fn rewrite_let_idents_in_expr(
+    expr: &mut Expr,
+    let_renames: &HashMap<String, String>,
+    shadowed: &HashSet<String>,
+) {
+    match expr {
+        Expr::Ident(id) => {
+            let name = id.as_str();
+            if !shadowed.contains(name) {
+                if let Some(new_name) = let_renames.get(name) {
+                    *id = Ident::new(new_name, id.span);
+                }
+            }
+        }
+        Expr::Call(c) => {
+            let name = c.callee.as_str();
+            if !shadowed.contains(name) {
+                if let Some(new_name) = let_renames.get(name) {
+                    c.callee = Ident::new(new_name, c.callee.span);
+                }
+            }
+            for a in &mut c.args {
+                rewrite_let_idents_in_expr(a, let_renames, shadowed);
+            }
+        }
+        Expr::Node(n) => rewrite_let_idents_in_node(n, let_renames, shadowed),
+        Expr::MemberAccess(m) => {
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut m.target), let_renames, shadowed)
+        }
+        Expr::Index(idx) => {
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut idx.target), let_renames, shadowed);
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut idx.index), let_renames, shadowed);
+        }
+        Expr::Ternary(t) => {
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut t.condition), let_renames, shadowed);
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut t.then_expr), let_renames, shadowed);
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut t.else_expr), let_renames, shadowed);
+        }
+        Expr::MethodCall(m) => {
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut m.target), let_renames, shadowed);
+            for a in &mut m.args {
+                rewrite_let_idents_in_expr(a, let_renames, shadowed);
+            }
+        }
+        Expr::Binary(b) => {
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut b.left), let_renames, shadowed);
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut b.right), let_renames, shadowed);
+        }
+        Expr::Unary(u) => {
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(&mut u.operand), let_renames, shadowed)
+        }
+        Expr::Paren(p, _) => {
+            rewrite_let_idents_in_expr(std::sync::Arc::make_mut(p), let_renames, shadowed)
+        }
+        Expr::ExprDef(def) => {
+            let def = std::sync::Arc::make_mut(def);
+            let mut inner_shadowed = shadowed.clone();
+            for p in &def.params {
+                inner_shadowed.insert(p.name.as_str().to_string());
+            }
+            for p in &mut def.params {
+                if let Some(d) = &mut p.default_edge {
+                    rewrite_let_idents_in_expr(d, let_renames, &inner_shadowed);
+                }
+            }
+            rewrite_let_idents_in_expr(
+                std::sync::Arc::make_mut(&mut def.body),
+                let_renames,
+                &inner_shadowed,
+            );
+        }
+        Expr::Match(m) => {
+            let m = std::sync::Arc::make_mut(m);
+            if let Some(s) = &mut m.scrutinee {
+                rewrite_let_idents_in_expr(std::sync::Arc::make_mut(s), let_renames, shadowed);
+            }
+            for arm in &mut m.arms {
+                if let crate::ast::MatchPattern::Condition(c) = &mut arm.pattern {
+                    rewrite_let_idents_in_expr(c, let_renames, shadowed);
+                }
+                rewrite_let_idents_in_expr(&mut arm.body, let_renames, shadowed);
+            }
+        }
+        Expr::SlotMux(m) => {
+            let m = std::sync::Arc::make_mut(m);
+            for (_, e) in &mut m.arms {
+                rewrite_let_idents_in_expr(std::sync::Arc::make_mut(e), let_renames, shadowed);
+            }
+        }
+        Expr::Literal(_) | Expr::DomNodeRef(_, _) => {}
     }
 }
 

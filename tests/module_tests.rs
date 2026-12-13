@@ -8,16 +8,16 @@ use directedtype::compiler::{
 use directedtype::parse;
 use std::path::{Path, PathBuf};
 
+fn virtual_pkg() -> VirtualResolver {
+    let mut r = VirtualResolver::new();
+    r.insert("dt.toml", "");
+    r
+}
+
 #[test]
 fn test_path_normalization() {
-    assert_eq!(
-        normalize_path(Path::new("a/b/../c")),
-        PathBuf::from("a/c")
-    );
-    assert_eq!(
-        normalize_path(Path::new("./a/./b")),
-        PathBuf::from("a/b")
-    );
+    assert_eq!(normalize_path(Path::new("a/b/../c")), PathBuf::from("a/c"));
+    assert_eq!(normalize_path(Path::new("./a/./b")), PathBuf::from("a/b"));
     assert_eq!(
         normalize_path(Path::new("../primitives/Button.dt")),
         PathBuf::from("../primitives/Button.dt")
@@ -31,7 +31,7 @@ fn test_path_normalization() {
 
 #[test]
 fn test_basic_module_import_and_layout() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "components/Button.dt",
         r#"
@@ -42,30 +42,28 @@ fn test_basic_module_import_and_layout() {
     );
 
     let main_src = r#"
-    \use "./components/Button.dt";
+    \use /components/Button;
 
     \Button()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Failed to evaluate layout with module resolution");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Failed to evaluate layout with module resolution");
 
     assert_eq!(layout.roots.len(), 1);
-    let rect_node = layout.nodes.iter().find(|n| n.name == "Rect").expect("Should have Rect node");
+    let rect_node = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("Should have Rect node");
     assert_eq!(rect_node.rect.width, 120.0);
     assert_eq!(rect_node.rect.height, 40.0);
 }
 
 #[test]
 fn test_aliased_module_import() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "widgets/Button.dt",
         r#"
@@ -76,32 +74,30 @@ fn test_aliased_module_import() {
     );
 
     let main_src = r#"
-    \use "./widgets/Button.dt" as PrimaryButton;
+    \use /widgets/Button as PrimaryButton;
 
     \PrimaryButton(width: 250px, height: 60px)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Failed to evaluate aliased import");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Failed to evaluate aliased import");
 
     assert_eq!(layout.roots.len(), 1);
     let root_node = &layout.nodes[layout.roots[0].0];
     assert_eq!(root_node.name, "PrimaryButton");
-    let rect_node = layout.nodes.iter().find(|n| n.name == "Rect").expect("Should have Rect node");
+    let rect_node = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("Should have Rect node");
     assert_eq!(rect_node.rect.width, 250.0);
     assert_eq!(rect_node.rect.height, 60.0);
 }
 
 #[test]
 fn test_transitive_imports() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "ui/Icon.dt",
         r#"
@@ -113,7 +109,7 @@ fn test_transitive_imports() {
     resolver.insert(
         "ui/Button.dt",
         r#"
-        \use "./Icon.dt";
+        \use /ui/Icon;
 
         \Component Button() {
             \Icon(size: 24px)
@@ -122,30 +118,28 @@ fn test_transitive_imports() {
     );
 
     let main_src = r#"
-    \use "./ui/Button.dt";
+    \use /ui/Button;
 
     \Button()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Failed to evaluate transitive imports");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Failed to evaluate transitive imports");
 
     assert_eq!(layout.roots.len(), 1);
-    let rect_node = layout.nodes.iter().find(|n| n.name == "Rect").expect("Should have Rect node");
+    let rect_node = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("Should have Rect node");
     assert_eq!(rect_node.rect.width, 24.0);
     assert_eq!(rect_node.rect.height, 24.0);
 }
 
 #[test]
 fn test_transitive_imports_with_alias() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "ui/Icon.dt",
         r#"
@@ -157,7 +151,7 @@ fn test_transitive_imports_with_alias() {
     resolver.insert(
         "ui/Button.dt",
         r#"
-        \use "./Icon.dt";
+        \use /ui/Icon;
 
         \Component Button() {
             \Icon(size: 32px)
@@ -166,34 +160,32 @@ fn test_transitive_imports_with_alias() {
     );
 
     let main_src = r#"
-    \use "./ui/Button.dt" as CoolButton;
+    \use /ui/Button as CoolButton;
 
     \CoolButton()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Failed to evaluate transitive imports with alias");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Failed to evaluate transitive imports with alias");
 
     assert_eq!(layout.roots.len(), 1);
     let root_node = &layout.nodes[layout.roots[0].0];
     assert_eq!(root_node.name, "CoolButton");
-    let rect_node = layout.nodes.iter().find(|n| n.name == "Rect").expect("Should have Rect node");
+    let rect_node = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("Should have Rect node");
     assert_eq!(rect_node.rect.width, 32.0);
     assert_eq!(rect_node.rect.height, 32.0);
 }
 
 #[test]
 fn test_diamond_dependency_resolution() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
-        "core/Base.dt",
+        "core/BaseBox.dt",
         r#"
         \Component BaseBox(dim: Distance = 50px) {
             \Rect(x: 0, y: 0, width: dim, height: dim, color: #000)
@@ -201,18 +193,18 @@ fn test_diamond_dependency_resolution() {
         "#,
     );
     resolver.insert(
-        "core/Left.dt",
+        "core/LeftComp.dt",
         r#"
-        \use "./Base.dt";
+        \use /core/BaseBox;
         \Component LeftComp() {
             \BaseBox(dim: 60px)
         }
         "#,
     );
     resolver.insert(
-        "core/Right.dt",
+        "core/RightComp.dt",
         r#"
-        \use "./Base.dt";
+        \use /core/BaseBox;
         \Component RightComp() {
             \BaseBox(dim: 70px)
         }
@@ -220,22 +212,16 @@ fn test_diamond_dependency_resolution() {
     );
 
     let main_src = r#"
-    \use "./core/Left.dt";
-    \use "./core/Right.dt";
+    \use /core/LeftComp;
+    \use /core/RightComp;
 
     \LeftComp()
     \RightComp()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Diamond dependency imports should resolve cleanly");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Diamond dependency imports should resolve cleanly");
 
     assert_eq!(layout.roots.len(), 2);
     let rect_nodes: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
@@ -246,40 +232,34 @@ fn test_diamond_dependency_resolution() {
 
 #[test]
 fn test_cyclic_import_detection() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "A.dt",
         r#"
-        \use "./B.dt";
-        \Component AComp() { \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000) }
+        \use /B;
+        \Component A() { \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000) }
         "#,
     );
     resolver.insert(
         "B.dt",
         r#"
-        \use "./A.dt";
-        \Component BComp() { \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000) }
+        \use /A;
+        \Component B() { \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000) }
         "#,
     );
 
     let main_src = r#"
-    \use "./A.dt";
-    \AComp()
+    \use /A;
+    \A()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let err = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect_err("Cyclic imports should be rejected with CompileError::CyclicImport");
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Cyclic imports should be rejected with CompileError::CyclicImport");
 
     match err {
         CompileError::CyclicImport { path, .. } => {
-            assert!(path.contains("A.dt") || path.contains("B.dt"));
+            assert!(path == "/A" || path == "/B");
         }
         other => panic!("Expected CyclicImport, got {:?}", other),
     }
@@ -287,29 +267,23 @@ fn test_cyclic_import_detection() {
 
 #[test]
 fn test_self_cyclic_import_detection() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "SelfCycle.dt",
         r#"
-        \use "./SelfCycle.dt";
-        \Component Foo() { \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000) }
+        \use /SelfCycle;
+        \Component SelfCycle() { \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000) }
         "#,
     );
 
     let main_src = r#"
-    \use "./SelfCycle.dt";
-    \Foo()
+    \use /SelfCycle;
+    \SelfCycle()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let err = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect_err("Self cyclic import should be rejected");
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Self cyclic import should be rejected");
 
     match err {
         CompileError::CyclicImport { .. } => {}
@@ -319,25 +293,19 @@ fn test_self_cyclic_import_detection() {
 
 #[test]
 fn test_missing_file_import_error() {
-    let resolver = VirtualResolver::new();
+    let resolver = virtual_pkg();
     let main_src = r#"
-    \use "./NonExistent.dt";
+    \use /NonExistent;
     \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let err = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect_err("Missing file should produce ImportError");
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Missing file should produce ImportError");
 
     match err {
         CompileError::ImportError { path, .. } => {
-            assert_eq!(path, "./NonExistent.dt");
+            assert_eq!(path, "/NonExistent");
         }
         other => panic!("Expected ImportError, got {:?}", other),
     }
@@ -345,7 +313,7 @@ fn test_missing_file_import_error() {
 
 #[test]
 fn test_syntax_error_in_imported_file() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "Broken.dt",
         r#"
@@ -354,23 +322,17 @@ fn test_syntax_error_in_imported_file() {
     );
 
     let main_src = r#"
-    \use "./Broken.dt";
+    \use /Broken;
     \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let err = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect_err("Syntax error in imported file should produce ImportError");
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Syntax error in imported file should produce ImportError");
 
     match &err {
         CompileError::ImportError { path, message, .. } => {
-            assert_eq!(path, "./Broken.dt");
+            assert_eq!(path, "/Broken");
             assert!(message.contains("Parse error"));
             assert!(
                 message.contains("(Broken.dt:2:29)"),
@@ -378,7 +340,7 @@ fn test_syntax_error_in_imported_file() {
             );
             let full = err.to_string();
             assert!(
-                full.contains("Import failed for './Broken.dt' (2:5):"),
+                full.contains("Import failed for '/Broken' (2:5):"),
                 "Expected caller import location in full error, got: {full}"
             );
         }
@@ -388,7 +350,7 @@ fn test_syntax_error_in_imported_file() {
 
 #[test]
 fn test_imported_component_with_state_and_structured_key() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "Counter.dt",
         r#"
@@ -400,7 +362,7 @@ fn test_imported_component_with_state_and_structured_key() {
     );
 
     let main_src = r#"
-    \use "./Counter.dt";
+    \use /Counter;
 
     \Counter(1, "main"; multiplier: 5px)
     "#;
@@ -409,25 +371,21 @@ fn test_imported_component_with_state_and_structured_key() {
     let expanded = expand_document_with_resolver(&doc, Path::new("."), &resolver)
         .expect("Failed to expand document");
 
-    // Verify structured key lookup
     let expected_key = ComponentKey::tuple(&[Expr::integer(1), Expr::string("main")]);
     let counter_node = expanded
         .find_by_key(None, &expected_key)
         .expect("Should find Counter with key [1, 'main']");
     assert_eq!(counter_node.name, "Counter");
 
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Failed to evaluate layout");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Failed to evaluate layout");
 
     assert_eq!(layout.roots.len(), 1);
-    let rect_node = layout.nodes.iter().find(|n| n.name == "Rect").expect("Should have Rect node");
-    // count (42) * multiplier (5px) = 210
+    let rect_node = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("Should have Rect node");
     assert_eq!(rect_node.rect.width, 210.0);
     assert_eq!(rect_node.rect.height, 30.0);
 }
@@ -435,7 +393,12 @@ fn test_imported_component_with_state_and_structured_key() {
 #[test]
 fn test_fs_resolver_disk_import() {
     let temp_dir = std::env::temp_dir().join(format!("dt_test_{}", std::process::id()));
-    std::fs::create_dir_all(&temp_dir).expect("Failed to create temp dir");
+    let nested_dir = temp_dir.join("pages").join("products");
+    std::fs::create_dir_all(&nested_dir).expect("Failed to create temp dirs");
+
+    let manifest_file = temp_dir.join("dt.toml");
+    std::fs::write(&manifest_file, "[package]\nname = \"disk-test\"\n")
+        .expect("Failed to write dt.toml");
 
     let comp_file = temp_dir.join("DiskWidget.dt");
     std::fs::write(
@@ -448,29 +411,32 @@ fn test_fs_resolver_disk_import() {
     )
     .expect("Failed to write component file");
 
+    // Resolve from nested subdirectory — upward dt.toml walk should anchor `/` at `temp_dir`
     let main_src = r#"
-    \use "./DiskWidget.dt";
+    \use /DiskWidget;
 
     \DiskWidget(w: 320px)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout_res = evaluate_document_with_base_dir(&doc, &temp_dir);
+    let layout_res = evaluate_document_with_base_dir(&doc, &nested_dir);
 
-    // Clean up
-    let _ = std::fs::remove_file(&comp_file);
-    let _ = std::fs::remove_dir(&temp_dir);
+    let _ = std::fs::remove_dir_all(&temp_dir);
 
-    let layout = layout_res.expect("Failed to evaluate disk import");
+    let layout = layout_res.expect("Failed to evaluate disk import from nested page dir");
     assert_eq!(layout.roots.len(), 1);
-    let rect_node = layout.nodes.iter().find(|n| n.name == "Rect").expect("Should have Rect node");
+    let rect_node = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("Should have Rect node");
     assert_eq!(rect_node.rect.width, 320.0);
     assert_eq!(rect_node.rect.height, 45.0);
 }
 
 #[test]
 fn test_module_import_overloads() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "components/Card.dt",
         r#"
@@ -484,21 +450,15 @@ fn test_module_import_overloads() {
     );
 
     let main_src = r#"
-    \use "./components/Card.dt";
+    \use /components/Card;
 
     \Card(width: 150px)
     \Card(height: 90px)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Failed to evaluate layout with overloaded module imports");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Failed to evaluate layout with overloaded module imports");
 
     assert_eq!(layout.roots.len(), 2);
     let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
@@ -511,7 +471,7 @@ fn test_module_import_overloads() {
 
 #[test]
 fn test_aliased_module_import_overloads() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "components/Card.dt",
         r#"
@@ -525,21 +485,15 @@ fn test_aliased_module_import_overloads() {
     );
 
     let main_src = r#"
-    \use "./components/Card.dt" as PrimaryCard;
+    \use /components/Card as PrimaryCard;
 
     \PrimaryCard(width: 220px)
     \PrimaryCard(height: 110px)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Failed to evaluate layout with aliased overloaded module");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Failed to evaluate layout with aliased overloaded module");
 
     assert_eq!(layout.roots.len(), 2);
     let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
@@ -552,9 +506,9 @@ fn test_aliased_module_import_overloads() {
 
 #[test]
 fn test_diamond_dependency_with_overloads() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
-        "core/Base.dt",
+        "core/BaseBox.dt",
         r#"
         \Component BaseBox(width: Distance) {
             \Rect(x: 0, y: 0, width: width, height: 50px, color: #000)
@@ -565,18 +519,18 @@ fn test_diamond_dependency_with_overloads() {
         "#,
     );
     resolver.insert(
-        "core/Left.dt",
+        "core/LeftComp.dt",
         r#"
-        \use "./Base.dt";
+        \use /core/BaseBox;
         \Component LeftComp() {
             \BaseBox(width: 75px)
         }
         "#,
     );
     resolver.insert(
-        "core/Right.dt",
+        "core/RightComp.dt",
         r#"
-        \use "./Base.dt";
+        \use /core/BaseBox;
         \Component RightComp() {
             \BaseBox(height: 85px)
         }
@@ -584,22 +538,16 @@ fn test_diamond_dependency_with_overloads() {
     );
 
     let main_src = r#"
-    \use "./core/Left.dt";
-    \use "./core/Right.dt";
+    \use /core/LeftComp;
+    \use /core/RightComp;
 
     \LeftComp()
     \RightComp()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Diamond dependency with overloads should resolve idempotently");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Diamond dependency with overloads should resolve idempotently");
 
     assert_eq!(layout.roots.len(), 2);
     let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
@@ -612,7 +560,7 @@ fn test_diamond_dependency_with_overloads() {
 
 #[test]
 fn test_named_import_components_and_layout() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "ui/Widgets.dt",
         r#"
@@ -629,21 +577,15 @@ fn test_named_import_components_and_layout() {
     );
 
     let main_src = r#"
-    \use { PrimaryButton, SecondaryButton as SecBtn } from "./ui/Widgets.dt";
+    \use { PrimaryButton, SecondaryButton as SecBtn } from /ui/Widgets;
 
     \PrimaryButton(width: 150px)
     \SecBtn(width: 90px)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Failed to evaluate named import layout");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Failed to evaluate named import layout");
 
     assert_eq!(layout.roots.len(), 2);
     let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
@@ -654,7 +596,7 @@ fn test_named_import_components_and_layout() {
 
 #[test]
 fn test_named_import_unimported_component_rejected() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "ui/Widgets.dt",
         r#"
@@ -668,20 +610,14 @@ fn test_named_import_unimported_component_rejected() {
     );
 
     let main_src = r#"
-    \use { PublicWidget } from "./ui/Widgets.dt";
+    \use { PublicWidget } from /ui/Widgets;
 
     \SecretWidget()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let err = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect_err("Unimported component should not be in scope");
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Unimported component should not be in scope");
 
     match err {
         CompileError::UndefinedComponent { name, .. } => {
@@ -693,7 +629,7 @@ fn test_named_import_unimported_component_rejected() {
 
 #[test]
 fn test_named_import_unknown_symbol_error() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "ui/Widgets.dt",
         r#"
@@ -704,20 +640,14 @@ fn test_named_import_unknown_symbol_error() {
     );
 
     let main_src = r#"
-    \use { NonExistent } from "./ui/Widgets.dt";
+    \use { NonExistent } from /ui/Widgets;
 
     \PublicWidget()
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let err = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect_err("Importing non-existent symbol should fail");
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Importing non-existent symbol should fail");
 
     match err {
         CompileError::ImportError { message, .. } => {
@@ -730,7 +660,7 @@ fn test_named_import_unknown_symbol_error() {
 
 #[test]
 fn test_named_import_helper_scoping_and_independence() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "ui/Card.dt",
         r#"
@@ -745,9 +675,8 @@ fn test_named_import_helper_scoping_and_independence() {
         "#,
     );
 
-    // Main imports Card, but ALSO defines its own Helper component with completely different signature/behavior!
     let main_src = r#"
-    \use { Card } from "./ui/Card.dt";
+    \use /ui/Card;
 
     \Component Helper(extra_h: Distance) {
         \Rect(x: 0, y: 150px, width: 80px, height: extra_h, color: #333)
@@ -758,18 +687,10 @@ fn test_named_import_helper_scoping_and_independence() {
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Caller should be able to define own Helper without colliding with module internal helper");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Caller should be able to define own Helper without colliding with module internal helper");
 
     assert_eq!(layout.roots.len(), 2);
-    // Card produced Rect(width: 200, height: 20) from its internal Helper and Rect(width: 200, height: 100)
-    // Caller's Helper produced Rect(width: 80, height: 45)
     let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
     assert_eq!(rects.len(), 3);
     assert_eq!(rects[0].rect.width, 200.0);
@@ -782,7 +703,7 @@ fn test_named_import_helper_scoping_and_independence() {
 
 #[test]
 fn test_named_import_let_and_enum() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "theme/DesignTokens.dt",
         r#"
@@ -796,7 +717,7 @@ fn test_named_import_let_and_enum() {
     );
 
     let main_src = r#"
-    \use { primary_color as brand_color, card_height, ThemeVariant } from "./theme/DesignTokens.dt";
+    \use { primary_color as brand_color, card_height, ThemeVariant } from /theme/DesignTokens;
 
     \Component TokenBox(variant: ThemeVariant) {
         \Rect(x: 0, y: 0, width: 120px, height: card_height, color: brand_color)
@@ -806,17 +727,15 @@ fn test_named_import_let_and_enum() {
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let layout = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Named imports of let and enum should evaluate cleanly");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Named imports of let and enum should evaluate cleanly");
 
     assert_eq!(layout.roots.len(), 1);
-    let rect = layout.nodes.iter().find(|n| n.name == "Rect").expect("Should have Rect");
+    let rect = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("Should have Rect");
     assert_eq!(rect.rect.width, 120.0);
     assert_eq!(rect.rect.height, 80.0);
     assert_eq!(
@@ -830,7 +749,7 @@ fn test_named_import_let_and_enum() {
 
 #[test]
 fn test_transitive_enum_not_automatically_imported() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "components/Align.dt",
         r#"
@@ -840,7 +759,7 @@ fn test_transitive_enum_not_automatically_imported() {
     resolver.insert(
         "components/Card.dt",
         r#"
-        \use { Align } from "./Align.dt";
+        \use /components/Align;
 
         \Component Card(align: Align = Align.Center) {
             \Rect(x: 0, y: 0, width: 100px, height: 50px, color: #000)
@@ -848,22 +767,15 @@ fn test_transitive_enum_not_automatically_imported() {
         "#,
     );
 
-    // Main imports Card, but does NOT import Align. Using Align.Center in Main should fail.
     let main_src = r#"
-    \use { Card } from "./components/Card.dt";
+    \use /components/Card;
 
     \Card(align: Align.Center)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let err = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect_err("Unimported enum Align should fail compilation");
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Unimported enum Align should fail compilation");
 
     match err {
         CompileError::UnresolvedIdentifier { name, .. } => {
@@ -872,30 +784,24 @@ fn test_transitive_enum_not_automatically_imported() {
         other => panic!("Expected UnresolvedIdentifier, got {:?}", other),
     }
 
-    // Now explicitly import Align from Align.dt into Main; it must succeed.
     let valid_main_src = r#"
-    \use { Card } from "./components/Card.dt";
-    \use { Align } from "./components/Align.dt";
+    \use /components/Card;
+    \use /components/Align;
 
     \Card(align: Align.Center)
     "#;
 
     let valid_doc = parse(valid_main_src).expect("Failed to parse valid main");
-    let layout = evaluate_document_with_resolver(
-        &valid_doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect("Explicitly importing Align should succeed");
+    let layout =
+        evaluate_document_with_resolver(&valid_doc, 800.0, 600.0, Path::new("."), &resolver)
+            .expect("Explicitly importing Align should succeed");
 
     assert_eq!(layout.roots.len(), 1);
 }
 
 #[test]
 fn test_cannot_import_transitive_symbol_from_intermediary() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "components/Align.dt",
         r#"
@@ -905,7 +811,7 @@ fn test_cannot_import_transitive_symbol_from_intermediary() {
     resolver.insert(
         "components/Card.dt",
         r#"
-        \use { Align } from "./Align.dt";
+        \use /components/Align;
 
         \Component Card() {
             \Rect(x: 0, y: 0, width: 100px, height: 50px, color: #000)
@@ -913,27 +819,20 @@ fn test_cannot_import_transitive_symbol_from_intermediary() {
         "#,
     );
 
-    // Trying to import Align from Card.dt (which only imported it, didn't define it) must be rejected
     let main_src = r#"
-    \use { Align } from "./components/Card.dt";
+    \use { Align } from /components/Card;
 
     \Rect(x: 0, y: 0, width: 50px, height: 50px, color: #000)
     "#;
 
     let doc = parse(main_src).expect("Failed to parse main");
-    let err = evaluate_document_with_resolver(
-        &doc,
-        800.0,
-        600.0,
-        Path::new("."),
-        &resolver,
-    )
-    .expect_err("Importing symbol from intermediary module should fail");
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Importing symbol from intermediary module should fail");
 
     match err {
         CompileError::ImportError { message, .. } => {
             assert!(message.contains("Cannot import 'Align'"));
-            assert!(message.contains("symbol not found in './components/Card.dt'"));
+            assert!(message.contains("symbol not found in '/components/Card'"));
         }
         other => panic!("Expected ImportError, got {:?}", other),
     }
@@ -941,7 +840,7 @@ fn test_cannot_import_transitive_symbol_from_intermediary() {
 
 #[test]
 fn test_transitive_component_not_exposed_to_caller() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "ui/Part.dt",
         r#"
@@ -953,7 +852,7 @@ fn test_transitive_component_not_exposed_to_caller() {
     resolver.insert(
         "ui/Pill.dt",
         r#"
-        \use "./Part.dt";
+        \use /ui/Part;
 
         \Component Pill() {
             \Part(width: 50px, height: 25px)
@@ -962,10 +861,8 @@ fn test_transitive_component_not_exposed_to_caller() {
         "#,
     );
 
-    // Main imports Pill.dt, which internally imports Part.dt.
-    // Using \Part directly in Main without explicitly importing Part.dt must fail.
     let invalid_main_src = r#"
-    \use "./ui/Pill.dt";
+    \use /ui/Pill;
 
     \Pill {
         \Part(width: 60px, height: 30px)
@@ -983,10 +880,9 @@ fn test_transitive_component_not_exposed_to_caller() {
         other => panic!("Expected UndefinedComponent for Part, got {:?}", other),
     }
 
-    // Explicitly importing Part.dt in Main alongside Pill.dt succeeds.
     let valid_main_src = r#"
-    \use "./ui/Pill.dt";
-    \use "./ui/Part.dt";
+    \use /ui/Pill;
+    \use /ui/Part;
 
     \Pill {
         \Part(width: 60px, height: 30px)
@@ -994,8 +890,9 @@ fn test_transitive_component_not_exposed_to_caller() {
     "#;
 
     let valid_doc = parse(valid_main_src).expect("Failed to parse valid main");
-    let layout = evaluate_document_with_resolver(&valid_doc, 800.0, 600.0, Path::new("."), &resolver)
-        .expect("Explicitly importing Part.dt should succeed");
+    let layout =
+        evaluate_document_with_resolver(&valid_doc, 800.0, 600.0, Path::new("."), &resolver)
+            .expect("Explicitly importing Part should succeed");
 
     let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
     assert_eq!(rects.len(), 2);
@@ -1005,9 +902,9 @@ fn test_transitive_component_not_exposed_to_caller() {
 
 #[test]
 fn test_builtin_linebreak_enum_available_inside_imported_modules() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
-        "styles/prose.dt",
+        "styles/Prose.dt",
         r#"
         \Component Prose(x: Distance = 0px, y: Distance = 0px, width: Distance = 200px, env font: Font) {
             \Text(
@@ -1024,11 +921,11 @@ fn test_builtin_linebreak_enum_available_inside_imported_modules() {
     );
 
     let main_src = r#"
-    \use "./styles/prose.dt";
+    \use /styles/Prose;
     \env font = \Font(family: "Arial", size: 12pt);
 
     \Prose(x: 0px, y: 0px, width: 220px) {
-        Optimal line breaking inside an imported module without importing LineBreak.dt.
+        Optimal line breaking inside an imported module without importing LineBreak.
     }
     "#;
 
@@ -1048,7 +945,7 @@ fn test_builtin_linebreak_enum_available_inside_imported_modules() {
 
 #[test]
 fn test_aliased_component_import_does_not_clobber_colocated_enum() {
-    let mut resolver = VirtualResolver::new();
+    let mut resolver = virtual_pkg();
     resolver.insert(
         "widgets/Badge.dt",
         r#"
@@ -1067,7 +964,7 @@ fn test_aliased_component_import_does_not_clobber_colocated_enum() {
     );
 
     let main_src = r#"
-    \use "./widgets/Badge.dt" as StatusBadge;
+    \use /widgets/Badge as StatusBadge;
 
     \StatusBadge()
     "#;
@@ -1083,6 +980,195 @@ fn test_aliased_component_import_does_not_clobber_colocated_enum() {
     assert_eq!(rect.rect.width, 80.0);
 }
 
+// =============================================================================
+// New Module System, Visibility, Manifest, Embedded std:, & \Window(private) Tests
+// =============================================================================
 
+#[test]
+fn test_standalone_std_import_requires_no_manifest() {
+    // Completely empty VirtualResolver (no dt.toml, no disk components/ access!)
+    let resolver = VirtualResolver::new();
+    let main_src = r#"
+    \use std:layout/VStack
+    \use std:Align
 
+    \VStack(gap: 10px, align: Align.Center) {
+        \Rect(width: 60px, height: 20px, color: #2563eb)
+        \Rect(width: 100px, height: 30px, color: #7c3aed)
+    }
+    "#;
 
+    let doc = parse(main_src).expect("parse standalone std doc");
+    let layout = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect("standalone doc importing only std: should succeed without dt.toml");
+    let vstack = layout.nodes.iter().find(|n| n.name == "VStack").unwrap();
+    assert_eq!(vstack.rect.width, 100.0);
+    assert_eq!(vstack.rect.height, 60.0);
+}
+
+#[test]
+fn test_standalone_package_root_import_requires_manifest() {
+    let mut resolver = VirtualResolver::new();
+    resolver.insert("Local.dt", r#"\Component Local() { \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000) }"#);
+
+    let doc = parse(r#"\use /Local; \Local()"#).unwrap();
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("package-rooted /Local import without dt.toml should fail");
+    assert!(err.to_string().contains("dt.toml"), "unexpected error: {err}");
+}
+
+#[test]
+fn test_form1_stem_only_does_not_leak_other_symbols() {
+    let mut resolver = virtual_pkg();
+    resolver.insert(
+        "Pad.dt",
+        r#"
+        \let default_pad = 12px;
+        \Component Pad(w: Distance = 50px) {
+            \Rect(x: 0, y: 0, width: w, height: default_pad, color: #000)
+        }
+        "#,
+    );
+
+    // Form 1 imports ONLY `Pad`, NOT `default_pad`
+    let bad_src = r#"
+    \use /Pad
+    \Pad(w: default_pad)
+    "#;
+    let err = evaluate_document_with_resolver(&parse(bad_src).unwrap(), 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Form 1 must not leak default_pad into caller scope");
+    assert!(
+        err.to_string().contains("default_pad"),
+        "expected unresolved error mentioning default_pad, got: {err:?}"
+    );
+
+    // Yet Pad itself still works hermetically using its own `default_pad`!
+    let ok_src = r#"
+    \use /Pad
+    \Pad()
+    "#;
+    let layout = evaluate_document_with_resolver(&parse(ok_src).unwrap(), 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Pad should still access its own non-exported default_pad");
+    let rect = layout.nodes.iter().find(|n| n.name == "Rect").unwrap();
+    assert_eq!(rect.rect.height, 12.0);
+}
+
+#[test]
+fn test_form1_missing_stem_symbol_errors() {
+    let mut resolver = virtual_pkg();
+    resolver.insert("theme/default.dt", r#"\let accent = #2563eb;"#);
+
+    let doc = parse(r#"\use /theme/default"#).unwrap();
+    let err = evaluate_document_with_resolver(&doc, 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Form 1 on file without matching stem symbol should fail");
+    assert!(err.to_string().contains("no symbol matching file stem 'default'"));
+}
+
+#[test]
+fn test_visibility_three_tiers_within_and_across_packages() {
+    let mut resolver = VirtualResolver::new();
+    resolver.insert(
+        "dt.toml",
+        r#"
+[package]
+name = "app"
+
+[dependencies]
+ui = { path = "pkgs/ui" }
+"#,
+    );
+    resolver.insert(
+        "pkgs/ui/dt.toml",
+        r#"
+[package]
+name = "ui"
+"#,
+    );
+    resolver.insert(
+        "pkgs/ui/Tokens.dt",
+        r#"
+        \export \let public_w = 140px;
+        \let internal_w = 90px;
+        \private \let private_w = 30px;
+        "#,
+    );
+    resolver.insert(
+        "pkgs/ui/Box.dt",
+        r#"
+        // Same-package import of package-internal symbol succeeds!
+        \use { internal_w } from /Tokens
+        \private \let local_h = 28px;
+        \export \Component Box() {
+            \Rect(x: 0, y: 0, width: internal_w, height: local_h, color: #2563eb)
+        }
+        "#,
+    );
+
+    // 1. Cross-package import of \export component + \export let succeeds
+    let ok_src = r#"
+    \use ui:Box
+    \use { public_w } from ui:Tokens
+    \Box()
+    \Rect(x: 0, y: 40px, width: public_w, height: 10px, color: #000)
+    "#;
+    let layout = evaluate_document_with_resolver(&parse(ok_src).unwrap(), 800.0, 600.0, Path::new("."), &resolver)
+        .expect("Cross-package import of \\export symbols should succeed");
+    let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 2);
+    assert_eq!(rects[0].rect.width, 90.0);
+    assert_eq!(rects[0].rect.height, 28.0);
+    assert_eq!(rects[1].rect.width, 140.0);
+
+    // 2. Cross-package import of package-internal symbol fails
+    let bad_internal = r#"\use { internal_w } from ui:Tokens"#;
+    let err = evaluate_document_with_resolver(&parse(bad_internal).unwrap(), 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Cross-package import of package-internal symbol must fail");
+    assert!(err.to_string().contains("package-internal"), "got: {err}");
+
+    // 3. Cross-package import of \private symbol fails
+    let bad_private = r#"\use { private_w } from ui:Tokens"#;
+    let err = evaluate_document_with_resolver(&parse(bad_private).unwrap(), 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Cross-package import of \\private symbol must fail");
+    assert!(err.to_string().contains("\\private"), "got: {err}");
+
+    // 4. Same-package import of \private symbol also fails
+    resolver.insert("LocalSecret.dt", r#"\private \let hidden = 10px;"#);
+    let bad_same_pkg_private = r#"\use { hidden } from /LocalSecret"#;
+    let err = evaluate_document_with_resolver(&parse(bad_same_pkg_private).unwrap(), 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Same-package import of \\private symbol must fail");
+    assert!(err.to_string().contains("\\private"), "got: {err}");
+}
+
+#[test]
+fn test_inconsistent_overload_visibility_rejected() {
+    let mut resolver = virtual_pkg();
+    resolver.insert(
+        "Mixed.dt",
+        r#"
+        \export \Component Mixed(width: Distance) {
+            \Rect(x: 0, y: 0, width: width, height: 20px, color: #000)
+        }
+        \Component Mixed(height: Distance) {
+            \Rect(x: 0, y: 0, width: 20px, height: height, color: #000)
+        }
+        "#,
+    );
+
+    let err = evaluate_document_with_resolver(&parse(r#"\use /Mixed"#).unwrap(), 800.0, 600.0, Path::new("."), &resolver)
+        .expect_err("Mixed visibility across overloads in the same file must fail");
+    assert!(err.to_string().contains("Inconsistent visibility"), "got: {err}");
+}
+
+#[test]
+fn test_window_private_port() {
+    let resolver = VirtualResolver::new();
+    let priv_doc = parse(r#"\Window(title: "Dev Gallery", private: true) \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)"#).unwrap();
+    let expanded_priv = expand_document_with_resolver(&priv_doc, Path::new("."), &resolver).unwrap();
+    assert!(expanded_priv.has_window_decl);
+    assert!(expanded_priv.is_private_window());
+
+    let pub_doc = parse(r#"\Window(title: "Home") \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)"#).unwrap();
+    let expanded_pub = expand_document_with_resolver(&pub_doc, Path::new("."), &resolver).unwrap();
+    assert!(expanded_pub.has_window_decl);
+    assert!(!expanded_pub.is_private_window());
+}

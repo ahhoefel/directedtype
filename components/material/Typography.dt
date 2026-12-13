@@ -3,15 +3,15 @@
 // reusable \Font tokens, \Typography component, and semantic shorthand components (\H1-\H6,
 // \Subtitle1, \Subtitle2, \Body1, \Body2, \Caption, \Overline).
 
-\use "components/Align.dt"
-\use "components/material/Palette.dt"
+\use std:Align
+\use { MaterialColor, ColorChannel, material_primary, material_secondary, material_success, material_error, material_info, material_warning, material_inherit, material_disabled_text, material_disabled_bg, material_disabled_border, material_text_primary, material_text_secondary, material_text_disabled } from /Palette
 
-\let material_text_bounds = \TextBounds(
+\private \let material_text_bounds = \TextBounds(
     start_at: TextStart.LineHeight,
     end_at: TextEnd.LineHeight
 );
 
-\Enum TypographyVariant {
+\export \Enum TypographyVariant {
     H1,
     H2,
     H3,
@@ -28,23 +28,23 @@
 }
 
 // Standard @mui/material Type Scale Font Tokens
-\let material_font_h1 = \Font(size: 96px, weight: 300, line_height: 112px);
-\let material_font_h2 = \Font(size: 60px, weight: 300, line_height: 72px);
-\let material_font_h3 = \Font(size: 48px, weight: 400, line_height: 56px);
-\let material_font_h4 = \Font(size: 34px, weight: 400, line_height: 42px);
-\let material_font_h5 = \Font(size: 24px, weight: 400, line_height: 32px);
-\let material_font_h6 = \Font(size: 20px, weight: 500, line_height: 32px);
-\let material_font_subtitle1 = \Font(size: 16px, weight: 400, line_height: 28px);
-\let material_font_subtitle2 = \Font(size: 14px, weight: 500, line_height: 22px);
-\let material_font_body1 = \Font(size: 16px, weight: 400, line_height: 24px);
-\let material_font_body2 = \Font(size: 14px, weight: 400, line_height: 20px);
-\let material_font_button = \Font(size: 14px, weight: 500, line_height: 24px);
-\let material_font_caption = \Font(size: 12px, weight: 400, line_height: 20px);
-\let material_font_overline = \Font(size: 12px, weight: 400, line_height: 32px);
+\export \let material_font_h1 = \Font(size: 96px, weight: 300, line_height: 112px);
+\export \let material_font_h2 = \Font(size: 60px, weight: 300, line_height: 72px);
+\export \let material_font_h3 = \Font(size: 48px, weight: 400, line_height: 56px);
+\export \let material_font_h4 = \Font(size: 34px, weight: 400, line_height: 42px);
+\export \let material_font_h5 = \Font(size: 24px, weight: 400, line_height: 32px);
+\export \let material_font_h6 = \Font(size: 20px, weight: 500, line_height: 32px);
+\export \let material_font_subtitle1 = \Font(size: 16px, weight: 400, line_height: 28px);
+\export \let material_font_subtitle2 = \Font(size: 14px, weight: 500, line_height: 22px);
+\export \let material_font_body1 = \Font(size: 16px, weight: 400, line_height: 24px);
+\export \let material_font_body2 = \Font(size: 14px, weight: 400, line_height: 20px);
+\export \let material_font_button = \Font(size: 14px, weight: 500, line_height: 24px);
+\export \let material_font_caption = \Font(size: 12px, weight: 400, line_height: 20px);
+\export \let material_font_overline = \Font(size: 12px, weight: 400, line_height: 32px);
 
 // Reusable \Expr definitions for mapping TypographyVariant -> (size, weight, line_height)
 // across all Typography component overloads.
-\let typography_variant_size: Expr = \Expr(v: TypographyVariant) {
+\private \let typography_variant_size: Expr = \Expr(v: TypographyVariant) {
     match v {
         H1 => 96px,
         H2 => 60px,
@@ -58,7 +58,7 @@
     }
 };
 
-\let typography_variant_weight: Expr = \Expr(v: TypographyVariant) {
+\private \let typography_variant_weight: Expr = \Expr(v: TypographyVariant) {
     match v {
         H1 | H2 => 300,
         H6 | Subtitle2 | Button => 500,
@@ -66,7 +66,7 @@
     }
 };
 
-\let typography_variant_line_height: Expr = \Expr(v: TypographyVariant) {
+\private \let typography_variant_line_height: Expr = \Expr(v: TypographyVariant) {
     match v {
         H1 => 112px,
         H2 => 72px,
@@ -81,7 +81,7 @@
 };
 
 // 1. Explicit Width Typography (Wrapping or Aligned within Container)
-\Component Typography(
+\export \Component Typography(
     width: Distance,
     env font: Font = \Font(size: 16px),
     variant: TypographyVariant = TypographyVariant.Body1,
@@ -123,7 +123,7 @@
 }
 
 // 2. Intrinsic Width Typography (Single-Line Auto-Sized to Content)
-\Component Typography(
+\export \Component Typography(
     env font: Font = \Font(size: 16px),
     variant: TypographyVariant = TypographyVariant.Body1,
     color: Color = #000000de,
@@ -168,7 +168,7 @@
 // ============================================================================
 
 // H1 (96px / 300 / 112px)
-\Component H1(
+\export \Component H1(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -195,7 +195,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component H1(
+\export \Component H1(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -222,7 +222,7 @@
 }
 
 // H2 (60px / 300 / 72px)
-\Component H2(
+\export \Component H2(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -249,7 +249,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component H2(
+\export \Component H2(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -276,7 +276,7 @@
 }
 
 // H3 (48px / 400 / 56px)
-\Component H3(
+\export \Component H3(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -303,7 +303,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component H3(
+\export \Component H3(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -330,7 +330,7 @@
 }
 
 // H4 (34px / 400 / 42px)
-\Component H4(
+\export \Component H4(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -357,7 +357,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component H4(
+\export \Component H4(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -384,7 +384,7 @@
 }
 
 // H5 (24px / 400 / 32px)
-\Component H5(
+\export \Component H5(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -411,7 +411,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component H5(
+\export \Component H5(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -438,7 +438,7 @@
 }
 
 // H6 (20px / 500 / 32px)
-\Component H6(
+\export \Component H6(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -465,7 +465,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component H6(
+\export \Component H6(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -492,7 +492,7 @@
 }
 
 // Subtitle1 (16px / 400 / 28px)
-\Component Subtitle1(
+\export \Component Subtitle1(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -519,7 +519,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component Subtitle1(
+\export \Component Subtitle1(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -546,7 +546,7 @@
 }
 
 // Subtitle2 (14px / 500 / 22px)
-\Component Subtitle2(
+\export \Component Subtitle2(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -573,7 +573,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component Subtitle2(
+\export \Component Subtitle2(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -600,7 +600,7 @@
 }
 
 // Body1 (16px / 400 / 24px)
-\Component Body1(
+\export \Component Body1(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -627,7 +627,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component Body1(
+\export \Component Body1(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -654,7 +654,7 @@
 }
 
 // Body2 (14px / 400 / 20px)
-\Component Body2(
+\export \Component Body2(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -681,7 +681,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component Body2(
+\export \Component Body2(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -708,7 +708,7 @@
 }
 
 // Caption (12px / 400 / 20px)
-\Component Caption(
+\export \Component Caption(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -735,7 +735,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component Caption(
+\export \Component Caption(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,
@@ -762,7 +762,7 @@
 }
 
 // Overline (12px / 400 / 32px)
-\Component Overline(
+\export \Component Overline(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
@@ -789,7 +789,7 @@
     \alias baseline = t.baseline;
 }
 
-\Component Overline(
+\export \Component Overline(
     env font: Font = \Font(size: 16px),
     color: Color = #000000de,
     align: Align = Align.Left,

@@ -12,10 +12,10 @@ use std::sync::Arc;
 #[test]
 fn test_material_list_geometry_single_and_two_line_dense_inset_and_avatars() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Avatar.dt"
-    \use "components/material/Divider.dt"
-    \use "components/material/List.dt"
+    \use { material_primary, material_secondary } from material:Palette
+    \use material:Avatar
+    \use { DividerVariant, HDivider } from material:Divider
+    \use { List, ListItem, ListItemText, ListItemAvatar } from material:List
 
     // 1. Standard Explicit-Width List (360px) with Subheader, 1-line, 2-line + Avatar, Inset Divider, and Inset Item
     \List("std_list"; x: 20px, y: 20px, width: 360px, subheader: "Folders") {
@@ -143,11 +143,11 @@ fn test_material_list_geometry_single_and_two_line_dense_inset_and_avatars() {
 #[test]
 fn test_material_list_item_trailing_actions_prop_overloads_and_intrinsic_sizing() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Switch.dt"
-    \use "components/material/Checkbox.dt"
-    \use "components/material/Button.dt"
-    \use "components/material/List.dt"
+    \use { material_primary, material_success, material_info } from material:Palette
+    \use material:Switch
+    \use material:Checkbox
+    \use { ButtonVariant, ButtonSize, Button } from material:Button
+    \use { List, ListItem, ListItemButton, ListItemText, ListItemAvatar } from material:List
 
     // 1. Explicit-width List with trailing controls (3-child, 2-child secondary_action, and primary prop overload)
     \List("settings_list"; x: 10px, y: 10px, width: 340px) {
@@ -265,8 +265,8 @@ fn test_material_list_item_button_interactive_states_selection_and_disabled() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/List.dt"
+    \use { MaterialColor } from material:Palette
+    \use { List, ListItemButton, ListItemText } from material:List
 
     \Component ListHost {
         \List("nav"; x: 10px, y: 10px, width: 280px) {
@@ -490,8 +490,8 @@ fn test_viewer_focus_and_nested_control_clicks_in_list() {
     }
 
     let input = r#"
-    \use "components/material/Switch.dt"
-    \use "components/material/List.dt"
+    \use material:Switch
+    \use { List, ListItemButton, ListItemText } from material:List
 
     \Component NavApp {
         \List(x: 20px, y: 20px, width: 320px) {
@@ -618,8 +618,8 @@ fn test_material_list_headless_render_pixels() {
     use directedtype::render::scene::SceneOptions;
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/List.dt"
+    \use { material_primary } from material:Palette
+    \use { List, ListItemButton, ListItemText, ListItemAvatar } from material:List
 
     \Rect(x: 0px, y: 0px, width: 320px, height: 160px, color: #ffffff)
     \List("list"; x: 10px, y: 10px, width: 300px, disable_padding: true) {

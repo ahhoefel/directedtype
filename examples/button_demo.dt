@@ -1,14 +1,14 @@
 // DirectedType Standard Component Library Demo: Button & Card
 // Showcases interactive variants, intrinsic text-metric sizing, and ambient Card surfaces.
 
-\use "../components/layout/VStack.dt"
-\use "../components/layout/VStackStretch.dt"
-\use "../components/layout/HStack.dt"
-\use "examples/components/Card.dt"
-\use "examples/components/Button.dt"
-\use "../components/layout/HDivider.dt"
-\use "../components/layout/Spacer.dt"
-\use "../theme/default.dt"
+\use std:layout/VStack
+\use std:layout/VStackStretch
+\use std:layout/HStack
+\use /examples/components/Card
+\use { ButtonVariant, Button } from /examples/components/Button
+\use std:layout/HDivider
+\use std:layout/Spacer
+\use { font, card_dark, button_primary, button_secondary, button_outline } from /theme/default
 
 // Background Canvas
 \Rect(

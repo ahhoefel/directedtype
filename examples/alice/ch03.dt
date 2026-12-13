@@ -2,10 +2,10 @@
 // Verbatim 1866 Macmillan text, line breaks, page breaks, Caucus-Race header (#9 p. 29),
 // Dodo thimble plate (#10 p. 35), and S-curve typographic calligram "The Mouse's Tale" (p. 37).
 
-\use "components/Align.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { LongDash, TopPlate, AliceChapter } from /examples/alice/AliceStyle
 
 // Exact 50-line S-curve typographic calligram from Book Page 37
 \Component TailLine(

@@ -2,13 +2,13 @@
 // Foundational Material Design surface container with elevation shadows and outlined variant.
 // Reference: https://github.com/mui/material-ui/blob/master/packages/mui-material/src/Paper/Paper.js
 
-\Enum PaperVariant {
+\export \Enum PaperVariant {
     Elevation,
     Outlined
 }
 
 // 1. Both Axes Top-Down: explicit `width` and `height` pushed down to single child
-\Component Paper(
+\export \Component Paper(
     width: Distance,
     height: Distance,
     x: Distance = parent.left,
@@ -52,7 +52,7 @@
 }
 
 // 2. Width Top-Down, Height Bottom-Up: explicit `width` pushed down, `height` derived from single child
-\Component Paper(
+\export \Component Paper(
     width: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -96,7 +96,7 @@
 }
 
 // 3. Width Bottom-Up, Height Top-Down: explicit `height` pushed down, `width` derived from single child
-\Component Paper(
+\export \Component Paper(
     height: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -140,7 +140,7 @@
 }
 
 // 4. Both Axes Bottom-Up: `width` and `height` derived from single child
-\Component Paper(
+\export \Component Paper(
     x: Distance = parent.left,
     y: Distance = parent.top,
     variant: PaperVariant = PaperVariant.Elevation,

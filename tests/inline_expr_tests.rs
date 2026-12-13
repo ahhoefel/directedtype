@@ -231,7 +231,7 @@ fn test_inline_expr_scoping_self_parent_and_children_forwarding() {
 #[test]
 fn test_inline_expr_in_block_container_implicit_paragraph() {
     let src = r#"
-    \use "components/layout/VStack.dt"
+    \use std:layout/VStack
     \env font = \Font(size: 14px);
 
     \Component Card(title: String, count: Integer, env font: Font) {
@@ -264,8 +264,8 @@ fn test_inline_expr_in_block_container_implicit_paragraph() {
 #[test]
 fn test_inline_expr_inside_nested_spans_and_reactive_updates() {
     let src = r#"
-    \use "components/text/Bold.dt"
-    \use "components/text/Italic.dt"
+    \use std:text/Bold
+    \use std:text/Italic
     \env font = \Font(family: "Arial", size: 16px);
 
     \Component CounterBanner(x: Distance = 0, y: Distance = 0, env font: Font) {
@@ -382,7 +382,7 @@ fn test_text_port_and_nested_text_and_internal_ports_rejected() {
     // 5. Passing `text:` to \Link is rejected (removed duplicate overload)
     let err5 = compile_doc(
         r#"
-        \use "components/text/Link.dt"
+        \use std:text/Link
         \env font = \Font(size: 14px);
         \let a = \Anchor("dest") { \Text(x: 0, y: 0) { Target } };
         \Text(x: 0, y: 20px) { \Link(to: a, text: "Go") }

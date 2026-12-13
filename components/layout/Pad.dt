@@ -2,7 +2,7 @@
 // Flow padding container: pushes width top-down from parent to single child,
 // and derives height bottom-up by adding vertical padding to the child's height.
 
-\Component Pad(
+\export \Component Pad(
     padding: Distance = 0px,
     padding_x: Distance = padding,
     padding_y: Distance = padding,

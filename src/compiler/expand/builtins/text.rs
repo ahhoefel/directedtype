@@ -34,6 +34,7 @@ impl BuiltinPrimitive for TextPrimitive {
         span: Span,
     ) {
         enums.entry("TextEnd".to_string()).or_insert_with(|| EnumDef {
+            visibility: crate::ast::Visibility::Export,
             name: Ident::new("TextEnd", span),
             variants: vec![
                 Ident::new("Baseline", span),
@@ -46,6 +47,7 @@ impl BuiltinPrimitive for TextPrimitive {
         enums
             .entry("TextStart".to_string())
             .or_insert_with(|| EnumDef {
+                visibility: crate::ast::Visibility::Export,
                 name: Ident::new("TextStart", span),
                 variants: vec![
                     Ident::new("Capital", span),
@@ -59,6 +61,7 @@ impl BuiltinPrimitive for TextPrimitive {
             .entry("TextBounds".to_string())
             .or_insert_with(|| {
                 vec![ComponentDef {
+                    visibility: crate::ast::Visibility::Export,
                     kind: ComponentKind::Component,
                     name: Ident::new("TextBounds", span),
                     params: vec![

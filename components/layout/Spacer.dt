@@ -3,7 +3,7 @@
 // fixed intervals or custom spacing between sibling elements.
 
 // 1. Vertical Spacer: inserts vertical whitespace in VStack
-\Component Spacer(
+\export \Component Spacer(
     height: Distance,
     x: Distance,
     y: Distance
@@ -12,7 +12,7 @@
 }
 
 // 2. Horizontal Spacer: inserts horizontal whitespace in HStack
-\Component Spacer(
+\export \Component Spacer(
     width: Distance,
     x: Distance,
     y: Distance
@@ -21,7 +21,7 @@
 }
 
 // 3. 2D Box Spacer: inserts explicit 2D spatial separation
-\Component Spacer(
+\export \Component Spacer(
     width: Distance,
     height: Distance,
     x: Distance,

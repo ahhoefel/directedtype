@@ -16,7 +16,7 @@ fn eval_src(src: &str) -> directedtype::compiler::ResolvedLayout {
 #[test]
 fn test_paragraph_style_line_break_optimal_and_inheritance() {
     let src = r#"
-    \use "components/Align.dt"
+    \use std:Align
 
     \let base_ps = \ParagraphStyle(
         align: Align.Justify,
@@ -92,7 +92,7 @@ fn test_knuth_plass_shrinkability_reduces_height_consistently_across_eval_and_pa
 
     let src = format!(
         r#"
-        \use "components/Align.dt"
+        \use std:Align
 
         \env font = \Font(family: "Arial", size: 12px, line_height: 18px);
         \env text_bounds = \TextBounds(start_at: TextStart.LineHeight, end_at: TextEnd.LineHeight);
@@ -161,7 +161,7 @@ fn test_knuth_plass_shrinkability_reduces_height_consistently_across_eval_and_pa
 #[test]
 fn test_knuth_plass_soft_hyphens_nonbreaking_hyphens_and_forced_breaks() {
     let src = r#"
-    \use "components/Align.dt"
+    \use std:Align
 
     \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
     \env paragraph_style = \ParagraphStyle(align: Align.Justify, line_break: LineBreak.Optimal);
@@ -228,7 +228,7 @@ fn test_knuth_plass_word_spacing_and_looseness_and_ragged() {
 
     let src = format!(
         r#"
-        \use "components/Align.dt"
+        \use std:Align
 
         \env font = \Font(family: "Arial", size: 12px, line_height: 16px);
         \env text_bounds = \TextBounds(start_at: TextStart.LineHeight, end_at: TextEnd.LineHeight);
@@ -272,7 +272,7 @@ fn test_knuth_plass_pdf_export_with_shrunk_and_stretched_lines() {
     use directedtype::pdf::{compile_source_to_pdf, PdfOptions};
 
     let src = r#"
-    \use "components/Align.dt"
+    \use std:Align
 
     \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
     \env paragraph_style = \ParagraphStyle(

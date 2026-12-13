@@ -3,12 +3,12 @@
 // White Rabbit's 6-stanza Evidence Poem (pp. 183–184), Stepped L-Wrap King & Tart Table (#41 p. 186),
 // Flying Pack of Cards (#42 p. 188), and the Closing Dream Sequence + "THE END." (pp. 190–192).
 
-\use "components/Align.dt"
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/Spacer.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:layout/VStackStretch
+\use std:layout/Spacer
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { LongDash, TopPlate, WrapLeftStack, FlushPara, JustifyAllPara, TightPara, DoubleRule, PoemBlock, VerseLine, AliceChapter } from /examples/alice/AliceStyle
 
 \Span RomanParen(env font: Font) {
     \env font = \Font(font: parent.font, italic: false);

@@ -3,7 +3,7 @@
 // Requires or inherits an explicit width and pushes it to every child.
 
 // 1. Explicit Fixed Width & Fixed Height VStackStretch
-\Component VStackStretch(
+\export \Component VStackStretch(
     width: Distance,
     height: Distance,
     x: Distance = parent.left,
@@ -20,7 +20,7 @@
 }
 
 // 2. Explicit Fixed Width & Intrinsic Height VStackStretch
-\Component VStackStretch(
+\export \Component VStackStretch(
     width: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,

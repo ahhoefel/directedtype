@@ -135,9 +135,33 @@ impl Item {
     }
 }
 
-/// Enum definition: `\Enum Name { Variant1, Variant2, ... }`
+/// Visibility tier of a top-level named declaration.
+///
+/// - `Export` (`\export`): package-public (importable externally via `pkg:...` and internally via `/...`).
+/// - `Internal` (default): package-internal (importable within the same package via `/...`, hidden externally).
+/// - `Private` (`\private`): file-private (visible only within the declaring `.dt` file).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Visibility {
+    Private,
+    #[default]
+    Internal,
+    Export,
+}
+
+impl fmt::Display for Visibility {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Visibility::Private => write!(f, "\\private"),
+            Visibility::Internal => write!(f, "package-internal"),
+            Visibility::Export => write!(f, "\\export"),
+        }
+    }
+}
+
+/// Enum definition: `[\\export|\\private] \\Enum Name { Variant1, Variant2, ... }`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnumDef {
+    pub visibility: Visibility,
     pub name: Ident,
     pub variants: Vec<Ident>,
     pub span: Span,
@@ -164,12 +188,68 @@ impl UseItem {
     }
 }
 
+/// Anchor root of a package-rooted module path.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ModuleRoot {
+    /// Current package root: `/path/to/File`
+    CurrentPackage,
+    /// Named package root: `std:layout/VStack`, `material:Button`
+    Package(String),
+}
+
+/// Structured package-rooted module path in a `\use` declaration.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ModulePath {
+    pub root: ModuleRoot,
+    pub segments: Vec<String>,
+    /// True when referencing a document-level `.wasm` transform bundle (e.g. `\use /transform.wasm`).
+    pub is_wasm: bool,
+    pub span: Span,
+}
+
+impl ModulePath {
+    /// Returns the final path segment (the file stem, without `.dt` or `.wasm`).
+    pub fn stem(&self) -> &str {
+        self.segments.last().map(|s| s.as_str()).unwrap_or("")
+    }
+
+    /// Formats the canonical source representation (e.g. `std:layout/VStack`, `/theme/default`).
+    pub fn display_path(&self) -> String {
+        let joined = self.segments.join("/");
+        let ext = if self.is_wasm { ".wasm" } else { "" };
+        match &self.root {
+            ModuleRoot::CurrentPackage => format!("/{joined}{ext}"),
+            ModuleRoot::Package(pkg) => format!("{pkg}:{joined}{ext}"),
+        }
+    }
+
+    /// Returns the relative filesystem path beneath the target package root (e.g. `layout/VStack.dt`).
+    pub fn relative_file_path(&self) -> std::path::PathBuf {
+        let mut p = std::path::PathBuf::new();
+        for (i, seg) in self.segments.iter().enumerate() {
+            if i + 1 == self.segments.len() {
+                let ext = if self.is_wasm { "wasm" } else { "dt" };
+                p.push(format!("{seg}.{ext}"));
+            } else {
+                p.push(seg);
+            }
+        }
+        p
+    }
+}
+
+impl fmt::Display for ModulePath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.display_path())
+    }
+}
+
 /// Module import declaration:
-/// - Wildcard import: `\use "./components/Button.dt" [as Alias];`
-/// - Named import: `\use { card_dark, button_primary as btn } from "theme/default.dt";`
+/// - Form 1 (primary symbol matching file stem): `\use std:layout/VStack [as Alias];`
+/// - Form 2 (explicit named symbols): `\use { card_dark, button_primary as btn } from /theme/default;`
 #[derive(Debug, Clone, PartialEq)]
 pub struct UseDeclaration {
-    pub path: String,
+    pub module_path: ModulePath,
     pub alias: Option<Ident>,
     pub items: Vec<UseItem>,
     pub span: Span,
@@ -178,6 +258,11 @@ pub struct UseDeclaration {
 impl UseDeclaration {
     pub fn is_named(&self) -> bool {
         !self.items.is_empty()
+    }
+
+    /// Returns the canonical display form of the import path (e.g. `std:layout/VStack`).
+    pub fn path_str(&self) -> String {
+        self.module_path.display_path()
     }
 }
 
@@ -194,6 +279,7 @@ pub enum ComponentKind {
 /// Component definition: `\Component Name(params) { body }` or `\Span Name(params) { body }`
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentDef {
+    pub visibility: Visibility,
     pub kind: ComponentKind,
     pub name: Ident,
     pub params: Vec<ParamDef>,
@@ -240,6 +326,7 @@ pub type ComponentBodyItem = ContentItem;
 /// Reactive state variable binding: `\state name = expr;`, `\state name: Type = expr;`, `\state name: Type: expr;`, or uninitialized `\state name: Type;` / `\state name;`
 #[derive(Debug, Clone, PartialEq)]
 pub struct StateBinding {
+    pub visibility: Visibility,
     pub name: Ident,
     pub type_annotation: Option<TypeRef>,
     pub default: Option<Expr>,
@@ -489,6 +576,7 @@ pub struct AliasBinding {
 /// Local variable or element binding: `\let name = expr;`, `\let name = \Node(...);`, or uninitialized `\let name;`
 #[derive(Debug, Clone, PartialEq)]
 pub struct LetBinding {
+    pub visibility: Visibility,
     pub name: Ident,
     pub type_annotation: Option<TypeRef>,
     pub value: Option<LetValue>,
@@ -515,6 +603,7 @@ impl LetValue {
 /// Environmental variable binding: `\env name = expr;` or uninitialized `\env name;`
 #[derive(Debug, Clone, PartialEq)]
 pub struct EnvBinding {
+    pub visibility: Visibility,
     pub name: Ident,
     pub type_annotation: Option<TypeRef>,
     pub value: Option<Expr>,

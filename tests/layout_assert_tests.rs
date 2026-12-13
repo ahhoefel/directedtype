@@ -171,7 +171,7 @@ fn test_4a_assert_non_boolean_rejected_and_off_level_keeps_structural() {
     assert!(compiled.warnings().is_empty());
 
     let structural_bad = r#"
-    \use {Paper} from "components/material/Paper.dt"
+    \use {Paper} from material:Paper
     \Paper(x: 0px, y: 0px, width: 200px, height: 100px) {
         \Rect(x: parent.left, y: parent.top, width: 10px, height: 10px, color: #000000)
         \Rect(x: parent.left, y: parent.top, width: 10px, height: 10px, color: #ffffff)
@@ -199,8 +199,8 @@ fn test_4b_correlated_cancellation_and_witness_trace() {
     assert!(ok.warnings().is_empty());
 
     let paper_padin_pass = r#"
-    \use {Paper} from "components/material/Paper.dt"
-    \use "components/layout/PadIn.dt"
+    \use {Paper} from material:Paper
+    \use std:layout/PadIn
     \Window(min_width: 480px)
     \Paper(x: 0px, y: 0px, width: window.width, padding_x: 112px) {
         \PadIn(padding_x: 40px) {
@@ -212,8 +212,8 @@ fn test_4b_correlated_cancellation_and_witness_trace() {
     assert!(compile_default(paper_padin_pass, 800.0, 600.0).is_ok());
 
     let paper_padin_fail = r#"
-    \use {Paper} from "components/material/Paper.dt"
-    \use "components/layout/PadIn.dt"
+    \use {Paper} from material:Paper
+    \use std:layout/PadIn
     \Window(min_width: 480px)
     \Paper(x: 0px, y: 0px, width: window.width, padding_x: 112px) {
         \PadIn(padding_x: 40px) {
@@ -424,8 +424,8 @@ fn test_4c_state_combination_cap_warning_and_strict_error() {
 fn test_4d_paragraph_style_min_width_and_implicit_nonneg() {
     // 1. Constrained Text with ParagraphStyle(min_width: 180px) vs available 160px fails, 150px passes
     let text_min_fail = r#"
-    \use {Paper} from "components/material/Paper.dt"
-    \use "components/layout/PadIn.dt"
+    \use {Paper} from material:Paper
+    \use std:layout/PadIn
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
     \Window(min_width: 400px)
     \Paper(x: 0px, y: 0px, width: window.width, padding_x: 100px) {
@@ -448,8 +448,8 @@ fn test_4d_paragraph_style_min_width_and_implicit_nonneg() {
     }
 
     let text_min_pass = r#"
-    \use {Paper} from "components/material/Paper.dt"
-    \use "components/layout/PadIn.dt"
+    \use {Paper} from material:Paper
+    \use std:layout/PadIn
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
     \Window(min_width: 400px)
     \Paper(x: 0px, y: 0px, width: window.width, padding_x: 100px) {
@@ -545,7 +545,7 @@ fn test_4d_paragraph_style_min_width_and_implicit_nonneg() {
     ));
 
     let over_padded = r#"
-    \use "components/layout/PadIn.dt"
+    \use std:layout/PadIn
     \Window(min_width: 400px)
     \Box(x: 0px, y: 0px, width: window.width, height: 100px) {
         \PadIn(padding_x: 250px) {
@@ -753,7 +753,7 @@ fn test_4e_non_geometric_text_height_tiers_geometric_critical_sample() {
 #[test]
 fn test_4e_live_dom_records_non_fatal_warnings_and_rejects_structural_asserts() {
     let src = r#"
-    \use {Paper} from "components/material/Paper.dt"
+    \use {Paper} from material:Paper
     \Window(min_width: 400px, min_height: 300px)
     \Paper(x: 0px, y: 0px, width: window.width - 100px, height: 120px) {
         \Rect(x: parent.left, y: parent.top, width: parent.width, height: 20px, color: #224466)

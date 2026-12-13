@@ -257,6 +257,7 @@ thread_local! {
     static ACTIVE_EXPR_EVAL_STACK: std::cell::RefCell<Vec<Span>> = const { std::cell::RefCell::new(Vec::new()) };
     static ACTIVE_EXPR_PARAM_TYPES: std::cell::RefCell<Vec<(Expr, String)>> = const { std::cell::RefCell::new(Vec::new()) };
     static WINDOW_PORT_TYPES: std::cell::RefCell<HashMap<String, String>> = std::cell::RefCell::new(HashMap::new());
+    static KNOWN_MODULE_ENUMS: std::cell::RefCell<HashMap<String, EnumDef>> = std::cell::RefCell::new(HashMap::new());
 }
 
 pub struct RewriteTrackingSnapshot {
@@ -304,12 +305,23 @@ pub(in crate::compiler::expand) fn reset_rewrite_tracking() {
     ACTIVE_EXPR_EVAL_STACK.with(|c| c.borrow_mut().clear());
     ACTIVE_EXPR_PARAM_TYPES.with(|c| c.borrow_mut().clear());
     WINDOW_PORT_TYPES.with(|c| c.borrow_mut().clear());
+    KNOWN_MODULE_ENUMS.with(|c| c.borrow_mut().clear());
 }
 
 pub(crate) fn set_window_port_types(types: &HashMap<String, String>) {
     WINDOW_PORT_TYPES.with(|c| {
         *c.borrow_mut() = types.clone();
     });
+}
+
+pub(crate) fn set_known_module_enums(enums: &HashMap<String, EnumDef>) {
+    KNOWN_MODULE_ENUMS.with(|c| {
+        *c.borrow_mut() = enums.clone();
+    });
+}
+
+fn lookup_known_module_enum(name: &str) -> Option<EnumDef> {
+    KNOWN_MODULE_ENUMS.with(|c| c.borrow().get(name).cloned())
 }
 
 /// Materializes an evaluated `\Expr` body as a synthetic DAG port (`__expr_N`) on `owner_node`,
@@ -2857,10 +2869,15 @@ fn rewrite_match_expr(m: &MatchExpr, ctx: &ScopeContext<'_>) -> Result<Expr, Com
         scrutinee_ctx.is_event_port = false;
         let rewritten_scrutinee = rewrite_expr(scrutinee, &scrutinee_ctx)?;
 
-        let enum_def = if let Some(ty_name) =
+        let enum_def: EnumDef = if let Some(ty_name) =
             infer_rewritten_expr_type_name(&rewritten_scrutinee, &scrutinee_ctx, 0)
         {
-            if let Some(def) = ctx.enums.get(&ty_name) {
+            if let Some(def) = ctx
+                .enums
+                .get(&ty_name)
+                .cloned()
+                .or_else(|| lookup_known_module_enum(&ty_name))
+            {
                 def
             } else {
                 return Err(CompileError::Custom {
@@ -2872,12 +2889,17 @@ fn rewrite_match_expr(m: &MatchExpr, ctx: &ScopeContext<'_>) -> Result<Expr, Com
                 });
             }
         } else {
-            let mut inferred_def = None;
+            let mut inferred_def: Option<EnumDef> = None;
             for arm in &m.arms {
                 if let MatchPattern::Variants(vars) = &arm.pattern {
                     for v in vars {
                         if let Some(en) = &v.enum_name {
-                            if let Some(def) = ctx.enums.get(en.as_str()) {
+                            if let Some(def) = ctx
+                                .enums
+                                .get(en.as_str())
+                                .cloned()
+                                .or_else(|| lookup_known_module_enum(en.as_str()))
+                            {
                                 inferred_def = Some(def);
                                 break;
                             }
@@ -2888,7 +2910,7 @@ fn rewrite_match_expr(m: &MatchExpr, ctx: &ScopeContext<'_>) -> Result<Expr, Com
                                 .filter(|d| d.has_variant(v.variant.as_str()))
                                 .collect();
                             if matching.len() == 1 {
-                                inferred_def = Some(matching[0]);
+                                inferred_def = Some(matching[0].clone());
                                 break;
                             }
                         }

@@ -5,20 +5,20 @@
 // hover/focus/pressed states, and both `label: String` and child text overloads.
 // Reference: https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Chip
 
-\use "components/material/Palette.dt"
+\use { MaterialColor } from /Palette
 
-\Enum ChipVariant {
+\export \Enum ChipVariant {
     Filled,
     Outlined,
 }
 
-\Enum ChipSize {
+\export \Enum ChipSize {
     Small,
     Medium,
 }
 
 // 1. Explicit Width Chip with `label` prop
-\Component Chip(
+\export \Component Chip(
     width: Distance,
     label: String,
     env font: Font = \Font(size: 16px),
@@ -220,7 +220,7 @@
 }
 
 // 2. Intrinsic Width Chip with `label` prop
-\Component Chip(
+\export \Component Chip(
     label: String,
     env font: Font = \Font(size: 16px),
     variant: ChipVariant = ChipVariant.Filled,
@@ -418,7 +418,7 @@
 }
 
 // 3. Explicit Width Chip with child text content (`\Chip(width: 120px) { Label }`)
-\Component Chip(
+\export \Component Chip(
     width: Distance,
     env font: Font = \Font(size: 16px),
     variant: ChipVariant = ChipVariant.Filled,
@@ -621,7 +621,7 @@
 }
 
 // 4. Intrinsic Width Chip with child text content (`\Chip { Label }`)
-\Component Chip(
+\export \Component Chip(
     env font: Font = \Font(size: 16px),
     variant: ChipVariant = ChipVariant.Filled,
     color: MaterialColor = MaterialColor.Inherit,

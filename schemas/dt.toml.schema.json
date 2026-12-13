@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://directedtype.dev/schemas/dt.toml.schema.json",
+  "title": "DirectedType Package Manifest (dt.toml)",
+  "description": "Manifest anchoring a DirectedType package root, external dependencies, font assets, and companion Rust/WASM metadata.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "package": {
+      "type": "object",
+      "description": "Package identity and optional metadata.",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Package identifier (lowercase ASCII letters, digits, underscores, hyphens; 'std' is reserved).",
+          "pattern": "^(?!std$)[a-z][a-z0-9_-]*$"
+        },
+        "version": {
+          "type": "string",
+          "description": "Semantic version of the package (e.g. '0.1.0')."
+        },
+        "dt_version": {
+          "type": "string",
+          "description": "Minimum compatible DirectedType toolchain version requirement (e.g. '>=0.1')."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short human-readable description of the package."
+        },
+        "authors": {
+          "type": "array",
+          "description": "List of package authors.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "license": {
+          "type": "string",
+          "description": "SPDX license expression (e.g. 'MIT OR Apache-2.0')."
+        },
+        "entry": {
+          "type": "string",
+          "description": "Optional default entry page (package-rooted, omitting '.dt', e.g. '/alice') when '/index.dt' is absent.",
+          "pattern": "^/[A-Za-z_][A-Za-z0-9_-]*(?:/[A-Za-z_][A-Za-z0-9_-]*)*$"
+        }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "description": "External package dependencies. Each key is the exact `pkg:` prefix used in `\\use pkg:...`.",
+      "propertyNames": {
+        "pattern": "^(?!std$)[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "description": "Registry version requirement (e.g. '1.2.0')."
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Filesystem path to a local DirectedType package directory, relative to this dt.toml."
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Registry version requirement."
+              },
+              "git": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Git repository URL."
+              },
+              "rev": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Git commit hash (requires 'git')."
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Git branch name (requires 'git')."
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Git tag name (requires 'git')."
+              }
+            }
+          }
+        ]
+      }
+    },
+    "assets": {
+      "type": "object",
+      "description": "Package-wide asset configuration.",
+      "additionalProperties": false,
+      "properties": {
+        "fonts": {
+          "type": "array",
+          "description": "Package-rooted directories searched for bundled font files (e.g. ['/fonts']).",
+          "items": {
+            "type": "string",
+            "pattern": "^/[^\\s]+(?<!/)$"
+          }
+        }
+      }
+    },
+    "companions": {
+      "type": "object",
+      "description": "Rust/WASM companion code configuration for interactive components.",
+      "additionalProperties": false,
+      "properties": {
+        "cargo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path to Cargo.toml relative to this dt.toml (defaults to auto-discovering Cargo.toml beside dt.toml)."
+        }
+      }
+    }
+  }
+}

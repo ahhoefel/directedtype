@@ -69,9 +69,9 @@ fn test_ctx_window_scroll_to() {
 #[test]
 fn test_link_default_view_is_window() {
     let source = r##"
-        \use "components/layout/VStack.dt";
-        \use "components/text/Link.dt";
-        \use "theme/default.dt";
+        \use std:layout/VStack;
+        \use std:text/Link;
+        \use { font, link_default } from /theme/default;
 
         \VStack(width: 800px, gap: 20px) {
             \Link(url: "#target_header", link_style: link_default) {
@@ -126,9 +126,9 @@ fn test_link_default_view_is_window() {
 #[test]
 fn test_link_custom_view_is_scroll_view() {
     let source = r##"
-        \use "components/layout/ScrollView.dt";
-        \use "components/text/Link.dt";
-        \use "theme/default.dt";
+        \use std:layout/ScrollView;
+        \use std:text/Link;
+        \use { font, link_default } from /theme/default;
 
         \let pane = \ScrollView(width: 400px, height: 250px) {
             \Anchor("inside_pane") {
@@ -185,7 +185,7 @@ fn test_link_custom_view_is_scroll_view() {
 #[test]
 fn test_scroll_view_hardware_clip_boundary() {
     let source = r##"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(width: 300px, height: 200px, radius: 12px) {
             \Rect(width: 400px, height: 500px, color: #3b82f6)
@@ -215,7 +215,7 @@ fn test_scroll_view_hardware_clip_boundary() {
 #[test]
 fn test_scroll_view_on_scroll_event() {
     let source = r##"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(width: 300px, height: 200px) {
             \Rect(width: 200px, height: 600px, color: #3b82f6)
@@ -275,7 +275,7 @@ fn test_scroll_view_on_scroll_event() {
 #[test]
 fn test_scroll_view_scroll_container_to_node() {
     let source = r##"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(width: 300px, height: 200px) {
             \Rect(width: 200px, height: 100px, color: #ef4444)
@@ -327,9 +327,9 @@ fn test_scroll_view_scroll_container_to_node() {
 #[test]
 fn test_end_to_end_link_scrolls_scroll_view() {
     let source = r##"
-        \use "components/layout/ScrollView.dt";
-        \use "components/text/Link.dt";
-        \use "theme/default.dt";
+        \use std:layout/ScrollView;
+        \use std:text/Link;
+        \use { font, link_default } from /theme/default;
 
         \let my_scroll = \ScrollView(width: 300px, height: 150px) {
             \Rect(width: 200px, height: 120px, color: #ef4444)
@@ -401,7 +401,7 @@ fn test_scroll_event_coalescing_queue_and_flush() {
     use directedtype::render::{PendingScroll, ViewerApp, ViewerConfig};
 
     let source = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(width: 400px, height: 200px, padding: 0) {
             \Rect(width: 400px, height: 100px, color: #ff0000)
@@ -457,7 +457,7 @@ fn test_scroll_event_coalescing_2d() {
     use directedtype::render::{PendingScroll, ViewerApp, ViewerConfig};
 
     let source = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(width: 200px, height: 200px, padding: 0) {
             \Rect(width: 500px, height: 500px, color: #ff0000)
@@ -525,7 +525,7 @@ fn test_scroll_view_box_clip_propagation_and_structural_match_resize_clamp() {
     use directedtype::render::{ViewerApp, ViewerConfig};
 
     let source = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
         \Window(min_width: 400px, min_height: 300px, vscroll: false, hscroll: false)
 
         \ScrollView("feed"; x: 0px, y: 0px, width: window.width, height: window.height) {
@@ -630,7 +630,7 @@ fn test_scroll_view_scrollbar_thumb_drag_and_clamping() {
     // track_inset = 4, track_height = 192, thumb_height = 192 * (200/1000) = 38.4, usable_track = 153.6.
     // Initial thumb spans local_y [4.0, 42.4], x in [386, 400] hit lane.
     let source = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(x: 100px, y: 50px, width: 300px, height: 200px, padding: 0) {
             \Rect(width: 260px, height: 1000px, color: #3b82f6)
@@ -747,7 +747,7 @@ fn test_scroll_view_scrollbar_track_click_and_drag() {
 
     // ScrollView at (100, 50), 300x200, content 1000px -> max_scroll_y = 800, thumb_height = 38.4, usable_track = 153.6.
     let source = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(x: 100px, y: 50px, width: 300px, height: 200px, padding: 0) {
             \Rect(width: 260px, height: 1000px, color: #3b82f6)
@@ -816,7 +816,7 @@ fn test_scroll_view_scrollbar_ignores_non_left_click_and_no_overflow() {
 
     // 1. Overflowing ScrollView: right-click on scrollbar must not scroll or capture pointer.
     let overflow_src = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(x: 0px, y: 0px, width: 300px, height: 200px, padding: 0) {
             \Rect(width: 260px, height: 800px, color: #3b82f6)
@@ -852,7 +852,7 @@ fn test_scroll_view_scrollbar_ignores_non_left_click_and_no_overflow() {
 
     // 2. Non-overflowing ScrollView: hidden scrollbar must not intercept hits on children near right edge.
     let no_overflow_src = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(x: 0px, y: 0px, width: 300px, height: 200px, padding: 0) {
             \Rect(id: "short_child", width: 300px, height: 100px, color: #10b981)
@@ -888,7 +888,7 @@ fn test_scroll_view_interoperates_programmatic_wheel_and_scrollbar_drag() {
     use winit::event::ElementState;
 
     let source = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView(x: 0px, y: 0px, width: 300px, height: 200px, padding: 0) {
             \Rect(width: 260px, height: 400px, color: #ef4444)
@@ -976,7 +976,7 @@ fn test_nested_scroll_view_scrollbar_drag() {
     // Inner ScrollView sits at y=200 inside outer (height 200, content 1000 -> max_scroll_y 800).
     // When outer is scrolled down by 150px, inner's visual top is 200 - 150 = 50px.
     let source = r#"
-        \use "components/layout/ScrollView.dt";
+        \use std:layout/ScrollView;
 
         \ScrollView("outer"; x: 0px, y: 0px, width: 400px, height: 300px, padding: 0) {
             \Rect(width: 350px, height: 200px, color: #e2e8f0)

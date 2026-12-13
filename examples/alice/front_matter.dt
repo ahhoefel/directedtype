@@ -10,12 +10,12 @@
 // [ix]  Recto: CONTENTS.
 // [x]   Verso: Blank (followed by Page 1 on Recto)
 
-\use "components/Align.dt"
-\use "components/layout/Center.dt"
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/Spacer.dt"
-\use "components/text/Italic.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:layout/Center
+\use std:layout/VStackStretch
+\use std:layout/Spacer
+\use std:text/Italic
+\use { DoubleRule, PoemBlock, VerseLine } from /examples/alice/AliceStyle
 
 \Component FrontispiecePlate(
     src: Path = "images/tenniel_01.png",

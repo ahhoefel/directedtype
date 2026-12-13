@@ -5,15 +5,15 @@
 // hover/focus/pressed states on \ListItemButton.
 // Reference: https://github.com/mui/material-ui/tree/master/packages/mui-material/src/List
 
-\use "components/material/Palette.dt"
-\use "components/material/Avatar.dt"
+\use { MaterialColor, material_primary } from /Palette
+\use { AvatarVariant, Avatar } from /Avatar
 
-\let list_text_bounds = \TextBounds(
+\private \let list_text_bounds = \TextBounds(
     start_at: TextStart.LineHeight,
     end_at: TextEnd.LineHeight
 );
 
-\Enum ListItemAlign {
+\export \Enum ListItemAlign {
     Center,
     FlexStart,
 }
@@ -23,7 +23,7 @@
 // ============================================================================
 
 // 1. Explicit Width List: pushes inner_width down to child items (ListItem, ListItemButton, HDivider)
-\Component List(
+\export \Component List(
     width: Distance,
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
@@ -85,7 +85,7 @@
 }
 
 // 2. Intrinsic Width List: derives width bottom-up from widest child item
-\Component List(
+\export \Component List(
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
     min_width: Distance = 0px,
@@ -152,7 +152,7 @@
 // ============================================================================
 
 // 1. Explicit Width ListItem with `primary` prop (and optional `secondary`, `avatar`, `inset`, and trailing action child)
-\Component ListItem(
+\export \Component ListItem(
     width: Distance,
     primary: String,
     env font: Font = \Font(size: 16px),
@@ -291,7 +291,7 @@
 }
 
 // 2. Intrinsic Width ListItem with `primary` prop (and optional `secondary`, `avatar`, `inset`, and trailing action child)
-\Component ListItem(
+\export \Component ListItem(
     primary: String,
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
@@ -430,7 +430,7 @@
 }
 
 // 3. Explicit Width ListItem with Child Composition (\ListItemAvatar, \ListItemText, trailing action, or \ListItemButton)
-\Component ListItem(
+\export \Component ListItem(
     width: Distance,
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
@@ -497,7 +497,7 @@
 }
 
 // 4. Intrinsic Width ListItem with Child Composition (\ListItemAvatar, \ListItemText, trailing action)
-\Component ListItem(
+\export \Component ListItem(
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
     min_width: Distance = 0px,
@@ -563,7 +563,7 @@
 // ============================================================================
 
 // 1. Explicit Width ListItemButton with `primary` prop (and optional `secondary`, `avatar`, `inset`, and trailing action child)
-\Component ListItemButton(
+\export \Component ListItemButton(
     width: Distance,
     primary: String,
     env font: Font = \Font(size: 16px),
@@ -762,7 +762,7 @@
 }
 
 // 2. Intrinsic Width ListItemButton with `primary` prop (and optional `secondary`, `avatar`, `inset`, and trailing action child)
-\Component ListItemButton(
+\export \Component ListItemButton(
     primary: String,
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
@@ -965,7 +965,7 @@
 }
 
 // 3. Explicit Width ListItemButton with Child Composition (\ListItemAvatar, \ListItemText, trailing action)
-\Component ListItemButton(
+\export \Component ListItemButton(
     width: Distance,
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
@@ -1090,7 +1090,7 @@
 }
 
 // 4. Intrinsic Width ListItemButton with Child Composition (\ListItemAvatar, \ListItemText, trailing action)
-\Component ListItemButton(
+\export \Component ListItemButton(
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
     env list_item_inner_width: Distance = 0px,
@@ -1223,7 +1223,7 @@
 // ============================================================================
 
 // 1. Explicit Width ListItemText with `primary` prop (and optional `secondary`)
-\Component ListItemText(
+\export \Component ListItemText(
     width: Distance,
     primary: String,
     env font: Font = \Font(size: 16px),
@@ -1286,7 +1286,7 @@
 }
 
 // 2. Intrinsic Width ListItemText with `primary` prop (and optional `secondary`)
-\Component ListItemText(
+\export \Component ListItemText(
     primary: String,
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
@@ -1348,7 +1348,7 @@
 }
 
 // 3. Explicit Width ListItemText with Child Primary Text (and optional `secondary`)
-\Component ListItemText(
+\export \Component ListItemText(
     width: Distance,
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
@@ -1412,7 +1412,7 @@
 }
 
 // 4. Intrinsic Width ListItemText with Child Primary Text (and optional `secondary`)
-\Component ListItemText(
+\export \Component ListItemText(
     env font: Font = \Font(size: 16px),
     env dense: Boolean = false,
     env list_item_disabled: Boolean = false,
@@ -1479,7 +1479,7 @@
 // ============================================================================
 
 // 1. Shorthand ListItemAvatar with `label` prop (`\ListItemAvatar(label: "A", bg: material_primary.main)`)
-\Component ListItemAvatar(
+\export \Component ListItemAvatar(
     label: String,
     env font: Font = \Font(size: 16px),
     size: Distance = 40px,
@@ -1515,7 +1515,7 @@
 }
 
 // 2. Child Wrapper ListItemAvatar (`\ListItemAvatar { \Avatar(bg: material_primary.main) { A } }`)
-\Component ListItemAvatar(
+\export \Component ListItemAvatar(
     min_width: Distance = 56px,
     x: Distance = parent.left,
     y: Distance = parent.top

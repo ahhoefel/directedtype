@@ -1,8 +1,8 @@
 // DirectedType Standard Component Library: VStack
 // Vertically stacked flow container with cross-axis alignment and child spacing (gap).
-\use "components/Align.dt"
+\use /Align
 
-\Component VStack(
+\export \Component VStack(
     x: Distance = parent.left,
     y: Distance = parent.top,
     min_width: Distance = 0,

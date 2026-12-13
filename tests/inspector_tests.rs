@@ -1676,8 +1676,8 @@ fn test_inspector_panel_resize_updates_main_panel_layout_and_scroll() {
 #[test]
 fn test_component_overload_signature_in_resolved_node() {
     let source = r#"
-\use "components/layout/VStack.dt"
-\use "components/material/Paper.dt"
+\use std:layout/VStack
+\use material:Paper
 
 \Paper("top_down"; width: 300px) {
     \VStack("stack_a"; width: 260px, height: 200px) {
@@ -1797,9 +1797,9 @@ fn test_inspect_component_env_properties() {
 #[test]
 fn test_inspector_skipped_upstream_and_strikethrough_spans() {
     let source = r#"
-\use "components/Align.dt"
-\use "components/layout/VStack.dt"
-\use "components/material/Divider.dt"
+\use std:Align
+\use std:layout/VStack
+\use { HDivider } from material:Divider
 
 \env font = \Font(size: 14px)
 

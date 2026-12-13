@@ -10,25 +10,25 @@
 // - https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Tabs
 // - https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Tab
 
-\use "components/material/Palette.dt"
+\use { MaterialColor } from /Palette
 
-\let tab_text_bounds = \TextBounds(
+\private \let tab_text_bounds = \TextBounds(
     start_at: TextStart.LineHeight,
     end_at: TextEnd.LineHeight
 );
 
-\Enum TabsVariant {
+\export \Enum TabsVariant {
     Standard,
     FullWidth,
     Scrollable,
 }
 
-\Enum TabsOrientation {
+\export \Enum TabsOrientation {
     Horizontal,
     Vertical,
 }
 
-\Enum TabIconPosition {
+\export \Enum TabIconPosition {
     Top,
     Bottom,
     Start,
@@ -40,7 +40,7 @@
 // ============================================================================
 
 // 1. Explicit Width Tabs
-\Component Tabs(
+\export \Component Tabs(
     width: Distance,
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #000000de,
@@ -168,7 +168,7 @@
 }
 
 // 2. Intrinsic Width Tabs
-\Component Tabs(
+\export \Component Tabs(
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #000000de,
     env app_bar_inner_width: Distance = 0px,
@@ -303,7 +303,7 @@
 // ============================================================================
 
 // 1. Explicit Width Tab with `label` prop (and optional `icon`)
-\Component Tab(
+\export \Component Tab(
     width: Distance,
     label: String,
     env font: Font = \Font(size: 16px),
@@ -493,7 +493,7 @@
 }
 
 // 2. Intrinsic Width Tab with `label` prop (and optional `icon`)
-\Component Tab(
+\export \Component Tab(
     label: String,
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #000000de,
@@ -688,7 +688,7 @@
 }
 
 // 3. Explicit Width Tab with Child Label Text (or Icon-Only)
-\Component Tab(
+\export \Component Tab(
     width: Distance,
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #000000de,
@@ -879,7 +879,7 @@
 }
 
 // 4. Intrinsic Width Tab with Child Label Text (or Icon-Only)
-\Component Tab(
+\export \Component Tab(
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #000000de,
     env tabs_has_context: Boolean = false,

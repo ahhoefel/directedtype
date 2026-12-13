@@ -4,7 +4,7 @@
 // Anchors the child with minimum top alignment when available height is smaller than the child.
 // Caps height on the lower end by the height of its contents.
 
-\Component VCenterUp(
+\export \Component VCenterUp(
     x: Distance = parent.left,
     y: Distance = parent.top,
     height: Distance = max(parent.height - (2 * (y - parent.top)), only(children.height))

@@ -14,8 +14,8 @@ use winit::event::ElementState;
 #[test]
 fn test_material_slider_sizes_colors_track_modes_and_disabled() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Slider.dt"
+    \use { MaterialColor } from material:Palette
+    \use { SliderSize, SliderTrack, Slider } from material:Slider
 
     \Slider("sl_md_primary"; x: 20px, y: 20px, width: 200px, value: 50)
     \Slider("sl_sm_secondary"; x: 20px, y: 70px, width: 200px, size: SliderSize.Small, value: 25, color: MaterialColor.Secondary)
@@ -194,8 +194,8 @@ fn test_material_slider_halos_drag_capture_and_callback() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Slider.dt"
+    \use { MaterialColor } from material:Palette
+    \use { SliderValueLabelDisplay, SliderValueLabel, Slider } from material:Slider
 
     \Component SliderHost {
         \Slider(
@@ -359,8 +359,8 @@ fn test_material_slider_discrete_steps_marks_and_custom_marks() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Slider.dt"
+    \use { MaterialColor, ColorChannel, material_primary, material_secondary, material_success, material_error, material_info, material_warning, material_inherit, material_disabled_text, material_disabled_bg, material_disabled_border, material_text_primary, material_text_secondary, material_text_disabled } from material:Palette
+    \use { SliderStepTick, SliderStepMarks, SliderMark, Slider } from material:Slider
 
     \Component DiscreteHost {
         \Slider(

@@ -1,7 +1,7 @@
 // DirectedType Standard Component Library: Sup
 // Inline superscript span that scales font size and shifts the baseline upward.
 
-\Span Sup(env font: Font) {
+\export \Span Sup(env font: Font) {
     \env font = \Font(font: parent.font, size: parent.font.size * 0.75);
     \let baseline_shift = -self.font.size * 0.35;
     \Children

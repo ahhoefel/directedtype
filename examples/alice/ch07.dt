@@ -2,11 +2,11 @@
 // Verbatim 1866 Macmillan text, line breaks, page breaks, Tea-Party table (#25 p. 97),
 // Hatter singing "Twinkle, twinkle, little bat!" (#26 p. 103), and Dormouse in teapot (#27 p. 110).
 
-\use "components/Align.dt"
-\use "components/layout/Spacer.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:layout/Spacer
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { LongDash, TopPlate, MidPlate, FlushPara, JustifyAllPara, PoemBlock, VerseLine, AliceChapter } from /examples/alice/AliceStyle
 
 \Component ChapterSeven(
     x: Distance = parent.left,

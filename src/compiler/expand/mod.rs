@@ -113,6 +113,7 @@ pub fn expand_document_with_options<R: crate::compiler::module::FileResolver>(
     for (k, v) in &enums {
         known_enums.insert(k.clone(), v.clone());
     }
+    rewrite::set_known_module_enums(&known_enums);
 
     validate_top_level_type_annotations(doc, &enums, &known_enums, &registry)?;
 
@@ -195,30 +196,47 @@ fn validate_top_level_type_annotations(
     for item in &doc.items {
         match item {
             Item::Let(l) => {
+                let let_enums = if l.name.as_str().starts_with("__dt_") {
+                    known_enums
+                } else {
+                    enums
+                };
                 if let Some(ty) = &l.type_annotation {
-                    StaticType::from_type_name(ty.name.as_str(), ty.span, enums, registry)?;
+                    StaticType::from_type_name(ty.name.as_str(), ty.span, let_enums, registry)?;
                 }
                 match &l.value {
                     Some(LetValue::Node(n)) => {
                         for port in &n.ports {
-                            typecheck::validate_expr_type_annotations(&port.expr, enums, registry)?;
+                            typecheck::validate_expr_type_annotations(
+                                &port.expr,
+                                let_enums,
+                                registry,
+                            )?;
                         }
                         if let Some(slot) = &n.content {
-                            validate_content_items_type_annotations(&slot.items, enums, registry)?;
+                            validate_content_items_type_annotations(
+                                &slot.items,
+                                let_enums,
+                                registry,
+                            )?;
                         }
                     }
                     Some(LetValue::Expr(e)) => {
-                        typecheck::validate_expr_type_annotations(e, enums, registry)?;
+                        typecheck::validate_expr_type_annotations(e, let_enums, registry)?;
                     }
                     Some(LetValue::Match(m)) => {
                         if let Some(s) = &m.scrutinee {
-                            typecheck::validate_expr_type_annotations(s, enums, registry)?;
+                            typecheck::validate_expr_type_annotations(s, let_enums, registry)?;
                         }
                         for arm in &m.arms {
                             if let MatchPattern::Condition(c) = &arm.pattern {
-                                typecheck::validate_expr_type_annotations(c, enums, registry)?;
+                                typecheck::validate_expr_type_annotations(c, let_enums, registry)?;
                             }
-                            validate_content_items_type_annotations(&arm.body, enums, registry)?;
+                            validate_content_items_type_annotations(
+                                &arm.body,
+                                let_enums,
+                                registry,
+                            )?;
                         }
                     }
                     None => {}

@@ -7,16 +7,16 @@
 // Run interactively:
 //   cargo run --bin viewer -- examples/transition_gallery.dt -w 1180 -h 920
 
-\use "components/Align.dt"
-\use "components/Easing.dt"
-\use "components/layout/HStack.dt"
-\use "components/layout/VStack.dt"
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/ScrollView.dt"
-\use "components/layout/Spacer.dt"
-\use "components/material/Palette.dt"
-\use "components/material/Switch.dt"
-\use "components/material/Slider.dt"
+\use std:Align
+\use { linear, ease, ease_in, ease_out, ease_in_out, smoothstep, back_out } from std:Easing
+\use std:layout/HStack
+\use std:layout/VStack
+\use std:layout/VStackStretch
+\use std:layout/ScrollView
+\use std:layout/Spacer
+\use { MaterialColor } from material:Palette
+\use { SwitchSize, Switch } from material:Switch
+\use { SliderSize, Slider } from material:Slider
 
 \Window(
     title: "DirectedType — \\Transition Gallery (Hamburger → X)",

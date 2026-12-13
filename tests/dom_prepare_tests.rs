@@ -79,8 +79,8 @@ fn prepare_compile_and_paginate_with<R: FileResolver>(
 #[test]
 fn test_lossless_mixed_content_inline_replace_and_directives() {
     let src = r#"
-    \use "components/text/Bold.dt"
-    \use "components/layout/VStack.dt"
+    \use std:text/Bold
+    \use std:layout/VStack
 
     \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
 
@@ -171,8 +171,8 @@ fn test_book_toc_autonumbering_multipage_convergence_and_pdf_links() {
 
     let src = format!(
         r#"
-    \use "components/document/Book.dt"
-    \use "components/document/TableOfContents.dt"
+    \use {{ Chapter, H1, H2, Figure, Footnote, Sidenote, Book }} from std:document/Book
+    \use {{ TocEntry, TableOfContents }} from std:document/TableOfContents
 
     \Book(
         title: "Automated Book Typography",
@@ -356,9 +356,9 @@ fn test_bibliography_and_cite_citation_and_alpha_sort_virtual_resolver() {
 
     // 1. Citation order (`sort: "citation"`): knuth84 cited first -> [1], turing50 cited second -> [2]
     let src_cite_order = r#"
-    \use "components/document/Article.dt"
-    \use "components/document/Bibliography.dt"
-    \use "components/text/Link.dt"
+    \use std:document/Article
+    \use { Cite, BibEntry, Bibliography } from std:document/Bibliography
+    \use std:text/Link
 
     \Article(
         title: "Citation Order Paper",
@@ -455,7 +455,7 @@ fn test_bibliography_and_cite_citation_and_alpha_sort_virtual_resolver() {
 
 #[test]
 fn test_wasm_wat_dt_dom_transform_and_sandbox_rollbacks() {
-    // 1. Successful dt_dom mutation via `\use "transform.wasm"` in VirtualResolver
+    // 1. Successful dt_dom mutation via `\use /transform.wasm` in VirtualResolver
     let wat_ok = r#"
         (module
             (import "dt_dom" "__dt_dom_set_text" (func $set_text (param i64 i32 i32) (result i64)))
@@ -481,7 +481,7 @@ fn test_wasm_wat_dt_dom_transform_and_sandbox_rollbacks() {
     let mut vfs_ok = VirtualResolver::new();
     vfs_ok.insert_bytes("transform.wasm", wat_ok.as_bytes());
     let src_ok = r#"
-        \use "transform.wasm"
+        \use /transform.wasm
         \Text(id: "target") { original }
     "#;
     let parsed_ok = parse(src_ok).unwrap();

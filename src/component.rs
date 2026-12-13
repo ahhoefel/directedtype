@@ -920,16 +920,12 @@ impl ComponentRegistry {
                     }
                 }
                 crate::ast::Item::Use(u) => {
-                    let raw_path = std::path::Path::new(&u.path);
-                    let resolved = if raw_path.is_absolute() {
-                        raw_path.to_path_buf()
-                    } else {
-                        base_dir.join(raw_path)
-                    };
-                    if u.path.ends_with(".wasm") {
+                    let rel_path = u.module_path.relative_file_path();
+                    let resolved = base_dir.join(&rel_path);
+                    if u.module_path.is_wasm {
                         let bytes = resolver
                             .read_bytes(&resolved)
-                            .or_else(|_| resolver.read_bytes(raw_path));
+                            .or_else(|_| resolver.read_bytes(&rel_path));
                         if let Ok(bytes) = bytes {
                             self.register_wasm_bundle(resolved.display().to_string(), bytes);
                         }

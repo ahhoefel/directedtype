@@ -1,26 +1,26 @@
 // DirectedType Material UI Component Gallery
 // Interactive showcase of @mui/material components reimplemented for DirectedType.
 
-\use "../components/Align.dt"
-\use "../components/layout/VStack.dt"
-\use "../components/layout/HStack.dt"
-\use "../components/layout/Center.dt"
-\use "../components/layout/Spacer.dt"
-\use "../components/material/Palette.dt"
-\use "../components/material/Button.dt"
-\use "../components/material/Paper.dt"
-\use "../components/material/Divider.dt"
-\use "../components/material/Typography.dt"
-\use "../components/material/Card.dt"
-\use "../components/material/Avatar.dt"
-\use "../components/material/Chip.dt"
-\use "../components/material/Switch.dt"
-\use "../components/material/Checkbox.dt"
-\use "../components/material/Radio.dt"
-\use "../components/material/List.dt"
-\use "../components/material/AppBar.dt"
-\use "../components/material/Tabs.dt"
-\use "../components/material/Slider.dt"
+\use std:Align
+\use std:layout/VStack
+\use std:layout/HStack
+\use std:layout/Center
+\use std:layout/Spacer
+\use { MaterialColor, material_primary, material_secondary, material_success, material_error, material_info, material_warning, material_text_secondary, material_text_disabled } from material:Palette
+\use { ButtonVariant, ButtonSize, Button } from material:Button
+\use { PaperVariant, Paper } from material:Paper
+\use { DividerVariant, HDivider, VDivider } from material:Divider
+\use { TypographyVariant, Typography, H1, H2, H3, H4, H5, H6, Subtitle1, Subtitle2, Body1, Body2, Caption, Overline } from material:Typography
+\use { CardVariant, Card, CardHeader, CardContent, CardActions } from material:Card
+\use { AvatarVariant, Avatar } from material:Avatar
+\use { ChipVariant, ChipSize, Chip } from material:Chip
+\use { SwitchSize, Switch } from material:Switch
+\use { CheckboxSize, Checkbox } from material:Checkbox
+\use { RadioSize, Radio } from material:Radio
+\use { List, ListItem, ListItemButton, ListItemText, ListItemAvatar } from material:List
+\use { AppBarVariant, ToolbarVariant, AppBar, Toolbar } from material:AppBar
+\use { TabsVariant, TabsOrientation, TabIconPosition, Tabs, Tab } from material:Tabs
+\use { SliderSize, SliderTrack, SliderValueLabelDisplay, SliderMark, Slider } from material:Slider
 
 \Window(title: "Material UI Component Gallery")
 

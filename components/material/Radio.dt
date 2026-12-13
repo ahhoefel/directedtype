@@ -5,15 +5,15 @@
 // on_change(bool) callback emission, and standalone, `label: String`, or child text overloads.
 // Reference: https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Radio
 
-\use "components/material/Palette.dt"
+\use { MaterialColor } from /Palette
 
-\Enum RadioSize {
+\export \Enum RadioSize {
     Small,
     Medium,
 }
 
 // 1. Radio with `label` prop (`\Radio(label: "Option A", checked: true)`)
-\Component Radio(
+\export \Component Radio(
     label: String,
     env font: Font = \Font(size: 16px),
     checked: Boolean = false,
@@ -193,7 +193,7 @@
 }
 
 // 2. Standalone Radio or Radio with child text content (`\Radio(checked: true)` or `\Radio(checked: true) { Option A }`)
-\Component Radio(
+\export \Component Radio(
     env font: Font = \Font(size: 16px),
     checked: Boolean = false,
     disabled: Boolean = false,

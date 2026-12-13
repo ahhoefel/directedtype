@@ -3,7 +3,7 @@
 // Requires or inherits an explicit height and pushes it to every child.
 
 // 1. Explicit Fixed Width & Fixed Height HStackStretch
-\Component HStackStretch(
+\export \Component HStackStretch(
     width: Distance,
     height: Distance,
     x: Distance = parent.left,
@@ -18,7 +18,7 @@
 }
 
 // 2. Intrinsic Width & Fixed Height HStackStretch
-\Component HStackStretch(
+\export \Component HStackStretch(
     height: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,

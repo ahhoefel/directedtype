@@ -41,7 +41,7 @@ fn node_y(compiled: &CompiledDocument, id: NodeId) -> f64 {
 #[test]
 fn test_transition_curve_mount_animate_and_settle() {
     let src = r#"
-\use "components/Easing.dt"
+\use { linear } from std:Easing
 
 \Component Card {
     \state active: Boolean = false
@@ -98,7 +98,7 @@ fn test_transition_curve_mount_animate_and_settle() {
 #[test]
 fn test_transition_proportional_vs_fixed_midflight_reversal() {
     let src = r#"
-\use "components/Easing.dt"
+\use { linear } from std:Easing
 
 \Component Demo {
     \state open: Boolean = false
@@ -170,7 +170,7 @@ fn test_transition_proportional_vs_fixed_midflight_reversal() {
 #[test]
 fn test_transition_easing_presets_and_component_expr_param() {
     let src = r#"
-\use "components/Easing.dt"
+\use { ease_in, ease_out, back_out } from std:Easing
 
 \Component EasedBox(easing: Expr = ease_out) {
     \state active: Boolean = false
@@ -336,7 +336,7 @@ fn test_transition_spring_bounce_and_velocity_preservation() {
 #[test]
 fn test_transition_color_oklab_and_float_opacity() {
     let src = r#"
-\use "components/Easing.dt"
+\use { linear } from std:Easing
 
 \Component Swatch {
     \state active: Boolean = false
@@ -397,7 +397,7 @@ fn test_transition_color_oklab_and_float_opacity() {
 #[test]
 fn test_transition_scroll_trigger_and_print_mode() {
     let src = r#"
-\use "components/Easing.dt"
+\use { linear } from std:Easing
 
 \let past_header = window.scroll_y > 100px
 \let bar_y = \Transition(target: past_header ? 0px : -50px, duration: 200ms, easing: linear)
@@ -442,7 +442,7 @@ fn test_transition_compile_time_overload_and_type_checks() {
     // Mixing bounce with easing is rejected
     let err1 = compile_dt_err(
         r#"
-\use "components/Easing.dt"
+\use { linear, ease_out } from std:Easing
 \let x = \Transition(target: 10px, duration: 200ms, bounce: 0.3, easing: ease_out)
 \Rect(x: x, y: 0px, width: 10px, height: 10px, color: #ffffff)
 "#,
@@ -467,7 +467,7 @@ fn test_transition_compile_time_overload_and_type_checks() {
     // Unsupported target type (String) is rejected
     let err3 = compile_dt_err(
         r#"
-\use "components/Easing.dt"
+\use { linear, ease_out } from std:Easing
 \let s = \Transition(target: "hello", duration: 200ms, easing: linear)
 \Text(x: 0px, y: 0px, font: \Font(size: 14px)) { s }
 "#,
@@ -480,7 +480,7 @@ fn test_transition_compile_time_overload_and_type_checks() {
     // Missing duration is rejected
     let err4 = compile_dt_err(
         r#"
-\use "components/Easing.dt"
+\use { linear, ease_out } from std:Easing
 \let x = \Transition(target: 10px, easing: linear)
 \Rect(x: x, y: 0px, width: 10px, height: 10px, color: #ffffff)
 "#,

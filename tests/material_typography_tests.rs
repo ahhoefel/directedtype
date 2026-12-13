@@ -40,8 +40,8 @@ fn find_descendant_text<'a>(
 #[test]
 fn test_material_typography_all_13_variants() {
     let input = r#"
-    \use "components/layout/VStack.dt"
-    \use "components/material/Typography.dt"
+    \use std:layout/VStack
+    \use { TypographyVariant, Typography, H1, H2, H3, H4, H5, H6, Subtitle1, Subtitle2, Body2, Caption, Overline } from material:Typography
 
     \VStack(x: 0px, y: 0px, gap: 8px) {
         \Typography("v_h1"; variant: TypographyVariant.H1) { Heading 1 }
@@ -127,9 +127,9 @@ fn test_material_typography_all_13_variants() {
 #[test]
 fn test_material_typography_all_12_shorthands_and_tokens() {
     let input = r#"
-    \use "components/layout/VStack.dt"
-    \use "components/material/Palette.dt"
-    \use "components/material/Typography.dt"
+    \use std:layout/VStack
+    \use { material_text_primary, material_text_secondary, material_text_disabled } from material:Palette
+    \use { material_font_button, H1, H2, H3, H4, H5, H6, Subtitle1, Subtitle2, Body1, Body2, Caption, Overline } from material:Typography
 
     \VStack(x: 10px, y: 10px, gap: 6px) {
         \H1("s_h1";) { H1 Shorthand }
@@ -228,12 +228,12 @@ fn test_material_typography_all_12_shorthands_and_tokens() {
 #[test]
 fn test_material_typography_wrapping_alignment_and_inline_spans() {
     let input = r#"
-    \use "components/Align.dt"
-    \use "components/text/Bold.dt"
-    \use "components/text/Italic.dt"
-    \use "components/text/Code.dt"
-    \use "components/layout/VStackStretch.dt"
-    \use "components/material/Typography.dt"
+    \use std:Align
+    \use std:text/Bold
+    \use std:text/Italic
+    \use std:text/Code
+    \use std:layout/VStackStretch
+    \use { H4, Body1, Caption } from material:Typography
 
     \env font = \Font(family: "Georgia", size: 16px);
 
@@ -326,8 +326,8 @@ fn test_material_typography_wrapping_alignment_and_inline_spans() {
 #[test]
 fn test_material_button_inherits_env_font_and_button_metrics() {
     let input = r#"
-    \use "components/layout/HStack.dt"
-    \use "components/material/Button.dt"
+    \use std:layout/HStack
+    \use { ButtonSize, Button } from material:Button
 
     \env font = \Font(family: "Georgia", size: 16px);
 
@@ -374,8 +374,8 @@ fn test_material_button_inherits_env_font_and_button_metrics() {
 #[test]
 fn test_material_typography_gutter_bottom() {
     let input = r#"
-    \use "components/layout/VStack.dt"
-    \use "components/material/Typography.dt"
+    \use std:layout/VStack
+    \use { H4, Body1 } from material:Typography
 
     \VStack(x: 0px, y: 0px, gap: 0px) {
         \H4("h4_no_gutter"; gutter_bottom: false) { Section Heading }

@@ -2,10 +2,10 @@
 // Verbatim 1866 Macmillan text, line breaks, page breaks, Giant Alice cramped in room (#11 p. 45),
 // Giant hand wrap (#12 p. 48), Bill the Lizard chimney wrap (#13 p. 51), and Enormous Puppy (#14 p. 55).
 
-\use "components/Align.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { TopPlate, WrapLeft, WrapLeftStack, FlushPara, JustifyAllPara, AliceChapter } from /examples/alice/AliceStyle
 
 \Component ChapterFour(
     x: Distance = parent.left,

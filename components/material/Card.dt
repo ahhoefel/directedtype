@@ -3,15 +3,15 @@
 // related content and actions on a single topic.
 // Reference: https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Card
 
-\use "components/Align.dt"
-\use "components/material/Palette.dt"
+\use std:Align
+\use { MaterialColor, ColorChannel, material_primary, material_secondary, material_success, material_error, material_info, material_warning, material_inherit, material_disabled_text, material_disabled_bg, material_disabled_border, material_text_primary, material_text_secondary, material_text_disabled } from /Palette
 
-\let card_header_text_bounds = \TextBounds(
+\private \let card_header_text_bounds = \TextBounds(
     start_at: TextStart.LineHeight,
     end_at: TextEnd.LineHeight
 );
 
-\Enum CardVariant {
+\export \Enum CardVariant {
     Elevation,
     Outlined,
 }
@@ -21,7 +21,7 @@
 // ============================================================================
 
 // 1. Explicit Width Card: pushes inner_width down to child sections (CardHeader, CardContent, CardActions, HDivider)
-\Component Card(
+\export \Component Card(
     width: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -79,7 +79,7 @@
 }
 
 // 2. Intrinsic Width Card: derives width bottom-up from widest child section
-\Component Card(
+\export \Component Card(
     x: Distance = parent.left,
     y: Distance = parent.top,
     min_width: Distance = 0px,
@@ -140,7 +140,7 @@
 // ============================================================================
 
 // 1. Explicit Width CardHeader with `title` prop (and optional `subheader`, `avatar`, and trailing action child)
-\Component CardHeader(
+\export \Component CardHeader(
     width: Distance,
     title: String,
     env font: Font = \Font(size: 16px),
@@ -249,7 +249,7 @@
 }
 
 // 2. Intrinsic Width CardHeader with `title` prop (and optional `subheader`, `avatar`, and trailing action child)
-\Component CardHeader(
+\export \Component CardHeader(
     title: String,
     env font: Font = \Font(size: 16px),
     subheader: String = "",
@@ -357,7 +357,7 @@
 }
 
 // 3. Explicit Width CardHeader with custom child content block (and optional `avatar`)
-\Component CardHeader(
+\export \Component CardHeader(
     width: Distance,
     env font: Font = \Font(size: 16px),
     avatar: String = "",
@@ -427,7 +427,7 @@
 }
 
 // 4. Intrinsic Width CardHeader with custom child content block (and optional `avatar`)
-\Component CardHeader(
+\export \Component CardHeader(
     env font: Font = \Font(size: 16px),
     avatar: String = "",
     avatar_bg: Color = #bdbdbd,
@@ -501,7 +501,7 @@
 // ============================================================================
 
 // 1. Explicit Width CardContent: pushes inner_width (width - 2*padding_x) down to children
-\Component CardContent(
+\export \Component CardContent(
     width: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -533,7 +533,7 @@
 }
 
 // 2. Intrinsic Width CardContent: derives width bottom-up from children
-\Component CardContent(
+\export \Component CardContent(
     x: Distance = parent.left,
     y: Distance = parent.top,
     padding_x: Distance = 16px,
@@ -568,7 +568,7 @@
 // ============================================================================
 
 // 1. Explicit Width CardActions: horizontal action bar supporting Left, Center, or Right alignment
-\Component CardActions(
+\export \Component CardActions(
     width: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -609,7 +609,7 @@
 }
 
 // 2. Intrinsic Width CardActions: horizontal action bar sized to its button children
-\Component CardActions(
+\export \Component CardActions(
     x: Distance = parent.left,
     y: Distance = parent.top,
     padding_x: Distance = 8px,

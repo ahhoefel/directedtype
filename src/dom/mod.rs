@@ -853,18 +853,20 @@ impl Dom {
         }
 
         let mut visited_dt = HashSet::new();
-        let mut use_queue: Vec<(String, PathBuf)> = self
+        let mut use_queue: Vec<(crate::ast::ModulePath, PathBuf)> = self
             .uses
             .iter()
-            .map(|u| (u.path.clone(), base_dir.to_path_buf()))
+            .map(|u| (u.module_path.clone(), base_dir.to_path_buf()))
             .collect();
 
-        while let Some((raw_str, cur_dir)) = use_queue.pop() {
+        while let Some((mod_path, cur_dir)) = use_queue.pop() {
+            let rel_path = mod_path.relative_file_path();
+            let raw_str = rel_path.display().to_string();
             let resolved = resolve_prepare_path(&raw_str, &cur_dir, resolver);
-            if raw_str.ends_with(".wasm") {
+            if mod_path.is_wasm {
                 if let Ok(bytes) = resolver
                     .read_bytes(&resolved)
-                    .or_else(|_| resolver.read_bytes(Path::new(&raw_str)))
+                    .or_else(|_| resolver.read_bytes(&rel_path))
                 {
                     let key = normalize_path(&resolved).display().to_string();
                     if !wasm_bundles.iter().any(|(ep, _)| ep == &key) {
@@ -903,7 +905,7 @@ impl Dom {
                                     .or_insert_with(|| dt_str.clone());
                             }
                             Item::Use(sub_u) => {
-                                use_queue.push((sub_u.path.clone(), mod_dir.clone()));
+                                use_queue.push((sub_u.module_path.clone(), mod_dir.clone()));
                             }
                             _ => {}
                         }
@@ -1715,6 +1717,7 @@ impl Dom {
                         let child_elem = self.to_element_node(*child_handle)?;
                         if let Some((name, type_annotation, let_span)) = &child_node.root_let_binding {
                             content_items.push(ContentItem::Let(LetBinding {
+                                visibility: crate::ast::Visibility::Internal,
                                 name: name.clone(),
                                 type_annotation: type_annotation.clone(),
                                 value: Some(LetValue::Node(child_elem)),
@@ -1795,6 +1798,7 @@ impl Dom {
             let elem = self.to_element_node(root_handle)?;
             if let Some((name, type_annotation, let_span)) = &root_node.root_let_binding {
                 items.push(Item::Let(LetBinding {
+                    visibility: crate::ast::Visibility::Internal,
                     name: name.clone(),
                     type_annotation: type_annotation.clone(),
                     value: Some(LetValue::Node(elem)),

@@ -1,12 +1,12 @@
-\use "components/layout/PadOut.dt"
-\use "components/layout/VStack.dt"
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/HStack.dt"
-\use "examples/components/Card.dt"
-\use "examples/components/Button.dt"
-\use "components/layout/HDivider.dt"
-\use "components/layout/Spacer.dt"
-\use "theme/default.dt"
+\use std:layout/PadOut
+\use std:layout/VStack
+\use std:layout/VStackStretch
+\use std:layout/HStack
+\use { CardStyle, Card } from /examples/components/Card
+\use /examples/components/Button
+\use std:layout/HDivider
+\use std:layout/Spacer
+\use { font, button_primary, button_outline } from /theme/default
 
 \let demo_card_style = \CardStyle(
     bg: #0f172a,

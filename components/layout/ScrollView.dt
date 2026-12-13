@@ -3,7 +3,7 @@
 // interactive mousewheel/trackpad scrolling, clickable/draggable scrollbar,
 // and targeted anchor navigation.
 
-\Component ScrollView(
+\export \Component ScrollView(
     width: Distance,
     height: Distance,
     x: Distance = parent.left,

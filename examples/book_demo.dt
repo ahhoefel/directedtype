@@ -1,8 +1,8 @@
 // Multi-page editorial showcase using `\Book`, `\Chapter`, `\Footnote`, `\Sidenote`, and `\Bookmark`.
-\use "components/Align.dt"
-\use "components/document/Book.dt"
-\use "components/text/Bold.dt"
-\use "components/text/Italic.dt"
+\use std:Align
+\use { Chapter, Footnote, Sidenote, SidenoteColumn, BookPage, Book } from std:document/Book
+\use std:text/Bold
+\use std:text/Italic
 
 \env paragraph_style = \ParagraphStyle(align: Align.Justify);
 

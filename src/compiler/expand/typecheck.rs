@@ -1906,7 +1906,10 @@ fn infer_port_type(
                 && doc
                     .page_template_component
                     .as_ref()
-                    .is_none_or(|tmpl| &node.name != tmpl)
+                    .is_none_or(|tmpl| {
+                        crate::compiler::graph::unmangle_component_name(&node.name)
+                            != crate::compiler::graph::unmangle_component_name(tmpl)
+                    })
             {
                 if let Some(expected) = explicit_ty {
                     return Ok(expected);
@@ -2432,7 +2435,11 @@ fn infer_expr_type(
                 || doc
                     .page_template_component
                     .as_ref()
-                    .is_some_and(|tmpl| matches!(&index_ty, StaticType::Node(n) if n == tmpl));
+                    .is_some_and(|tmpl| {
+                        matches!(&index_ty, StaticType::Node(n)
+                            if crate::compiler::graph::unmangle_component_name(n)
+                                == crate::compiler::graph::unmangle_component_name(tmpl))
+                    });
             if !valid_index {
                 return Err(CompileError::TypeMismatch {
                     expected: "Integer or Page".to_string(),
@@ -2559,9 +2566,11 @@ fn infer_member_access_type(
             });
         }
         if let Some(tmpl_node) = doc.page_template_component.as_ref().and_then(|tname| {
-            doc.nodes
-                .iter()
-                .find(|n| n.is_component && &n.name == tname)
+            let unmangled_t = crate::compiler::graph::unmangle_component_name(tname);
+            doc.nodes.iter().find(|n| {
+                n.is_component
+                    && crate::compiler::graph::unmangle_component_name(&n.name) == unmangled_t
+            })
         }) {
             let sym = m.member.name;
             if cache.visiting.contains(&(tmpl_node.id, sym)) {

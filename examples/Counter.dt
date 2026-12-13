@@ -1,11 +1,11 @@
 // DirectedType (DTML) Reactive Counter Component
 // Accompanied by native Rust companion file: Counter.rs
-\use "components/layout/VStack.dt"
-\use "components/layout/HStack.dt"
-\use "components/Align.dt"
-\use "examples/components/Card.dt"
-\use "examples/components/Button.dt"
-\use "theme/default.dt"
+\use std:layout/VStack
+\use std:layout/HStack
+\use std:Align
+\use { CardStyle, Card } from /examples/components/Card
+\use { ButtonStyle, Button } from /examples/components/Button
+\use { font } from /theme/default
 
 \Component Counter(x: Distance, y: Distance, initial: Integer = 0) {
     \state count: Integer = initial;

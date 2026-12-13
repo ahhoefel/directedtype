@@ -2,16 +2,16 @@
 // Showcases vertically stacked flow with left, center, right, and stretch alignments,
 // dynamic child spacing (gap), and container padding.
 
-\use "../components/layout/PadIn.dt"
-\use "../components/layout/PadOut.dt"
-\use "../components/layout/VStack.dt"
-\use "../components/layout/VStackStretch.dt"
-\use "../components/layout/HStack.dt"
-\use "../components/Align.dt"
-\use "examples/components/Card.dt"
-\use "examples/components/Button.dt"
-\use "../components/layout/Spacer.dt"
-\use "../theme/default.dt"
+\use std:layout/PadIn
+\use std:layout/PadOut
+\use std:layout/VStack
+\use std:layout/VStackStretch
+\use std:layout/HStack
+\use std:Align
+\use { CardStyle, Card } from /examples/components/Card
+\use /examples/components/Button
+\use std:layout/Spacer
+\use { font, button_primary, button_secondary, button_outline, button_danger, button_success } from /theme/default
 
 \let col_card_style = \CardStyle(
     bg: #1e293b,

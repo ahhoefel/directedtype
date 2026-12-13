@@ -4,48 +4,59 @@
 
 In the [Introduction](intro.html) and [Values, Types, Expressions & Scoping](values_and_expressions.html), we built components in a single file using DirectedType's expression language and DAG model. Real documents and applications quickly grow beyond one file: you want to split components into reusable modules, support multiple sizing directions cleanly, bundle visual tokens into themes, and compose layouts from battle-tested building blocks.
 
-This chapter covers module imports (`\use`), component overloading, style and theme bundles, and a tour of DirectedType's standard layout library (`components/layout/`).
+This chapter covers module imports (`\use`), visibility (`\export` / `\private`), component overloading, style and theme bundles, and a tour of DirectedType's standard layout library (`std:layout`).
 
-## Module Imports (`\use`)
+## Module Imports (`\use`) & Visibility
 
-Any `.dt` file can act as a module exporting its `\Component` definitions, `\Enum` declarations, and top-level `\let`, `\env`, and `\state` bindings. DirectedType provides three forms of `\use`:
+Any `.dt` file acts as a module whose top-level `\Component`, `\Span`, `\InlineBox`, `\Enum`, `\let`, `\env`, and `\state` declarations can be imported by other files. Every import path is **unquoted**, omits `.dt`, and is anchored at a package root—never relative (`./` or `../`)—and every imported symbol is named explicitly so you can always trace any identifier directly to its defining file.
+
+DirectedType provides two forms of `\use`:
 
 ```dt compiles
-// 1. Whole-module import: brings all symbols defined directly in the file into scope
-\use "components/layout/VStack.dt"
+// 1. Primary-symbol import: imports ONLY the symbol matching the file stem (`VStack` / `HStack`),
+//    with an optional `as` alias
+\use std:layout/VStack
+\use std:layout/HStack as Row
 
-// 2. Selective named import, with optional `as` renaming
-\use { card_light, card_dark as dark_surface } from "theme/default.dt";
-
-// 3. Primary-component alias: imports and renames the file's primary component
-\use "components/layout/HStack.dt" as Row
+// 2. Explicit named import: imports ONLY the listed symbols from one file
+\use { card_light, card_dark as dark_surface } from /theme/default;
 ```
 
 Trailing semicolons on `\use` statements are optional.
 
-When you use form 3 (`\use "path/to/Foo.dt" as Alias`), the compiler looks for the component whose name matches the file stem (`Foo`), or the single component (or enum) defined in the file, and binds it under `\Alias`. This is convenient when two modules export components with the same name or when a domain-specific name reads more clearly in your document.
+Form 1 (`\use std:layout/VStack` or `\use std:layout/HStack as Row`) is strict shorthand for `\use { VStack } from std:layout/VStack`—it imports **only** the symbol whose name matches the file stem and never dumps other definitions from that file into scope. If a file does not define a symbol matching its filename (such as `/theme/default`), use Form 2 (`\use { ... } from /theme/default`) to list the exact symbols you want.
 
-### File Resolution
+### Packages, `dt.toml` & Path Resolution
 
-Import paths are resolved in two steps:
+Import paths always start with one of two roots:
 
-1. **Relative to the importing file's directory** — e.g., `\use "./Card.dt"` or `\use "../shared/Tokens.dt"`.
-2. **Relative to the workspace root** — if the path is not found next to the current file, the compiler looks from the project root, which is how standard library imports like `"components/layout/VStack.dt"` and `"theme/default.dt"` work from anywhere in a repository.
+1. **External or built-in package (`pkg:path/File`)** — resolves `<pkg_root>/path/File.dt`. The standard library is built into DirectedType under the reserved package name `std:` (`std:layout/VStack`, `std:Align`, `std:text/Link`), so standalone single-file documents using only `std:` need no configuration. External packages (like `material:Button`) are declared under `[dependencies]` in `dt.toml`.
+2. **Current package root (`/path/File`)** — resolves `<package_root>/path/File.dt` relative to the nearest enclosing `dt.toml` manifest (discovered by walking upward from the entry file's directory).
 
-Built-in primitives (`\Rect`, `\Text`, `\Font`, `\Window`, `\Clip`, `\Image`, `\Line`, etc.) are always available in every file. Their signature files in `components/lang/` are documentation stubs and must not be explicitly imported:
+Built-in language primitives (`\Rect`, `\Text`, `\Font`, `\Window`, `\Clip`, `\Image`, `\Line`, etc.) are always available in every file's implicit prelude and cannot be explicitly imported:
 
 ```dt compile-error
-\use "components/lang/Rect.dt"
+\use std:lang/Rect
 ```
+
+### Three-Tier Visibility (`\export`, package-internal, `\private`)
+
+Top-level declarations inside a `.dt` file have three visibility levels, defaulting to **package-internal**:
+
+* **`\export`** — **package-public:** importable both within the same package (`/...`) and by external packages (`pkg:...`).
+* *(unmarked default)* — **package-internal:** importable by other files in the same package (`/...`), hidden from external packages.
+* **`\private`** — **file-private:** visible only inside the declaring `.dt` file; cannot be imported anywhere else.
+
+All overloads of an overloaded component within the same file must share the same visibility tier.
 
 ### Hermetic Modules, Diamond Imports & Avoiding Conflicts
 
 DirectedType's module system is designed so adding or reorganizing imports never creates subtle action-at-a-distance:
 
-* **Non-transitive (hermetic) imports:** `\use "A.dt"` only exports symbols defined *directly* in `A.dt`. If `A.dt` itself imports `B.dt` to implement its internals, `B.dt`'s components remain private helpers inside `A` and do not pollute your file's namespace. For example, `VStack.dt` imports `Align` from `components/Align.dt`, so if your file also wants to write `Align.Center`, you import `components/Align.dt` explicitly.
-* **Idempotent diamond imports:** If `Main.dt` imports both `Header.dt` and `Footer.dt`, and both of them import `components/layout/HStack.dt`, the compiler recognizes identical component definitions and deduplicates them automatically—no duplicate-definition errors.
-* **Cyclic imports are rejected:** If `A.dt` imports `B.dt` and `B.dt` imports `A.dt`, compilation stops immediately with a cyclic import diagnostic.
-* **Resolving name collisions:** If two *different* files define components with the same name (say, a local `Card` and an imported `Card`), import one selectively with an alias—`\use { Card as ThemeCard } from "examples/components/Card.dt";`—so both can coexist cleanly.
+* **Non-transitive (hermetic) imports:** `\use` only imports symbols defined *directly* in the target file. If `VStack.dt` imports `Align` from `std:Align` to implement its internals, `Align` remains private inside `VStack` and does not pollute your file's namespace—if your file also wants `Align.Center`, import `std:Align` explicitly.
+* **Idempotent diamond imports:** If `Main.dt` imports both `/components/Header` and `/components/Footer`, and both of them import `std:layout/HStack`, the compiler recognizes identical component definitions and deduplicates them automatically—no duplicate-definition errors.
+* **Cyclic imports are rejected:** If `/A` imports `/B` and `/B` imports `/A`, compilation stops immediately with a cyclic import diagnostic.
+* **Resolving name collisions:** If two *different* files define components with the same name (say, a local `Card` and an imported `Card`), alias the import—`\use /examples/components/Card as ThemeCard` or `\use { Card as ThemeCard } from /examples/components/Card;`—so both can coexist cleanly.
 
 ## Component Overloading
 
@@ -181,7 +192,7 @@ As components grow richer—cards with backgrounds, borders, corner radii, and p
 Because custom `\Component` definitions do **not** need to receive spatial ports (`x`, `y`, `width`, `height`) and can be used as a simple struct. This is useful, for example, for bundling information into style components:
 
 ```dt render
-\use "components/layout/HStack.dt"
+\use std:layout/HStack
 
 // Style bundle with uniform-padding and asymmetric-padding overloads
 \Component NoteStyle(
@@ -250,9 +261,9 @@ This pattern combines two strengths of DirectedType:
 In larger projects, you collect reusable style tokens into a dedicated theme file and import only what you need. DirectedType ships with [`theme/default.dt`](../../theme/default.dt), which defines ready-to-use `CardStyle` (`card_light`, `card_dark`), `ButtonStyle` (`button_primary`, `button_secondary`, `button_outline`, `button_danger`, `button_success`, `button_ghost`), and `LinkStyle` (`link_default`, `link_subtle`, `link_danger`) presets:
 
 ```dt render
-\use "components/layout/HStack.dt"
-\use { Card } from "examples/components/Card.dt";
-\use { card_light, card_dark } from "theme/default.dt";
+\use std:layout/HStack
+\use { Card } from /examples/components/Card;
+\use { card_light, card_dark } from /theme/default;
 
 \HStack(gap: 14px) {
     \Card(style: card_light, width: 204px, gap: 6px) {
@@ -282,10 +293,10 @@ Stacks arrange any number of children sequentially along a main axis with an opt
 Here is a side-by-side comparison of `VStack(align: Align.Center)` (intrinsic child widths, centered) and `VStackStretch(width: 140px)` (every child stretched to `140px`):
 
 ```dt render
-\use "components/Align.dt"
-\use "components/layout/HStack.dt"
-\use "components/layout/VStack.dt"
-\use "components/layout/VStackStretch.dt"
+\use std:Align
+\use std:layout/HStack
+\use std:layout/VStack
+\use std:layout/VStackStretch
 
 \env font = \Font(family: "Arial", size: 10pt, color: #334155);
 
@@ -322,11 +333,11 @@ All three padding containers wrap a **single child** (`\assert children.len == 1
 * **`PadOut`** expands dimensions **outward (bottom-up)** around the child's intrinsic size. Its six overloads cover 2D uniform (`padding`), 2D asymmetric (`padding_x, padding_y`), 1D `padding_x` (with either bottom-up height or top-down `height` pass-through), and 1D `padding_y` (with either bottom-up width or top-down `width` pass-through).
 
 ```dt render
-\use "components/layout/HStack.dt"
-\use "components/layout/Center.dt"
-\use "components/layout/Pad.dt"
-\use "components/layout/PadIn.dt"
-\use "components/layout/PadOut.dt"
+\use std:layout/HStack
+\use std:layout/Center
+\use std:layout/Pad
+\use std:layout/PadIn
+\use std:layout/PadOut
 
 \env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
 
@@ -389,12 +400,12 @@ For centering a child inside available space, `components/layout/` provides six 
 * **`VCenter`** vs **`VCenterUp`** — mirror image for vertical centering. `VCenter` takes its width **top-down** (`parent.right - x`), whereas `VCenterUp` takes its width **bottom-up** (`\alias width = only(children.width)`). Use `VCenterUp` inside horizontal rows (`HStackStretch`)!
 
 ```dt render
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/HStackStretch.dt"
-\use "components/layout/Center.dt"
-\use "components/layout/HCenterUp.dt"
-\use "components/layout/VCenterUp.dt"
-\use "components/layout/Pad.dt"
+\use std:layout/VStackStretch
+\use std:layout/HStackStretch
+\use std:layout/Center
+\use std:layout/HCenterUp
+\use std:layout/VCenterUp
+\use std:layout/Pad
 
 \env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
 
@@ -439,13 +450,13 @@ When a uniform `gap` isn't enough—for instance, when you want extra breathing 
 * **`VDivider`** draws a vertical hairline (`thickness: Distance = 1px`, `color: Color = #334155`). It also has fluid (`\alias height = parent.height`) and fixed (`height: Distance`) overloads.
 
 ```dt render
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/HStackStretch.dt"
-\use "components/layout/VCenterUp.dt"
-\use "components/layout/Pad.dt"
-\use "components/layout/Spacer.dt"
-\use "components/layout/HDivider.dt"
-\use "components/layout/VDivider.dt"
+\use std:layout/VStackStretch
+\use std:layout/HStackStretch
+\use std:layout/VCenterUp
+\use std:layout/Pad
+\use std:layout/Spacer
+\use std:layout/HDivider
+\use std:layout/VDivider
 
 \env font = \Font(family: "Arial", size: 10pt, color: #334155);
 

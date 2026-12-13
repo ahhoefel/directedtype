@@ -1,0 +1,4 @@
+[package]
+name = "material"
+version = "0.1.0"
+description = "Material Design UI component library for DirectedType"

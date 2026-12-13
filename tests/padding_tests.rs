@@ -6,7 +6,7 @@ use std::path::Path;
 #[test]
 fn test_padout_uniform_wrapping_rect() {
     let input = r#"
-    \use "components/layout/PadOut.dt"
+    \use std:layout/PadOut
 
     \PadOut(padding: 20px, x: 10px, y: 15px) {
         \Rect(width: 100px, height: 60px, color: #3b82f6)
@@ -39,7 +39,7 @@ fn test_padout_uniform_wrapping_rect() {
 #[test]
 fn test_padin_uniform_insetting_child() {
     let input = r#"
-    \use "components/layout/PadIn.dt"
+    \use std:layout/PadIn
 
     \PadIn(padding: 20px, x: 10px, y: 15px) {
         \Rect(color: #3b82f6)
@@ -74,8 +74,8 @@ fn test_padin_uniform_insetting_child() {
 #[test]
 fn test_padout_asymmetric_wrapping_hstack() {
     let input = r#"
-    \use "components/layout/PadOut.dt"
-    \use "components/layout/HStack.dt"
+    \use std:layout/PadOut
+    \use std:layout/HStack
 
     \PadOut(padding_x: 20px, padding_y: 24px, x: 10px, y: 20px) {
         \HStack(gap: 16px) {
@@ -122,8 +122,8 @@ fn test_padout_asymmetric_wrapping_hstack() {
 #[test]
 fn test_padin_asymmetric_insetting_vstack() {
     let input = r#"
-    \use "components/layout/PadIn.dt"
-    \use "components/layout/VStackStretch.dt"
+    \use std:layout/PadIn
+    \use std:layout/VStackStretch
 
     \PadIn(padding_x: 20px, padding_y: 24px, x: 10px, y: 20px) {
         \VStackStretch(gap: 16px) {
@@ -169,7 +169,7 @@ fn test_padin_asymmetric_insetting_vstack() {
 #[test]
 fn test_padout_assertion_rejects_multiple_children() {
     let input = r#"
-    \use "components/layout/PadOut.dt"
+    \use std:layout/PadOut
 
     \PadOut(padding: 20px) {
         \Rect(width: 100px, height: 50px, color: #ff0000)
@@ -202,7 +202,7 @@ fn test_padout_assertion_rejects_multiple_children() {
 #[test]
 fn test_padin_assertion_rejects_multiple_children() {
     let input = r#"
-    \use "components/layout/PadIn.dt"
+    \use std:layout/PadIn
 
     \PadIn(padding: 20px) {
         \Rect(width: 100px, height: 50px, color: #ff0000)
@@ -235,8 +235,8 @@ fn test_padin_assertion_rejects_multiple_children() {
 #[test]
 fn test_padin_horizontal_inside_material_card() {
     let input = r#"
-    \use {Card} from "components/material/Card.dt"
-    \use "components/layout/PadIn.dt"
+    \use {Card} from material:Card
+    \use std:layout/PadIn
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
 
     \Card(x: 60px, y: 60px, width: 400px, padding_x: 16px, padding_y: 12px) {
@@ -275,7 +275,7 @@ fn test_padin_horizontal_inside_material_card() {
 #[test]
 fn test_padin_nested_inside_padin() {
     let input = r#"
-    \use "components/layout/PadIn.dt"
+    \use std:layout/PadIn
 
     \PadIn(padding: 20px) {
         \PadIn(padding: 10px) {
@@ -306,8 +306,8 @@ fn test_padin_nested_inside_padin() {
 #[test]
 fn test_padin_explicit_width_inside_padout_no_cycle() {
     let input = r#"
-    \use "components/layout/PadIn.dt"
-    \use "components/layout/PadOut.dt"
+    \use std:layout/PadIn
+    \use std:layout/PadOut
     \env font = \Font(family: "Arial", size: 12pt);
 
     \PadOut(padding: 16px) {
@@ -340,8 +340,8 @@ fn test_padin_explicit_width_inside_padout_no_cycle() {
 #[test]
 fn test_padout_vertical_passthrough_inside_material_card() {
     let input = r#"
-    \use {Card} from "components/material/Card.dt"
-    \use "components/layout/PadOut.dt"
+    \use {Card} from material:Card
+    \use std:layout/PadOut
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
 
     \Card(x: 60px, y: 60px, width: 400px, padding_x: 16px) {
@@ -380,8 +380,8 @@ fn test_padout_vertical_passthrough_inside_material_card() {
 #[test]
 fn test_padin_horizontal_composing_with_padout_vertical() {
     let input = r#"
-    \use "components/layout/PadIn.dt"
-    \use "components/layout/PadOut.dt"
+    \use std:layout/PadIn
+    \use std:layout/PadOut
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
 
     \PadIn(padding_x: 20px) {
@@ -421,8 +421,8 @@ fn test_padin_horizontal_composing_with_padout_vertical() {
 #[test]
 fn test_padout_horizontal_passthrough_inside_hstack_stretch() {
     let input = r#"
-    \use "components/layout/HStackStretch.dt"
-    \use "components/layout/PadOut.dt"
+    \use std:layout/HStackStretch
+    \use std:layout/PadOut
 
     \HStackStretch(height: 120px) {
         \PadOut(padding_x: 16px) {
@@ -458,7 +458,7 @@ fn test_padout_horizontal_passthrough_inside_hstack_stretch() {
 #[test]
 fn test_pad_uniform_and_partial_overrides() {
     let input = r#"
-    \use "components/layout/Pad.dt"
+    \use std:layout/Pad
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
 
     \Pad(padding: 20px) {
@@ -495,7 +495,7 @@ fn test_pad_uniform_and_partial_overrides() {
 #[test]
 fn test_pad_single_axis_and_asymmetric_defaults() {
     let input = r#"
-    \use "components/layout/Pad.dt"
+    \use std:layout/Pad
 
     \Pad(padding_x: 24px, y: 0px) {
         \Rect(height: 50px, color: #3b82f6)

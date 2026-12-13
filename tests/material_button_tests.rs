@@ -13,8 +13,8 @@ use std::sync::{
 #[test]
 fn test_material_button_variants_colors_and_sizes() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Button.dt"
+    \use { MaterialColor } from material:Palette
+    \use { ButtonVariant, ButtonSize, Button } from material:Button
 
     // Default variant is Text, Medium (36px), Primary (#1976d2)
     \Button("default_text"; label: "Text", x: 10px, y: 10px)
@@ -150,7 +150,7 @@ fn test_material_button_variants_colors_and_sizes() {
 #[test]
 fn test_material_button_children_overloads() {
     let input = r#"
-    \use "components/material/Button.dt"
+    \use { ButtonVariant, Button } from material:Button
 
     \Button("child_intrinsic"; variant: ButtonVariant.Contained, x: 10px, y: 10px) {
         Upload File
@@ -220,8 +220,8 @@ fn test_material_button_hover_focus_and_click_callback() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Button.dt"
+    \use { MaterialColor } from material:Palette
+    \use { ButtonVariant, Button } from material:Button
 
     \Component HostApp {
         \Button(
@@ -433,8 +433,8 @@ fn test_material_gallery_cards_contain_contents_when_narrow() {
 #[test]
 fn test_material_paper_variants_and_shadows() {
     let input = r#"
-    \use "components/layout/VStack.dt"
-    \use "components/material/Paper.dt"
+    \use std:layout/VStack
+    \use { PaperVariant, Paper } from material:Paper
 
     // 1. Width pulled up from single child
     \Paper("pulled_up"; elevation: 4, padding_x: 16px, padding_y: 12px) {
@@ -536,12 +536,12 @@ fn test_material_paper_variants_and_shadows() {
 #[test]
 fn test_material_divider_in_bottom_up_vstack_and_hstack() {
     let input = r#"
-    \use "components/layout/VStack.dt"
-    \use "components/layout/HStack.dt"
-    \use "components/Align.dt"
-    \use "components/material/Paper.dt"
-    \use "components/material/Button.dt"
-    \use "components/material/Divider.dt"
+    \use std:layout/VStack
+    \use std:layout/HStack
+    \use std:Align
+    \use material:Paper
+    \use material:Button
+    \use { DividerVariant, HDivider, VDivider } from material:Divider
 
     \Paper("outer_paper"; padding_x: 16px, padding_y: 12px) {
         \VStack("inner_stack"; gap: 8px) {
@@ -687,8 +687,8 @@ fn test_material_divider_in_bottom_up_vstack_and_hstack() {
 fn test_all_children_depending_on_parent_width_or_multi_level_cycle_rejected() {
     // 1. All children in a bottom-up VStack depend on parent.width -> must fail with CyclicDependency
     let all_top_down = r#"
-    \use "components/layout/VStack.dt"
-    \use "components/material/Divider.dt"
+    \use std:layout/VStack
+    \use { HDivider } from material:Divider
 
     \VStack {
         \HDivider
@@ -713,7 +713,7 @@ fn test_all_children_depending_on_parent_width_or_multi_level_cycle_rejected() {
 
     // 2. Ambiguous 2-level cycle across nested bottom-up VStacks -> must fail with CyclicDependency
     let multi_level_cycle = r#"
-    \use "components/layout/VStack.dt"
+    \use std:layout/VStack
 
     \VStack("outer";) {
         \Rect(width: 100px, height: 20px, color: #000000)
@@ -743,11 +743,11 @@ fn test_all_children_depending_on_parent_width_or_multi_level_cycle_rejected() {
 #[test]
 fn test_material_paper_four_overloads_and_padding_defaults() {
     let input = r#"
-    \use "components/layout/Center.dt"
-    \use "components/layout/VCenter.dt"
-    \use "components/layout/PadIn.dt"
-    \use "components/layout/HStackStretch.dt"
-    \use "components/material/Paper.dt"
+    \use std:layout/Center
+    \use std:layout/VCenter
+    \use std:layout/PadIn
+    \use std:layout/HStackStretch
+    \use material:Paper
     \env font = \Font(family: "Arial", size: 12pt);
 
     // 1. Both axes top-down via PadIn -> Paper(width, height) -> VCenter -> PadIn(padding_x) -> Text

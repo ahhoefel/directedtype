@@ -666,9 +666,9 @@ fn test_render_link_demo_with_target_highlight() {
 #[test]
 fn test_render_link_focus_highlight() {
     let source = r#"
-\use "components/layout/PadIn.dt"
-\use "components/layout/VStack.dt"
-\use "components/text/Link.dt"
+\use std:layout/PadIn
+\use std:layout/VStack
+\use { LinkStyle, Link } from std:text/Link
 
 \env font = \Font(size: 16px);
 
@@ -741,10 +741,10 @@ fn test_render_link_focus_highlight() {
 #[test]
 fn test_render_link_hover_highlight() {
     let source = r#"
-\use "components/layout/PadIn.dt"
-\use "components/layout/VStack.dt"
-\use "components/text/Link.dt"
-\use "theme/default.dt"
+\use std:layout/PadIn
+\use std:layout/VStack
+\use { LinkStyle, Link } from std:text/Link
+\use { font } from /theme/default
 
 \let blue_hover_link_style = \LinkStyle(
     color: #2563eb,

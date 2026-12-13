@@ -4,15 +4,15 @@
 // disabled state, on_change(bool) callback emission, and standalone, `label: String`, or child text overloads.
 // Reference: https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Checkbox
 
-\use "components/material/Palette.dt"
+\use { MaterialColor } from /Palette
 
-\Enum CheckboxSize {
+\export \Enum CheckboxSize {
     Small,
     Medium,
 }
 
 // 1. Checkbox with `label` prop (`\Checkbox(label: "Accept terms", checked: true)`)
-\Component Checkbox(
+\export \Component Checkbox(
     label: String,
     env font: Font = \Font(size: 16px),
     checked: Boolean = false,
@@ -216,7 +216,7 @@
 }
 
 // 2. Standalone Checkbox or Checkbox with child text content (`\Checkbox(checked: true)` or `\Checkbox(checked: true) { Accept terms }`)
-\Component Checkbox(
+\export \Component Checkbox(
     env font: Font = \Font(size: 16px),
     checked: Boolean = false,
     indeterminate: Boolean = false,

@@ -2,7 +2,7 @@
 // Inward/top-down padding container: insets dimensions from parent container and pushes them to single child.
 
 // 1. 2D Uniform Inward Padding
-\Component PadIn(
+\export \Component PadIn(
     padding: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -20,7 +20,7 @@
 }
 
 // 2. 2D Asymmetric Inward Padding
-\Component PadIn(
+\export \Component PadIn(
     padding_x: Distance,
     padding_y: Distance,
     x: Distance = parent.left,
@@ -39,7 +39,7 @@
 }
 
 // 3. 1D Horizontal Inward Padding (vertical is pass-through)
-\Component PadIn(
+\export \Component PadIn(
     padding_x: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -56,7 +56,7 @@
 }
 
 // 4. 1D Vertical Inward Padding (horizontal is pass-through)
-\Component PadIn(
+\export \Component PadIn(
     padding_y: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top,

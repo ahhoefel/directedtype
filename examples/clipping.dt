@@ -1,6 +1,6 @@
 // DirectedType (DTML) Clipping & Environmental Clip Contexts Example
-\use "components/layout/VStack.dt"
-\use "components/layout/VStackStretch.dt"
+\use std:layout/VStack
+\use std:layout/VStackStretch
 
 // A rounded viewport container that establishes a GPU hardware clip boundary
 \Component ScrollView(

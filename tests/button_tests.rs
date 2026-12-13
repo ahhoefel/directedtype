@@ -9,8 +9,8 @@ use std::path::Path;
 #[test]
 fn test_button_intrinsic_width_calculation() {
     let input = r#"
-    \use "examples/components/Button.dt"
-    \use "theme/default.dt"
+    \use /examples/components/Button
+    \use { button_primary } from /theme/default
 
     \Button("auto"; style: button_primary, label: "OK", x: 10px, y: 10px)
     \Button("wide"; style: button_primary, label: "Submit Application Form", x: 10px, y: 60px)
@@ -53,8 +53,8 @@ fn test_button_intrinsic_width_calculation() {
 #[test]
 fn test_button_variants_visual_ports() {
     let input = r#"
-    \use "examples/components/Button.dt"
-    \use "theme/default.dt"
+    \use /examples/components/Button
+    \use { button_primary, button_outline, button_danger } from /theme/default
 
     \Button("primary"; style: button_primary, x: 10px, y: 10px, label: "Primary")
     \Button("outline"; style: button_outline, x: 10px, y: 60px, label: "Outline")
@@ -114,8 +114,8 @@ fn test_disabled_button_suppresses_event_bubbling() {
     }
 
     let input = r#"
-    \use "examples/components/Button.dt"
-    \use "theme/default.dt"
+    \use /examples/components/Button
+    \use { button_primary } from /theme/default
 
     \Component Card {
         \Rect(x: 0, y: 0, width: 300px, height: 200px, color: #1e293b, on_click: on_parent_click) {
@@ -185,8 +185,8 @@ fn test_disabled_button_suppresses_event_bubbling() {
 #[test]
 fn test_button_spatial_alias_flow() {
     let input = r#"
-    \use "examples/components/Button.dt"
-    \use "theme/default.dt"
+    \use /examples/components/Button
+    \use { button_primary } from /theme/default
 
     \Button("first"; style: button_primary, x: 20px, y: 20px, label: "First Button")
     \Button("second"; style: button_primary, x: prev.right + 16px, y: 20px, label: "Second Button")

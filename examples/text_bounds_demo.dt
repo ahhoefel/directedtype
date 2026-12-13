@@ -1,6 +1,6 @@
-\use "components/layout/HStack.dt"
-\use "components/layout/Center.dt"
-\use "components/layout/PadOut.dt"
+\use std:layout/HStack
+\use std:layout/Center
+\use std:layout/PadOut
 
 \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
 

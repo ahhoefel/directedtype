@@ -3,7 +3,7 @@
 // matching \Image, plus baseline_offset alignment for inline prose flow.
 
 // 1. Intrinsic / DPI-sized inline image
-\InlineBox InlineImage(
+\export \InlineBox InlineImage(
     src: Path,
     x: Distance,
     y: Distance,
@@ -34,7 +34,7 @@
 }
 
 // 2. Width-constrained inline image
-\InlineBox InlineImage(
+\export \InlineBox InlineImage(
     src: Path,
     x: Distance,
     y: Distance,
@@ -64,7 +64,7 @@
 }
 
 // 3. Height-constrained inline image
-\InlineBox InlineImage(
+\export \InlineBox InlineImage(
     src: Path,
     x: Distance,
     y: Distance,

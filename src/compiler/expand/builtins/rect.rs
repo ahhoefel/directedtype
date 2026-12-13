@@ -96,6 +96,7 @@ impl BuiltinPrimitive for RectPrimitive {
     ) {
         registry.entry("Shadow".to_string()).or_insert_with(|| {
             vec![ComponentDef {
+                visibility: crate::ast::Visibility::Export,
                 kind: ComponentKind::Component,
                 name: Ident::new("Shadow", span),
                 params: vec![

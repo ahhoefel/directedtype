@@ -3814,8 +3814,8 @@ fn test_number_to_string_builtins() {
 #[test]
 fn test_list_component_custom_bullet_port() {
     let input = r#"
-    \use { List, Item, BulletType } from "components/text/List.dt";
-    \use { Align } from "components/Align.dt";
+    \use { List, Item, BulletType } from std:text/List;
+    \use { Align } from std:Align;
 
     \env font = \Font(family: "Arial", size: 16px);
 
@@ -5196,10 +5196,10 @@ fn test_stage3_span_post_shaping_output_ports_in_dag() {
 #[test]
 fn test_stage3_standard_library_spans_bold_italic_code_sup() {
     let input = r#"
-    \use "components/text/Bold.dt";
-    \use "components/text/Italic.dt";
-    \use "components/text/Code.dt";
-    \use "components/text/Sup.dt";
+    \use std:text/Bold;
+    \use std:text/Italic;
+    \use std:text/Code;
+    \use std:text/Sup;
 
     \env font = \Font(family: "Arial", size: 20px, weight: 400);
 
@@ -5243,7 +5243,7 @@ fn test_stage3_standard_library_spans_bold_italic_code_sup() {
 #[test]
 fn test_stage4_block_components_not_wrapped_in_paragraphs() {
     let input = r#"
-    \use "components/layout/VStack.dt";
+    \use std:layout/VStack;
 
     \Component BoxA(x: Distance = parent.left, y: Distance = parent.top, width: Distance = 100px, height: Distance = 30px) {
         \Rect(x: x, y: y, width: width, height: height, color: #ff0000)
@@ -5279,9 +5279,9 @@ fn test_stage4_block_components_not_wrapped_in_paragraphs() {
 #[test]
 fn test_stage4_contiguous_inline_runs_coalesce_and_paragraph_breaks_split() {
     let input = r#"
-    \use "components/layout/VStack.dt";
-    \use "components/text/Bold.dt";
-    \use "components/text/Sup.dt";
+    \use std:layout/VStack;
+    \use std:text/Bold;
+    \use std:text/Sup;
 
     \env font = \Font(family: "Arial", size: 20px, weight: 400);
 
@@ -5336,8 +5336,8 @@ fn test_stage4_contiguous_inline_runs_coalesce_and_paragraph_breaks_split() {
 #[test]
 fn test_stage4_mixed_headings_paragraphs_and_cards_in_container() {
     let input = r#"
-    \use "components/layout/VStack.dt";
-    \use "components/text/Bold.dt";
+    \use std:layout/VStack;
+    \use std:text/Bold;
 
     \Component H1(env font: Font, x: Distance = parent.left, y: Distance = parent.top, width: Distance = parent.width) {
         \let t = \Text(x: x, y: y, width: width, font: \Font(size: 32px, weight: 700)) { \Children };
@@ -5567,8 +5567,8 @@ fn test_inline_box_baseline_offset_and_auto_baseline() {
 #[test]
 fn test_stage5_inline_box_in_text_positions_and_advances_glyphs() {
     let source = r#"
-    \use "examples/components/Kbd.dt"
-    \use "components/text/Bold.dt"
+    \use /examples/components/Kbd
+    \use std:text/Bold
 
     \env font = \Font(family: "Arial", size: 16px, line_height: 24px);
 
@@ -5665,8 +5665,8 @@ fn test_stage5_inline_box_in_text_positions_and_advances_glyphs() {
 #[test]
 fn test_stage5_inline_box_standalone_in_hstack() {
     let source = r#"
-    \use "components/layout/HStack.dt"
-    \use "examples/components/Kbd.dt"
+    \use std:layout/HStack
+    \use /examples/components/Kbd
 
     \env font = \Font(family: "Arial", size: 15px);
 
@@ -5871,14 +5871,14 @@ fn test_strict_child_port_acceptance() {
         ),
         (
             r#"
-            \use "components/Align.dt"
+            \use std:Align
             \Text(x: 0, y: 0, font: \Font(size: 16px), text_align: Align.Center) { "hello" }
             "#,
             "Node 'Text' does not accept property 'text_align'",
         ),
         (
             r#"
-            \use "components/Align.dt"
+            \use std:Align
             \Text(x: 0, y: 0, font: \Font(size: 16px), align: Align.Center) { "hello" }
             "#,
             "Node 'Text' does not accept property 'align'",
@@ -5891,7 +5891,7 @@ fn test_strict_child_port_acceptance() {
         ),
         (
             r#"
-            \use "components/Align.dt"
+            \use std:Align
             \ParagraphStyle(align: "center")
             "#,
             "Type mismatch: expected 'Align', found 'String'",
@@ -5910,8 +5910,8 @@ fn test_strict_child_port_acceptance() {
 #[test]
 fn test_text_align_port_and_span_metrics() {
     let src = r#"
-    \use "components/Align.dt"
-    \use "components/text/Bold.dt"
+    \use std:Align
+    \use std:text/Bold
     \env font = \Font(size: 16px);
 
     \let t_left = \Text(x: 0, y: 0, width: 300px, paragraph_style: \ParagraphStyle(align: Align.Left)) {
@@ -5961,8 +5961,8 @@ fn test_text_align_port_and_span_metrics() {
 #[test]
 fn test_paragraph_style_defaults_derivation_and_env_propagation() {
     let src = r#"
-    \use "components/Align.dt"
-    \use "components/layout/VStackStretch.dt"
+    \use std:Align
+    \use std:layout/VStackStretch
     \env font = \Font(size: 16px);
 
     \let ps_default = \ParagraphStyle();
@@ -7368,8 +7368,8 @@ fn test_physical_print_units_and_72_dpi() {
 #[test]
 fn test_font_small_caps_inheritance_override_and_stdlib_span() {
     let src = r#"
-    \use "components/text/SmallCaps.dt"
-    \use "components/text/Italic.dt"
+    \use std:text/SmallCaps
+    \use std:text/Italic
 
     \Span NormalCaps(env font: Font) {
         \env font = \Font(font: parent.font, small_caps: false);

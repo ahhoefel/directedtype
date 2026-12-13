@@ -97,6 +97,7 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
         enums
             .entry("LineBreak".to_string())
             .or_insert_with(|| EnumDef {
+                visibility: crate::ast::Visibility::Export,
                 name: Ident::new("LineBreak", span),
                 variants: vec![Ident::new("Greedy", span), Ident::new("Optimal", span)],
                 span,
@@ -104,6 +105,7 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
         enums
             .entry("Hyphens".to_string())
             .or_insert_with(|| EnumDef {
+                visibility: crate::ast::Visibility::Export,
                 name: Ident::new("Hyphens", span),
                 variants: vec![
                     Ident::new("None", span),
@@ -115,6 +117,7 @@ impl BuiltinPrimitive for ParagraphStylePrimitive {
         enums
             .entry("OverflowWrap".to_string())
             .or_insert_with(|| EnumDef {
+                visibility: crate::ast::Visibility::Export,
                 name: Ident::new("OverflowWrap", span),
                 variants: vec![
                     Ident::new("AllowOverflow", span),

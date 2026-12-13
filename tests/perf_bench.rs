@@ -346,9 +346,9 @@ fn bench_non_match_kahn_vs_forced_scc() {
 fn bench_structural_match_scc_workloads() {
     // 1. Responsive VStackStretch / HStackStretch direction flip
     let responsive_src = r#"
-    \use "components/Media.dt"
-    \use "components/layout/VStackStretch.dt"
-    \use "components/layout/HStackStretch.dt"
+    \use { WindowClass } from std:Media
+    \use std:layout/VStackStretch
+    \use std:layout/HStackStretch
 
     \Window(min_width: 320px, min_height: 400px)
 
@@ -456,8 +456,8 @@ fn bench_structural_match_scc_workloads() {
     // 3. 10 independent VStack/HStack flip widgets + 100 stateful buttons (2^110 states)
     let mut mixed = String::from(
         r#"
-    \use "components/layout/VStackStretch.dt"
-    \use "components/layout/HStackStretch.dt"
+    \use std:layout/VStackStretch
+    \use std:layout/HStackStretch
 
     \Component StatefulBtn(x: Distance, y: Distance) {
         \state pressed: Boolean = false;
@@ -623,7 +623,7 @@ fn bench_structural_match_scc_workloads() {
     // 5. Variable-arity / empty-arm `{}` relay chain (20 consecutive optional siblings in VStack)
     let mut relay = String::from(
         r#"
-    \use "components/layout/VStack.dt"
+    \use std:layout/VStack
     \Component RelayDemo() {
     "#,
     );

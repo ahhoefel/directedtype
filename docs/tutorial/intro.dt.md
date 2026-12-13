@@ -37,9 +37,9 @@ Some don't have a block, like the `\Font` component.
 The expression for creating a component is called a "component literal". It places the component into the DOM -- the component tree of the document. This first example only has one component literal and it lives in the DOM below the window which is the ambient root of the DOM. Here's our first DOM tree:
 
 ```dt render hide-code no-crop-marks padding=16px
-\use "components/layout/HCenterUp.dt"
-\use "examples/components/Card.dt"
-\use "components/graphics/Arrow.dt"
+\use std:layout/HCenterUp
+\use { CardStyle, CardFit } from /examples/components/Card
+\use std:graphics/Arrow
 \env font = \Font(family: "Arial", size: 12pt, color: #000000);
 
 \let card_style = \CardStyle(
@@ -101,10 +101,10 @@ Below the definition of `\LeftMargin` we create a component literal of `\LeftMar
 This gives us the following DOM:
 
 ```dt render hide-code no-crop-marks padding=16px
-\use "components/layout/HCenterUp.dt"
-\use "components/layout/HStack.dt"
-\use "examples/components/Card.dt"
-\use "components/graphics/Arrow.dt"
+\use std:layout/HCenterUp
+\use std:layout/HStack
+\use { CardStyle, CardFit } from /examples/components/Card
+\use std:graphics/Arrow
 \env font = \Font(family: "Arial", size: 12pt, color: #000000);
 
 \let card_style = \CardStyle(
@@ -174,10 +174,10 @@ Notice how we've removed the `x` parameter from the `\Text` components in the ex
 This example also shows us a DAG with two edges:
 
 ```dt render hide-code no-crop-marks padding=16px
-\use "components/layout/HCenterUp.dt"
-\use "components/layout/HStack.dt"
-\use "docs/tutorial/ComponentPill.dt"
-\use "components/graphics/Arrow.dt"
+\use std:layout/HCenterUp
+\use std:layout/HStack
+\use { ComponentPill, Part } from /docs/tutorial/ComponentPill
+\use std:graphics/Arrow
 \env font = \Font(family: "Arial", size: 12pt);
 
 \HCenterUp(y: 0px) {
@@ -466,10 +466,10 @@ component wherever that component is instantiated. In the next example, when we 
 
 
 ```dt render hide-code no-crop-marks padding=16px
-\use "components/layout/HCenterUp.dt"
-\use "components/layout/HStack.dt"
-\use "docs/tutorial/ComponentPill.dt"
-\use "components/graphics/Arrow.dt"
+\use std:layout/HCenterUp
+\use std:layout/HStack
+\use { ComponentPill, Part } from /docs/tutorial/ComponentPill
+\use std:graphics/Arrow
 \env font = \Font(family: "Arial", size: 12pt);
 
 \ComponentPill(x: 0px, y: 0px) {
@@ -723,7 +723,7 @@ In this first example, we'll push width top down. The box at the top has fixed w
 
 ```dt render
 
-\use "components/layout/PadIn.dt"
+\use std:layout/PadIn
 \Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2 * 8px) + (16 * 3px)) {
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
     \Children
@@ -745,7 +745,7 @@ On \PadOut, width is defined as alias width = only(children.width) + (2 * paddin
 
 ```dt render
 
-\use "components/layout/PadOut.dt"
+\use std:layout/PadOut
 \Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2 * 8px) + (16 * 3px)) {
     \alias width = only(children.width)
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
@@ -765,7 +765,7 @@ Finally, DirectedType comes with a Pad component that follows the width-down hei
 
 ```dt render
 
-\use "components/layout/Pad.dt"
+\use std:layout/Pad
 \Component Box(x: Distance = 0, y: Distance = 0, width: Distance) {
     \alias height = only(children.height)
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)

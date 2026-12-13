@@ -1,8 +1,8 @@
 // DirectedType Standard Component Library: HStack
 // Horizontally stacked flow container with cross-axis alignment and child spacing (gap).
-\use "components/Align.dt"
+\use /Align
 
-\Component HStack(
+\export \Component HStack(
     x: Distance = parent.left,
     y: Distance = parent.top,
     min_width: Distance = 0,

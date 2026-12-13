@@ -100,6 +100,7 @@ pub fn register_transition_types(enums: &mut HashMap<String, EnumDef>, span: Spa
     enums
         .entry("InterruptMode".to_string())
         .or_insert_with(|| EnumDef {
+            visibility: crate::ast::Visibility::Export,
             name: Ident::new("InterruptMode", span),
             variants: vec![
                 Ident::new("Proportional", span),

@@ -495,7 +495,7 @@ fn extract_module(
 
 fn extract_import(u: &UseDeclaration) -> ImportDoc {
     ImportDoc {
-        path: u.path.clone(),
+        path: u.path_str(),
         alias: u.alias.as_ref().map(|a| a.as_str().to_string()),
         items: u
             .items
@@ -1826,13 +1826,42 @@ fn resolve_import_target_path(
     mod_dir: &Path,
     known_modules: &HashMap<String, String>,
 ) -> Option<String> {
-    let direct = normalize_rel_str(import_path);
-    if known_modules.contains_key(&direct) {
-        return Some(direct);
-    }
-    let joined = normalize_rel_str(&mod_dir.join(import_path).to_string_lossy());
-    if known_modules.contains_key(&joined) {
-        return Some(joined);
+    // Package-rooted module path resolution (`std:...`, `material:...`, `/...`)
+    let candidates: Vec<String> = if let Some(rest) = import_path.strip_prefix("std:") {
+        let with_ext = format!("{rest}.dt");
+        vec![
+            format!("components/{with_ext}"),
+            with_ext,
+        ]
+    } else if let Some(rest) = import_path.strip_prefix("material:") {
+        let with_ext = format!("{rest}.dt");
+        vec![
+            format!("components/material/{with_ext}"),
+            format!("material/{with_ext}"),
+            with_ext,
+        ]
+    } else if let Some(rest) = import_path.strip_prefix('/') {
+        let with_ext = format!("{rest}.dt");
+        let mut c = vec![with_ext.clone(), format!("components/{with_ext}")];
+        if mod_dir.to_string_lossy().starts_with("components/material")
+            || mod_dir.to_string_lossy() == "material"
+        {
+            c.insert(0, format!("components/material/{with_ext}"));
+            c.insert(1, format!("material/{with_ext}"));
+        }
+        c
+    } else {
+        vec![
+            normalize_rel_str(import_path),
+            normalize_rel_str(&mod_dir.join(import_path).to_string_lossy()),
+        ]
+    };
+
+    for cand in candidates {
+        let norm = normalize_rel_str(&cand);
+        if known_modules.contains_key(&norm) {
+            return Some(norm);
+        }
     }
     None
 }
@@ -2167,11 +2196,11 @@ pub fn render_catalog_to_dt(catalog: &DocCatalog) -> String {
 
     // 1. Imports & Document Stylesheet Components
     dt.push_str("// Auto-generated DirectedType Component Reference\n");
-    dt.push_str("\\use \"components/Align.dt\"\n");
-    dt.push_str("\\use \"components/layout/VStackStretch.dt\"\n");
-    dt.push_str("\\use \"components/layout/HDivider.dt\"\n");
-    dt.push_str("\\use \"components/text/Link.dt\"\n");
-    dt.push_str("\\use \"components/document/TableOfContents.dt\"\n\n");
+    dt.push_str("\\use std:Align\n");
+    dt.push_str("\\use std:layout/VStackStretch\n");
+    dt.push_str("\\use std:layout/HDivider\n");
+    dt.push_str("\\use { Link, LinkStyle } from std:text/Link\n");
+    dt.push_str("\\use { TableOfContents, TocEntry } from std:document/TableOfContents\n\n");
 
     dt.push_str(DOC_STYLESHEET_DT);
     dt.push('\n');

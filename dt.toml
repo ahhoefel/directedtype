@@ -1,0 +1,7 @@
+[package]
+name = "directedtype-workspace"
+version = "0.1.0"
+description = "DirectedType examples, themes, and tutorial workspace"
+
+[dependencies]
+material = { path = "components/material" }

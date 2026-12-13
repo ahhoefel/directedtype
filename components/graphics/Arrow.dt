@@ -1,7 +1,7 @@
 // DirectedType Standard Component Library: Arrow
 // Directed line segment with an arrowhead from (x1, y1) to (x2, y2).
 
-\Component Arrow(
+\export \Component Arrow(
     x1: Distance,
     y1: Distance,
     x2: Distance,

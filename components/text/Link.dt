@@ -3,7 +3,7 @@
 // styled by an environmental LinkStyle bundle with reactive hover and focus styling.
 
 // 1. Comprehensive LinkStyle (explicit normal, hover, and focus styling)
-\Component LinkStyle(
+\export \Component LinkStyle(
     color: Color,
     underline: Boolean,
     bg: Color,
@@ -16,7 +16,7 @@
 ) {}
 
 // 2. Uniform LinkStyle (derives hover and focus from normal state)
-\Component LinkStyle(
+\export \Component LinkStyle(
     color: Color,
     underline: Boolean,
     bg: Color
@@ -29,7 +29,7 @@
     \alias focused_bg = bg;
 }
 
-\Span Link(
+\export \Span Link(
     url: String,
     env link_style: LinkStyle,
     env font: Font,
@@ -60,7 +60,7 @@
     \Children
 }
 
-\Span Link(
+\export \Span Link(
     to: Anchor,
     env link_style: LinkStyle = \LinkStyle(color: #1d4ed8, underline: false, bg: #00000000),
     env font: Font,

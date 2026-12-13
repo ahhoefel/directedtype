@@ -3,15 +3,15 @@
 // Provides HDivider (horizontal rule with FullWidth/Inset/Middle variants, light opacity mode,
 // and optional Left/Center/Right aligned child content) and VDivider (vertical rule with FullWidth/Middle variants).
 
-\use "components/Align.dt"
+\use std:Align
 
-\Enum DividerVariant {
+\export \Enum DividerVariant {
     FullWidth,
     Inset,
     Middle
 }
 
-\Component HDivider(
+\export \Component HDivider(
     x: Distance = parent.left,
     y: Distance = parent.top,
     variant: DividerVariant = DividerVariant.FullWidth,
@@ -74,7 +74,7 @@
     )
 }
 
-\Component VDivider(
+\export \Component VDivider(
     x: Distance = parent.left,
     y: Distance = parent.top,
     variant: DividerVariant = DividerVariant.FullWidth,

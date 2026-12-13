@@ -1,8 +1,8 @@
 
-\use {Paper} from "components/material/Paper.dt"
-\use {Pad} from "components/layout/Pad.dt"
-\use {VCenter} from "components/layout/VCenter.dt"       
-\use {Align} from "components/Align.dt"
+\use {Paper} from material:Paper
+\use {Pad} from std:layout/Pad
+\use {VCenter} from std:layout/VCenter       
+\use {Align} from std:Align
 
 \Window(min_width: 480px)
 

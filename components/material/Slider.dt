@@ -6,33 +6,33 @@
 // elevation shadow on the thumb, disabled state, controlled/uncontrolled mode, and on_change(f64).
 // Reference: https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Slider
 
-\use "components/material/Palette.dt"
+\use { MaterialColor } from /Palette
 
-\let slider_text_bounds = \TextBounds(
+\private \let slider_text_bounds = \TextBounds(
     start_at: TextStart.LineHeight,
     end_at: TextEnd.LineHeight
 );
 
-\Enum SliderSize {
+\export \Enum SliderSize {
     Small,
     Medium,
 }
 
-\Enum SliderTrack {
+\export \Enum SliderTrack {
     Normal,
     Inverted,
     Hidden,
     None,
 }
 
-\Enum SliderValueLabelDisplay {
+\export \Enum SliderValueLabelDisplay {
     Off,
     Auto,
     On,
 }
 
 // Internal helper for a single discrete step tick mark along the slider rail
-\Component SliderStepTick(
+\export \Component SliderStepTick(
     index: Integer,
     enabled: Boolean,
     slider_x: Distance,
@@ -84,7 +84,7 @@
 }
 
 // Internal container rendering automatic discrete step ticks (when `marks: true` and `step > 0`)
-\Component SliderStepMarks(
+\export \Component SliderStepMarks(
     enabled: Boolean,
     x: Distance,
     cy: Distance,
@@ -127,7 +127,7 @@
 }
 
 // Internal helper rendering the floating value label badge above the thumb
-\Component SliderValueLabel(
+\export \Component SliderValueLabel(
     visible: Boolean,
     text: String,
     env font: Font = \Font(size: 16px),
@@ -178,7 +178,7 @@
 // ============================================================================
 
 // 1. SliderMark with `label` prop (`\SliderMark(value: 20, label: "20°C")`)
-\Component SliderMark(
+\export \Component SliderMark(
     value: Float,
     label: String,
     env font: Font = \Font(size: 16px),
@@ -254,7 +254,7 @@
 }
 
 // 2. SliderMark without `label` prop (tick-only `\SliderMark(value: 20)` or child text `\SliderMark(value: 20) { 20°C }`)
-\Component SliderMark(
+\export \Component SliderMark(
     value: Float,
     env font: Font = \Font(size: 16px),
     env slider_x: Distance = parent.left,
@@ -335,7 +335,7 @@
 // Slider
 // ============================================================================
 
-\Component Slider(
+\export \Component Slider(
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #212121,
     width: Distance = 200px,

@@ -2,12 +2,12 @@
 // Inline citations (`\Cite`) and deterministic BibTeX reference list (`\Bibliography`)
 // rewritten in place before layout by `Bibliography::on_prepare`.
 
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/HStack.dt"
-\use "components/layout/HDivider.dt"
-\use "components/text/Link.dt"
+\use /layout/VStackStretch
+\use /layout/HStack
+\use /layout/HDivider
+\use /text/Link
 
-\Span Cite(
+\export \Span Cite(
     key: String,
     text: String = "[" + key + "]",
     env font: Font,
@@ -18,7 +18,7 @@
     \alias color = #1d4ed8;
 }
 
-\Component BibEntry(
+\export \Component BibEntry(
     label: String,
     author: String,
     title: String,
@@ -48,7 +48,7 @@
     \alias bottom: Distance = y + height;
 }
 
-\Component Bibliography(
+\export \Component Bibliography(
     title: String = "References",
     sort: String = "citation",
     src: String = "",

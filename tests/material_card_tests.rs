@@ -15,12 +15,12 @@ fn find_node<'a>(
 #[test]
 fn test_material_card_explicit_width_with_header_content_and_actions() {
     let input = r#"
-    \use "components/Align.dt"
-    \use "components/material/Palette.dt"
-    \use "components/material/Button.dt"
-    \use "components/material/Divider.dt"
-    \use "components/material/Typography.dt"
-    \use "components/material/Card.dt"
+    \use std:Align
+    \use { material_error, material_text_secondary } from material:Palette
+    \use { ButtonSize, Button } from material:Button
+    \use { HDivider } from material:Divider
+    \use { Typography, H5, Body2, Overline } from material:Typography
+    \use { Card, CardHeader, CardContent, CardActions } from material:Card
 
     \Card("recipe_card"; x: 20px, y: 20px, width: 345px) {
         \CardHeader(
@@ -134,8 +134,8 @@ fn test_material_card_explicit_width_with_header_content_and_actions() {
 #[test]
 fn test_material_card_variants_raised_and_square() {
     let input = r#"
-    \use "components/material/Typography.dt"
-    \use "components/material/Card.dt"
+    \use { Body2 } from material:Typography
+    \use { CardVariant, Card, CardContent } from material:Card
 
     \Card("default_card"; x: 10px, y: 10px, width: 200px) {
         \CardContent { \Body2 { Default Elevation (1) } }
@@ -237,11 +237,11 @@ fn test_material_card_variants_raised_and_square() {
 #[test]
 fn test_material_card_intrinsic_bottom_up_sizing() {
     let input = r#"
-    \use "components/Align.dt"
-    \use "components/material/Button.dt"
-    \use "components/material/Divider.dt"
-    \use "components/material/Typography.dt"
-    \use "components/material/Card.dt"
+    \use std:Align
+    \use { ButtonVariant, ButtonSize, Button } from material:Button
+    \use { HDivider } from material:Divider
+    \use { Body1 } from material:Typography
+    \use { Card, CardHeader, CardContent, CardActions } from material:Card
 
     \Card("intrinsic_card"; x: 16px, y: 16px) {
         \CardHeader("i_hdr"; title: "Compact Header", subheader: "Secondary")
@@ -304,9 +304,9 @@ fn test_material_card_intrinsic_bottom_up_sizing() {
 #[test]
 fn test_material_card_header_typography_and_custom_children_overloads() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Typography.dt"
-    \use "components/material/Card.dt"
+    \use { material_primary, material_text_secondary } from material:Palette
+    \use { Subtitle1, Subtitle2, Caption } from material:Typography
+    \use { CardHeader } from material:Card
 
     // 1. Header without avatar -> title uses 20px / 500 / 28px
     \CardHeader("hdr_no_avatar"; x: 10px, y: 10px, title: "Title Only")
@@ -386,9 +386,9 @@ fn test_material_card_header_typography_and_custom_children_overloads() {
 #[test]
 fn test_material_card_actions_alignment_and_disable_spacing() {
     let input = r#"
-    \use "components/Align.dt"
-    \use "components/material/Button.dt"
-    \use "components/material/Card.dt"
+    \use std:Align
+    \use material:Button
+    \use { CardActions } from material:Card
 
     \CardActions("act_center"; x: 0px, y: 0px, width: 300px, align: Align.Center) {
         \Button("c_b1"; width: 80px) { One }

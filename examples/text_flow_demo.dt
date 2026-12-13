@@ -8,19 +8,19 @@
 // 5. Post-shaping \Span output ports (\let n1 = \Sup { [1] } -> n1.baseline)
 //    powering baseline-aligned margin sidenotes across the layout DAG!
 
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/HStack.dt"
-\use "components/Align.dt"
-\use "examples/components/Card.dt"
-\use "components/layout/HDivider.dt"
-\use "components/text/Link.dt"
-\use "components/text/Bold.dt"
-\use "components/text/Italic.dt"
-\use "components/text/Code.dt"
-\use "components/text/Sup.dt"
-\use "examples/components/Kbd.dt"
-\use "examples/components/Badge.dt"
-\use "theme/default.dt"
+\use std:layout/VStackStretch
+\use std:layout/HStack
+\use std:Align
+\use { CardStyle, Card } from /examples/components/Card
+\use std:layout/HDivider
+\use std:text/Link
+\use std:text/Bold
+\use std:text/Italic
+\use std:text/Code
+\use std:text/Sup
+\use /examples/components/Kbd
+\use /examples/components/Badge
+\use { font, link_default } from /theme/default
 
 \env font = \Font(family: "Arial", size: 15px, line_height: 23px);
 \env link_style = link_default;

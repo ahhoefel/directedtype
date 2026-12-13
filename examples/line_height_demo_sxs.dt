@@ -1,5 +1,5 @@
-\use "components/layout/VStack.dt"
-\use "components/layout/Center.dt"
+\use std:layout/VStack
+\use std:layout/Center
 
 
 \Component Box(x: Distance, y: Distance, width: Distance, height: Distance, env font: Font) {

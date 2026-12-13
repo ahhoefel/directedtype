@@ -3,10 +3,10 @@
 // Includes Card Gardeners wrap (#28 p. 113), Queen & Alice (#29 p. 117),
 // Flamingo Mallet wrap (#30 p. 121), and Floating Cheshire Cat Head (#31 p. 128).
 
-\use "components/Align.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { TopPlate, WrapLeftStack, FlushPara, JustifyAllPara, TightPara, AliceChapter } from /examples/alice/AliceStyle
 
 \Component ChapterEight(
     x: Distance = parent.left,

@@ -12,8 +12,8 @@ use std::sync::Arc;
 #[test]
 fn test_material_switch_geometry_sizes_colors_and_overloads() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Switch.dt"
+    \use { MaterialColor } from material:Palette
+    \use { SwitchSize, Switch } from material:Switch
 
     \Switch("sw_off"; x: 10px, y: 10px)
     \Switch("sw_on"; checked: true, color: MaterialColor.Primary, x: 80px, y: 10px)
@@ -164,8 +164,8 @@ fn test_material_switch_interactive_toggle_halo_and_on_change_callback() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Switch.dt"
+    \use { MaterialColor, ColorChannel, material_primary, material_secondary, material_success, material_error, material_info, material_warning, material_inherit, material_disabled_text, material_disabled_bg, material_disabled_border, material_text_primary, material_text_secondary, material_text_disabled } from material:Palette
+    \use material:Switch
 
     \Component SwitchHost {
         \Switch("sw_interactive"; x: 10px, y: 10px, on_change: on_switch_change) { Notifications }
@@ -360,8 +360,8 @@ fn test_material_checkbox_states_indeterminate_and_toggle() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Checkbox.dt"
+    \use { MaterialColor } from material:Palette
+    \use { CheckboxSize, Checkbox } from material:Checkbox
 
     \Component CheckboxHost {
         \Checkbox("cb_unchecked"; x: 10px, y: 10px, on_change: on_cb_change)
@@ -539,8 +539,8 @@ fn test_material_radio_standalone_and_controlled_group() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Radio.dt"
+    \use { MaterialColor, ColorChannel, material_primary, material_secondary, material_success, material_error, material_info, material_warning, material_inherit, material_disabled_text, material_disabled_bg, material_disabled_border, material_text_primary, material_text_secondary, material_text_disabled } from material:Palette
+    \use { RadioSize, Radio } from material:Radio
 
     \Component RadioGroupHost {
         \state selected: Integer = 1;
@@ -656,9 +656,9 @@ fn test_viewer_focus_and_label_click_on_selection_controls() {
     use winit::event::ElementState;
 
     let input = r#"
-    \use "components/material/Switch.dt"
-    \use "components/material/Checkbox.dt"
-    \use "components/material/Radio.dt"
+    \use material:Switch
+    \use material:Checkbox
+    \use material:Radio
 
     \Switch("sw"; x: 20px, y: 20px) { Dark Mode }
     \Switch("sw_dis"; x: 20px, y: 70px, disabled: true) { Disabled }
@@ -742,9 +742,9 @@ fn test_material_selection_controls_headless_render_pixels() {
     use directedtype::render::scene::SceneOptions;
 
     let input = r#"
-    \use "components/material/Switch.dt"
-    \use "components/material/Checkbox.dt"
-    \use "components/material/Radio.dt"
+    \use material:Switch
+    \use material:Checkbox
+    \use material:Radio
 
     \Rect(x: 0px, y: 0px, width: 300px, height: 100px, color: #ffffff)
     \Switch("sw"; x: 10px, y: 10px, checked: true)

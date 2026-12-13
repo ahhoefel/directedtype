@@ -258,7 +258,7 @@ fn test_manual_soft_hyphen_overrides_auto_hyphenation_per_word() {
 #[test]
 fn test_env_lang_default_propagation_and_german_hyphenation() {
     let src = r#"
-    \use {Paper} from "components/material/Paper.dt"
+    \use {Paper} from material:Paper
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
     \env paragraph_style = \ParagraphStyle(hyphens: Hyphens.Auto, overflow_wrap: OverflowWrap.AllowOverflow);
 

@@ -1,10 +1,10 @@
 // Chapter I: Down the Rabbit-Hole — Complete (Pages 1–14)
 // Verbatim 1866 Macmillan text, line breaks, page breaks, wrapped Tenniel illustrations (#2, #3, #4), and asterisms.
 
-\use "components/Align.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { DropInitial, WrapLeft, WrapRight, Asterism, FlushPara, JustifyAllPara, AliceChapter } from /examples/alice/AliceStyle
 
 \Component ChapterOne(
     x: Distance = parent.left,

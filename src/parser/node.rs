@@ -390,6 +390,15 @@ pub fn parse_content_item(
                 let m = parse_structural_match(cursor, is_component_def, is_builtin_def)?;
                 return Ok(ContentItem::Match(m));
             }
+            Some((Token::Ident(ref s), span)) if s == "export" || s == "private" => {
+                return Err(ParseError::Custom {
+                    message: format!(
+                        "Visibility modifier '\\{}' is only allowed on top-level named declarations",
+                        s
+                    ),
+                    span,
+                });
+            }
             Some((Token::Ident(_), _)) => {
                 let node = parse_element_node(cursor)?;
                 return Ok(ContentItem::Node(node));

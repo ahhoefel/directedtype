@@ -559,6 +559,7 @@ impl BuiltinPrimitive for PaginationPrimitive {
         span: Span,
     ) {
         enums.entry("Break".to_string()).or_insert_with(|| EnumDef {
+            visibility: crate::ast::Visibility::Export,
             name: Ident::new("Break", span),
             variants: vec![
                 Ident::new("Auto", span),

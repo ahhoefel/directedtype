@@ -7,7 +7,8 @@
     hscroll: Boolean = true,
     dpi: Float = 96.0,
     min_width: Distance = 0px,
-    min_height: Distance = 0px
+    min_height: Distance = 0px,
+    private: Boolean = false
 ) {
     \alias x: Distance;
     \alias y: Distance;

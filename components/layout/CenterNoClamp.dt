@@ -2,7 +2,7 @@
 // Declarative container that geometrically centers its children along both horizontal and vertical axes
 // without clamping offsets when children exceed container bounds.
 
-\Component CenterNoClamp(
+\export \Component CenterNoClamp(
     x: Distance = parent.left,
     y: Distance = parent.top,
     width: Distance = parent.width - (2 * (x - parent.left)),

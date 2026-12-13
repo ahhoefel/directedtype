@@ -21,6 +21,7 @@ pub const WINDOW_SPEC: SpecialBuiltinSpec = SpecialBuiltinSpec {
         ("dpi", "Float"),
         ("min_width", "Distance"),
         ("min_height", "Distance"),
+        ("private", "Boolean"),
     ],
     required_ports: &[],
     default_ports: &[
@@ -30,6 +31,7 @@ pub const WINDOW_SPEC: SpecialBuiltinSpec = SpecialBuiltinSpec {
         ("dpi", BuiltinDefault::Float(DEFAULT_WINDOW_DPI)),
         ("min_width", BuiltinDefault::Px(DEFAULT_WINDOW_MIN_WIDTH)),
         ("min_height", BuiltinDefault::Px(DEFAULT_WINDOW_MIN_HEIGHT)),
+        ("private", BuiltinDefault::Bool(false)),
     ],
     output_ports: &[
         ("x", "Distance"),
@@ -128,6 +130,7 @@ pub(in crate::compiler::expand) fn init_window_and_top_level_declarations(
     }
 
     if let Some(window_elem) = window_decl {
+        expanded_doc.has_window_decl = true;
         let mut seen_window_ports = HashSet::new();
         for port in &window_elem.ports {
             let name = port.name.as_str().to_string();

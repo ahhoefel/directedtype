@@ -3,22 +3,22 @@
 // semantic MaterialColor channels, Small/Medium/Large sizes, reactive hover/focus/pressed states,
 // and both `label: String` and child content overloads.
 
-\use "components/material/Palette.dt"
+\use { MaterialColor } from /Palette
 
-\Enum ButtonVariant {
+\export \Enum ButtonVariant {
     Text,
     Contained,
     Outlined,
 }
 
-\Enum ButtonSize {
+\export \Enum ButtonSize {
     Small,
     Medium,
     Large,
 }
 
 // 1. Explicit Width Button with `label` prop
-\Component Button(
+\export \Component Button(
     width: Distance,
     label: String,
     env font: Font = \Font(size: 16px),
@@ -183,7 +183,7 @@
 }
 
 // 2. Intrinsic Width Button with `label` prop
-\Component Button(
+\export \Component Button(
     label: String,
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #212121,
@@ -354,7 +354,7 @@
 }
 
 // 3. Explicit Width Button with child text content (`\Button(width: 120px) { Click Me }`)
-\Component Button(
+\export \Component Button(
     width: Distance,
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #212121,
@@ -520,7 +520,7 @@
 }
 
 // 4. Intrinsic Width Button with child text content (`\Button { Click Me }`)
-\Component Button(
+\export \Component Button(
     env font: Font = \Font(size: 16px),
     env inherit_color: Color = #212121,
     variant: ButtonVariant = ButtonVariant.Text,

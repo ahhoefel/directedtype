@@ -536,8 +536,8 @@ fn test_multipage_pdf_export_and_sliced_links() {
     let words = vec!["typographic"; 85].join(" ");
     let src = format!(
         r##"
-        \use "components/text/Link.dt"
-        \use "theme/default.dt"
+        \use std:text/Link
+        \use {{ link_default }} from /theme/default
 
         \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
         \env link_style = link_default;
@@ -592,7 +592,7 @@ fn test_multipage_pdf_export_and_sliced_links() {
 #[test]
 fn test_page_break_inside_vstack_and_forwarded_wrapper() {
     let src = r#"
-    \use "components/layout/VStackStretch.dt"
+    \use std:layout/VStackStretch
 
     \Component Wrapper(
         x: Distance = parent.left,

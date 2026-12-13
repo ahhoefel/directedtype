@@ -3,16 +3,16 @@
 // configurable sizes and colors, and both `label: String` and child text overloads.
 // Reference: https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Avatar
 
-\use "components/material/Palette.dt"
+\use { material_primary, material_secondary } from /Palette
 
-\Enum AvatarVariant {
+\export \Enum AvatarVariant {
     Circular,
     Rounded,
     Square,
 }
 
 // 1. Avatar with `label` prop (`\Avatar(label: "H", bg: material_primary.main)`)
-\Component Avatar(
+\export \Component Avatar(
     label: String,
     env font: Font = \Font(size: 16px),
     size: Distance = 40px,
@@ -62,7 +62,7 @@
 }
 
 // 2. Avatar with child text content (`\Avatar(bg: material_secondary.main) { OP }`)
-\Component Avatar(
+\export \Component Avatar(
     env font: Font = \Font(size: 16px),
     size: Distance = 40px,
     variant: AvatarVariant = AvatarVariant.Circular,

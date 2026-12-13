@@ -4,7 +4,7 @@
 // Anchors the child with minimum left alignment when available width is smaller than the child.
 // Caps width on the lower end by the width of its contents.
 
-\Component HCenter(
+\export \Component HCenter(
     x: Distance = parent.left,
     y: Distance = parent.top,
     width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width)),

@@ -8,20 +8,20 @@
 // - https://github.com/mui/material-ui/tree/master/packages/mui-material/src/AppBar
 // - https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Toolbar
 
-\use "components/Align.dt"
-\use "components/material/Palette.dt"
+\use std:Align
+\use { MaterialColor } from /Palette
 
-\let app_bar_text_bounds = \TextBounds(
+\private \let app_bar_text_bounds = \TextBounds(
     start_at: TextStart.LineHeight,
     end_at: TextEnd.LineHeight
 );
 
-\Enum AppBarVariant {
+\export \Enum AppBarVariant {
     Elevation,
     Outlined,
 }
 
-\Enum ToolbarVariant {
+\export \Enum ToolbarVariant {
     Regular,
     Dense,
 }
@@ -31,7 +31,7 @@
 // ============================================================================
 
 // 1. Explicit Width AppBar: pushes inner_width and contrast text color down to children (\Toolbar, \Tabs, etc.)
-\Component AppBar(
+\export \Component AppBar(
     width: Distance,
     env font: Font = \Font(size: 16px),
     color: MaterialColor = MaterialColor.Primary,
@@ -117,7 +117,7 @@
 }
 
 // 2. Intrinsic Width AppBar: derives width bottom-up from widest child (\Toolbar, \Tabs, etc.)
-\Component AppBar(
+\export \Component AppBar(
     env font: Font = \Font(size: 16px),
     min_width: Distance = 0px,
     color: MaterialColor = MaterialColor.Primary,
@@ -208,7 +208,7 @@
 // ============================================================================
 
 // 1. Explicit Width Toolbar with `title` prop (and optional `subtitle`, `nav_icon`, `avatar`, and right-aligned action children)
-\Component Toolbar(
+\export \Component Toolbar(
     width: Distance,
     title: String,
     env font: Font = \Font(size: 16px),
@@ -363,7 +363,7 @@
 }
 
 // 2. Intrinsic Width Toolbar with `title` prop (and optional `subtitle`, `nav_icon`, `avatar`, and right-aligned action children)
-\Component Toolbar(
+\export \Component Toolbar(
     title: String,
     env font: Font = \Font(size: 16px),
     env app_bar_color: Color = #000000de,
@@ -522,7 +522,7 @@
 }
 
 // 3. Explicit Width Toolbar with Child Composition (\H6, \Button, \Avatar, \Chip, \Tabs, etc.)
-\Component Toolbar(
+\export \Component Toolbar(
     width: Distance,
     env font: Font = \Font(size: 16px),
     env app_bar_color: Color = #000000de,
@@ -582,7 +582,7 @@
 }
 
 // 4. Intrinsic Width Toolbar with Child Composition
-\Component Toolbar(
+\export \Component Toolbar(
     env font: Font = \Font(size: 16px),
     env app_bar_color: Color = #000000de,
     env app_bar_inner_width: Distance = 0px,

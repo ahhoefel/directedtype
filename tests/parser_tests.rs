@@ -1141,17 +1141,19 @@ fn test_parse_state_bindings_in_component_and_toplevel() {
 #[test]
 fn test_parse_use_declarations() {
     let input = r#"
-    \use "./components/Button.dt";
-    \use "./components/Card.dt" as PrimaryCard;
-    \use "design-system/Table.dt" as DataTable;
+    \use /components/Button;
+    \use /components/Card as PrimaryCard;
+    \use design-system:Table as DataTable;
+    \use std:layout/VStack
     "#;
 
     let doc = parse(input).expect("Failed to parse use declarations");
-    assert_eq!(doc.items.len(), 3);
+    assert_eq!(doc.items.len(), 4);
 
     match &doc.items[0] {
         Item::Use(u) => {
-            assert_eq!(u.path, "./components/Button.dt");
+            assert_eq!(u.path_str(), "/components/Button");
+            assert_eq!(u.module_path.stem(), "Button");
             assert!(u.alias.is_none());
         }
         _ => panic!("Expected Item::Use"),
@@ -1159,7 +1161,7 @@ fn test_parse_use_declarations() {
 
     match &doc.items[1] {
         Item::Use(u) => {
-            assert_eq!(u.path, "./components/Card.dt");
+            assert_eq!(u.path_str(), "/components/Card");
             assert_eq!(u.alias.as_ref().unwrap().as_str(), "PrimaryCard");
         }
         _ => panic!("Expected Item::Use"),
@@ -1167,8 +1169,16 @@ fn test_parse_use_declarations() {
 
     match &doc.items[2] {
         Item::Use(u) => {
-            assert_eq!(u.path, "design-system/Table.dt");
+            assert_eq!(u.path_str(), "design-system:Table");
             assert_eq!(u.alias.as_ref().unwrap().as_str(), "DataTable");
+        }
+        _ => panic!("Expected Item::Use"),
+    }
+
+    match &doc.items[3] {
+        Item::Use(u) => {
+            assert_eq!(u.path_str(), "std:layout/VStack");
+            assert!(u.alias.is_none());
         }
         _ => panic!("Expected Item::Use"),
     }
@@ -1177,7 +1187,7 @@ fn test_parse_use_declarations() {
 #[test]
 fn test_parse_use_mixed_with_components_and_nodes() {
     let input = r#"
-    \use "./Button.dt" as ActionButton;
+    \use /Button as ActionButton;
 
     \Component App {
         \state active: Boolean = true;
@@ -1192,7 +1202,7 @@ fn test_parse_use_mixed_with_components_and_nodes() {
 
     match &doc.items[0] {
         Item::Use(u) => {
-            assert_eq!(u.path, "./Button.dt");
+            assert_eq!(u.path_str(), "/Button");
             assert_eq!(u.alias.as_ref().unwrap().as_str(), "ActionButton");
         }
         _ => panic!("Expected Item::Use"),
@@ -1215,15 +1225,70 @@ fn test_parse_use_mixed_with_components_and_nodes() {
 
 #[test]
 fn test_parse_use_error_handling() {
-    let input_bad_path = r#"\use 123;"#;
-    assert!(parse(input_bad_path).is_err());
+    assert!(parse(r#"\use 123;"#).is_err());
+    assert!(parse(r#"\use /Button as 456;"#).is_err());
 
-    let input_bad_alias = r#"\use "./Button.dt" as 456;"#;
-    assert!(parse(input_bad_alias).is_err());
+    // Quoted strings, relative paths, .dt extensions, and slash-after-colon are all rejected
+    assert!(parse(r#"\use "./Button.dt";"#).is_err());
+    assert!(parse(r#"\use ./Button;"#).is_err());
+    assert!(parse(r#"\use ../Button;"#).is_err());
+    assert!(parse(r#"\use /Button.dt;"#).is_err());
+    assert!(parse(r#"\use std:/layout/VStack;"#).is_err());
+    assert!(parse(r#"\use std:layout/;"#).is_err());
 
-    let input_missing_semi = r#"\use "./Button.dt" as Btn"#;
-    // Forgiving semicolon handling accepts this
+    let input_missing_semi = r#"\use /Button as Btn"#;
+    // Optional semicolon handling accepts this
     assert!(parse(input_missing_semi).is_ok());
+}
+
+#[test]
+fn test_parse_visibility_modifiers() {
+    use directedtype::ast::Visibility;
+
+    let input = r#"
+    \export \Component PublicComp(x: Distance = 0) {}
+    \Component InternalComp(x: Distance = 0) {}
+    \private \Component PrivateComp(x: Distance = 0) {}
+    \export \Enum PublicEnum { A, B }
+    \private \let secret = 10px;
+    \export \env accent = #2563eb;
+    \private \state count: Integer = 0;
+    "#;
+    let doc = parse(input).expect("Failed to parse visibility modifiers");
+    assert_eq!(doc.items.len(), 7);
+    match &doc.items[0] {
+        Item::Component(c) => assert_eq!(c.visibility, Visibility::Export),
+        _ => panic!("Expected Component"),
+    }
+    match &doc.items[1] {
+        Item::Component(c) => assert_eq!(c.visibility, Visibility::Internal),
+        _ => panic!("Expected Component"),
+    }
+    match &doc.items[2] {
+        Item::Component(c) => assert_eq!(c.visibility, Visibility::Private),
+        _ => panic!("Expected Component"),
+    }
+    match &doc.items[3] {
+        Item::Enum(e) => assert_eq!(e.visibility, Visibility::Export),
+        _ => panic!("Expected Enum"),
+    }
+    match &doc.items[4] {
+        Item::Let(l) => assert_eq!(l.visibility, Visibility::Private),
+        _ => panic!("Expected Let"),
+    }
+    match &doc.items[5] {
+        Item::Env(e) => assert_eq!(e.visibility, Visibility::Export),
+        _ => panic!("Expected Env"),
+    }
+    match &doc.items[6] {
+        Item::State(s) => assert_eq!(s.visibility, Visibility::Private),
+        _ => panic!("Expected State"),
+    }
+
+    // Invalid visibility targets
+    assert!(parse(r#"\export \use std:layout/VStack"#).is_err());
+    assert!(parse(r#"\private \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000)"#).is_err());
+    assert!(parse(r#"\Component Foo() { \private \let x = 1px; }"#).is_err());
 }
 
 #[test]
@@ -1402,8 +1467,8 @@ fn test_backslash_keywords_accepted() {
 #[test]
 fn test_parse_named_use_declaration() {
     let input = r#"
-    \use { card_dark, button_primary as btn } from "theme/default.dt";
-    \use { Header, Footer as PageFooter, } from "./layout.dt";
+    \use { card_dark, button_primary as btn } from /theme/default;
+    \use { Header, Footer as PageFooter, } from std:layout/Page;
     "#;
 
     let doc = parse(input).expect("Failed to parse named use declarations");
@@ -1411,7 +1476,7 @@ fn test_parse_named_use_declaration() {
 
     match &doc.items[0] {
         Item::Use(u) => {
-            assert_eq!(u.path, "theme/default.dt");
+            assert_eq!(u.path_str(), "/theme/default");
             assert!(u.is_named());
             assert_eq!(u.items.len(), 2);
             assert_eq!(u.items[0].name.as_str(), "card_dark");
@@ -1426,7 +1491,7 @@ fn test_parse_named_use_declaration() {
 
     match &doc.items[1] {
         Item::Use(u) => {
-            assert_eq!(u.path, "./layout.dt");
+            assert_eq!(u.path_str(), "std:layout/Page");
             assert!(u.is_named());
             assert_eq!(u.items.len(), 2);
             assert_eq!(u.items[0].name.as_str(), "Header");
@@ -1443,16 +1508,16 @@ fn test_parse_named_use_declaration() {
 #[test]
 fn test_parse_named_use_errors() {
     // Empty braces
-    let err1 = parse(r#"\use {} from "path.dt";"#).expect_err("Empty braces should fail");
+    let err1 = parse(r#"\use {} from /path;"#).expect_err("Empty braces should fail");
     assert!(err1.to_string().contains("at least one imported symbol"));
 
     // Missing 'from'
-    let err2 = parse(r#"\use { foo } "path.dt";"#).expect_err("Missing from should fail");
+    let err2 = parse(r#"\use { foo } /path;"#).expect_err("Missing from should fail");
     assert!(err2.to_string().contains("'from' keyword"));
 
-    // Non-string path
-    let err3 = parse(r#"\use { foo } from path;"#).expect_err("Non-string path should fail");
-    assert!(err3.to_string().contains("string literal file path"));
+    // Bare unanchored path (missing leading '/' or 'pkg:')
+    let err3 = parse(r#"\use { foo } from path;"#).expect_err("Unanchored path should fail");
+    assert!(err3.to_string().contains("package name"));
 }
 
 #[test]

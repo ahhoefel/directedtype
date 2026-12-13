@@ -249,10 +249,10 @@ fn test_bodyless_alias_only_allowed_inside_builtin() {
 #[test]
 fn test_explicit_import_of_components_lang_is_blocked() {
     let cases = [
-        r#"\use "components/lang/Rect.dt""#,
-        r#"\use "./components/lang/Font.dt""#,
-        r#"\use { Rect } from "components/lang/Rect.dt";"#,
-        r#"\use "components/lang/Shadow.dt" as MyShadow"#,
+        r#"\use std:lang/Rect"#,
+        r#"\use std:lang/Font"#,
+        r#"\use { Rect } from std:lang/Rect;"#,
+        r#"\use std:lang/Shadow as MyShadow"#,
     ];
 
     for src in cases {
@@ -262,16 +262,16 @@ fn test_explicit_import_of_components_lang_is_blocked() {
         match err {
             CompileError::ImportError { message, .. } => {
                 assert!(
-                    message.contains("components/lang"),
-                    "Expected components/lang message, got: {message}"
+                    message.contains("automatically in scope") && message.contains("lang"),
+                    "Expected built-in lang message, got: {message}"
                 );
             }
             other => panic!("Expected ImportError for '{src}', got {other:?}"),
         }
     }
 
-    // Relative import from a subdirectory (e.g. `components/layout/`) into `../lang/Rect.dt` must also be blocked.
-    let rel_src = r#"\use "../lang/Rect.dt""#;
+    // Package-rooted import into `components/lang/Rect` must also be blocked.
+    let rel_src = r#"\use /components/lang/Rect"#;
     let rel_doc = parse_document(rel_src).unwrap();
     let mut vfs = VirtualResolver::new();
     vfs.insert("components/lang/Rect.dt", r#"\BuiltIn Rect(x: Distance) {}"#);

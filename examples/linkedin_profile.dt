@@ -17,13 +17,13 @@
 // Run interactively and resize horizontally to watch the DAG switch layouts instantaneously:
 //   cargo run --bin viewer -- examples/linkedin_profile.dt -w 1360 -h 860
 
-\use "components/Align.dt"
-\use "components/Easing.dt"
-\use "components/layout/HStack.dt"
-\use "components/layout/VStack.dt"
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/ScrollView.dt"
-\use "components/layout/Spacer.dt"
+\use std:Align
+\use { ease_out } from std:Easing
+\use std:layout/HStack
+\use std:layout/VStack
+\use std:layout/VStackStretch
+\use std:layout/ScrollView
+\use std:layout/Spacer
 
 \Window(
     title: "Andrew Hoefel | LinkedIn — Responsive Structural Match Showcase",

@@ -1,9 +1,9 @@
 // DirectedType Standard Theme: Default
 // Central library of standard, battle-tested style literals for Cards and Buttons.
 
-\use { CardStyle } from "examples/components/Card.dt";
-\use { ButtonStyle } from "examples/components/Button.dt";
-\use { LinkStyle } from "components/text/Link.dt";
+\use { CardStyle } from /examples/components/Card;
+\use { ButtonStyle } from /examples/components/Button;
+\use { LinkStyle } from std:text/Link;
 
 // Standard Ambient Typography
 \env font = \Font(size: 12pt);

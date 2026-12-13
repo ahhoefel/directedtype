@@ -6,11 +6,11 @@
 //   - Bottom-anchored footnotes with customizable separator rule
 //   - Collision-avoiding outer-margin Tufte sidenotes
 
-\use "components/Align.dt"
-\use "components/layout/VStackStretch.dt"
+\use /Align
+\use /layout/VStackStretch
 
 // Pure metadata payload deposited into `chapter_meta` (\PageValue) at each chapter start.
-\Component ChapterMeta(
+\export \Component ChapterMeta(
     title: String,
     number: String = ""
 ) {}
@@ -19,7 +19,7 @@
 // 1. Advances to a recto (odd) page by default (`break_before: Break.Recto`).
 // 2. Deposits `\ChapterMeta` into `env chapter_meta` on the opener page.
 // 3. Keeps label + title glued to the first opening block (`keep_with_next: true`).
-\Component Chapter(
+\export \Component Chapter(
     title: String,
     number: String = "",
     unnumbered: Boolean = false,
@@ -79,7 +79,7 @@
 }
 
 // Breakable numbered level-1 heading container (`keep_with_next: true` prevents orphaned titles).
-\Component H1(
+\export \Component H1(
     title: String,
     number: String = "",
     unnumbered: Boolean = false,
@@ -124,7 +124,7 @@
 }
 
 // Breakable numbered level-2 subheading container.
-\Component H2(
+\export \Component H2(
     title: String,
     number: String = "",
     unnumbered: Boolean = false,
@@ -169,7 +169,7 @@
 }
 
 // Breakable level-3 subheading container.
-\Component H3(
+\export \Component H3(
     title: String,
     number: String = "",
     unnumbered: Boolean = false,
@@ -214,7 +214,7 @@
 }
 
 // Atomic numbered figure container keeping artwork glued to its caption.
-\Component Figure(
+\export \Component Figure(
     caption: String = "",
     number: String = "",
     unnumbered: Boolean = false,
@@ -260,7 +260,7 @@
 }
 
 // Atomic footnote entry collected at the bottom of the page where its anchor landed.
-\Component FootnoteEntry(
+\export \Component FootnoteEntry(
     marker: String = "*",
     env font: Font,
     x: Distance = parent.left,
@@ -301,7 +301,7 @@
 // Inline footnote callout (`\InlineBox`):
 // Renders the raised superscript marker inline on the text line and deposits `\FootnoteEntry`
 // into `env footnotes` (\PageList) for the page containing that line.
-\InlineBox Footnote(
+\export \InlineBox Footnote(
     marker: String = "*",
     unnumbered: Boolean = false,
     env font: Font,
@@ -332,7 +332,7 @@
 // Margin sidenote entry deposited into `sidenotes` (\PageList).
 // Exposes `target_y` so `\SidenoteColumn` aligns the first baseline to the prose callout
 // while pushing overlapping notes downward in single-pass order.
-\Component SidenoteEntry(
+\export \Component SidenoteEntry(
     anchor_y: Distance,
     marker: String = "",
     env font: Font,
@@ -373,7 +373,7 @@
 
 // Inline sidenote callout (`\InlineBox`):
 // Passes its positioned page-local `baseline` to `\SidenoteEntry(anchor_y: baseline)`.
-\InlineBox Sidenote(
+\export \InlineBox Sidenote(
     marker: String = "",
     unnumbered: Boolean = false,
     env font: Font,
@@ -403,7 +403,7 @@
 
 // Collision-avoiding margin column for `\Collect(from: sidenotes[page])`.
 // Each child starts at its desired `self.target_y`, clamped below `y` and `prev.bottom + gap`.
-\Component SidenoteColumn(
+\export \Component SidenoteColumn(
     x: Distance,
     y: Distance,
     width: Distance,
@@ -423,7 +423,7 @@
 
 // Book page template with two-sided mirrored margins, running header roll-forward,
 // chapter-opener header suppression, customizable footnote rule, and margin sidenotes.
-\Component BookPage(
+\export \Component BookPage(
     width: Distance = 8.5in,
     height: Distance = 11in,
     x: Distance = page.left,
@@ -570,7 +570,7 @@
 }
 
 // Top-level Book component packaging `BookPage` and buckets into `\PagedFlow`.
-\Component Book(
+\export \Component Book(
     title: String = "",
     two_sided: Boolean = true,
     reset_footnotes_per_chapter: Boolean = false,

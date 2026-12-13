@@ -1,6 +1,7 @@
 use crate::ast::{
-    AliasBinding, AssertDirective, ComponentDef, EnumDef, EnvBinding, Expr, Ident, LetBinding, LetValue, Literal,
-    ParamDef, StateBinding, TypeRef, UseDeclaration, UseItem,
+    AliasBinding, AssertDirective, ComponentDef, EnumDef, EnvBinding, Expr, Ident, LetBinding,
+    LetValue, Literal, ModulePath, ModuleRoot, ParamDef, StateBinding, TypeRef, UseDeclaration,
+    UseItem, Visibility,
 };
 use crate::error::ParseError;
 use crate::parser::cursor::{ParserCursor, SlotMode};
@@ -143,6 +144,7 @@ pub fn parse_component_def(cursor: &mut ParserCursor<'_>) -> Result<ComponentDef
     let span = slash_span.merge(comp_span).merge(slot.span);
 
     Ok(ComponentDef {
+        visibility: Visibility::Internal,
         kind,
         name,
         params,
@@ -212,6 +214,7 @@ pub fn parse_let_binding(cursor: &mut ParserCursor<'_>) -> Result<LetBinding, Pa
 
     let span = start_span.merge(end_span);
     Ok(LetBinding {
+        visibility: Visibility::Internal,
         name,
         type_annotation,
         value,
@@ -261,6 +264,7 @@ pub fn parse_env_binding(cursor: &mut ParserCursor<'_>) -> Result<EnvBinding, Pa
 
     let span = start_span.merge(end_span);
     Ok(EnvBinding {
+        visibility: Visibility::Internal,
         name,
         type_annotation,
         value,
@@ -388,6 +392,7 @@ pub fn parse_state_binding(cursor: &mut ParserCursor<'_>) -> Result<StateBinding
 
     let span = start_span.merge(semi_span);
     Ok(StateBinding {
+        visibility: Visibility::Internal,
         name,
         type_annotation,
         default,
@@ -437,12 +442,256 @@ pub fn parse_assert_directive(cursor: &mut ParserCursor<'_>) -> Result<AssertDir
 
 /// Parses a module use/import declaration:
 /// - Path import: `\use "path" [as Alias];`
-/// - Named import: `\use { item1, item2 as alias2 } from "path";`
+fn token_as_path_word(tok: &Token) -> Option<&str> {
+    match tok {
+        Token::Ident(s) => Some(s.as_str()),
+        Token::Component => Some("Component"),
+        Token::Span => Some("Span"),
+        Token::InlineBox => Some("InlineBox"),
+        Token::BuiltIn => Some("BuiltIn"),
+        Token::Enum => Some("Enum"),
+        Token::Children => Some("Children"),
+        Token::Let => Some("let"),
+        Token::Env => Some("env"),
+        Token::Alias => Some("alias"),
+        Token::State => Some("state"),
+        Token::Use => Some("use"),
+        Token::Assert => Some("assert"),
+        Token::As => Some("as"),
+        Token::True => Some("true"),
+        Token::False => Some("false"),
+        _ => None,
+    }
+}
+
+/// Parses a single unquoted path segment (`[A-Za-z_][A-Za-z0-9_-]*`), allowing contiguous `-`
+/// joins such as `my-theme` or `card-v2`.
+fn parse_path_segment(cursor: &mut ParserCursor<'_>) -> Result<(String, Span), ParseError> {
+    let Some((first_tok, first_span)) = cursor.next_token()? else {
+        return Err(ParseError::UnexpectedEof {
+            expected: "module path segment".to_string(),
+            span: cursor.empty_span(cursor.pos()),
+        });
+    };
+
+    if matches!(first_tok, Token::Dot) {
+        return Err(ParseError::Custom {
+            message: "Relative path segments ('.', '..') are not allowed in import paths; use package-rooted paths starting with '/' or '<pkg>:'".to_string(),
+            span: first_span,
+        });
+    }
+
+    if matches!(first_tok, Token::Slash) {
+        return Err(ParseError::Custom {
+            message: "Empty segment ('//') is not allowed in import paths".to_string(),
+            span: first_span,
+        });
+    }
+
+    let Some(word) = token_as_path_word(&first_tok) else {
+        return Err(ParseError::UnexpectedToken {
+            expected: "module path segment".to_string(),
+            found: first_tok.to_string(),
+            span: first_span,
+        });
+    };
+
+    let mut segment = word.to_string();
+    let mut span = first_span;
+
+    // Allow contiguous hyphenated parts (e.g. `acme-ui`, `dark-mode-2`) with zero whitespace
+    while let Some((Token::Minus, minus_span)) = cursor.peek_token()?.cloned() {
+        if minus_span.start != span.end {
+            break;
+        }
+        cursor.next_token()?;
+        segment.push('-');
+        span = span.merge(minus_span);
+
+        if let Some((next_tok, next_span)) = cursor.peek_token()?.cloned() {
+            if next_span.start == span.end {
+                if let Some(w) = token_as_path_word(&next_tok) {
+                    cursor.next_token()?;
+                    segment.push_str(w);
+                    span = span.merge(next_span);
+                    continue;
+                } else if let Token::Integer(n) = next_tok {
+                    cursor.next_token()?;
+                    segment.push_str(&n.to_string());
+                    span = span.merge(next_span);
+                    continue;
+                } else if let Token::Dimension((n, u)) = next_tok {
+                    cursor.next_token()?;
+                    if n.fract() == 0.0 {
+                        segment.push_str(&format!("{}{}", n as i64, u));
+                    } else {
+                        segment.push_str(&format!("{}{}", n, u));
+                    }
+                    span = span.merge(next_span);
+                    continue;
+                }
+            }
+        }
+        break;
+    }
+
+    Ok((segment, span))
+}
+
+/// Parses an unquoted package-rooted module path:
+/// - Current package: `/path/to/File` (or `/path/to/bundle.wasm`)
+/// - External package: `pkg:path/to/File` (e.g. `std:layout/VStack`, `material:Button`)
+pub fn parse_module_path(cursor: &mut ParserCursor<'_>) -> Result<ModulePath, ParseError> {
+    let Some((peek_tok, peek_span)) = cursor.peek_token()?.cloned() else {
+        return Err(ParseError::UnexpectedEof {
+            expected: "package-rooted module path ('/...' or '<pkg>:...')".to_string(),
+            span: cursor.empty_span(cursor.pos()),
+        });
+    };
+
+    match peek_tok {
+        Token::String(raw) => {
+            return Err(ParseError::Custom {
+                message: format!(
+                    "Quoted import paths are no longer supported (found \"{}\"); use unquoted package-rooted paths such as 'std:layout/VStack' or '/theme/default'",
+                    raw
+                ),
+                span: peek_span,
+            });
+        }
+        Token::Dot => {
+            return Err(ParseError::Custom {
+                message: "Relative import paths ('./', '../') are not supported; use package-rooted paths starting with '/' or '<pkg>:'".to_string(),
+                span: peek_span,
+            });
+        }
+        _ => {}
+    }
+
+    let (root, start_span) = if matches!(peek_tok, Token::Slash) {
+        let slash_span = cursor.consume_token(&Token::Slash)?;
+        (ModuleRoot::CurrentPackage, slash_span)
+    } else {
+        let (pkg_name, pkg_span) = parse_path_segment(cursor)?;
+        if !crate::package::is_valid_package_name(&pkg_name) {
+            return Err(ParseError::Custom {
+                message: format!(
+                    "Invalid package name '{}' in import path: package names must match [a-z][a-z0-9_-]* (or prefix with '/' for current package)",
+                    pkg_name
+                ),
+                span: pkg_span,
+            });
+        }
+        match cursor.peek_token()?.cloned() {
+            Some((Token::Colon, colon_span)) => {
+                cursor.consume_token(&Token::Colon)?;
+                if let Some((Token::Slash, slash_span)) = cursor.peek_token()?.cloned() {
+                    return Err(ParseError::Custom {
+                        message: format!(
+                            "Do not place '/' after ':'; write '{}:...' instead of '{}:/...'",
+                            pkg_name, pkg_name
+                        ),
+                        span: colon_span.merge(slash_span),
+                    });
+                }
+                (ModuleRoot::Package(pkg_name), pkg_span)
+            }
+            Some((Token::Slash, slash_span)) => {
+                return Err(ParseError::Custom {
+                    message: format!(
+                        "Missing package prefix or leading '/': write '/{}/...' for the current package or '{}:...' for an external package",
+                        pkg_name, pkg_name
+                    ),
+                    span: pkg_span.merge(slash_span),
+                });
+            }
+            Some((other, other_span)) => {
+                return Err(ParseError::UnexpectedToken {
+                    expected: "':' after package name (or leading '/' for current package)".to_string(),
+                    found: other.to_string(),
+                    span: other_span,
+                });
+            }
+            None => {
+                return Err(ParseError::UnexpectedEof {
+                    expected: "':' after package name (or leading '/' for current package)".to_string(),
+                    span: pkg_span,
+                });
+            }
+        }
+    };
+
+    let mut segments = Vec::new();
+    let (first_seg, mut end_span) = parse_path_segment(cursor)?;
+    segments.push(first_seg);
+
+    while let Some((Token::Slash, slash_span)) = cursor.peek_token()?.cloned() {
+        cursor.consume_token(&Token::Slash)?;
+        if cursor.peek_token()?.is_none()
+            || matches!(
+                cursor.peek_token()?,
+                Some((Token::Semicolon | Token::As | Token::Backslash | Token::RBrace, _))
+            )
+        {
+            return Err(ParseError::Custom {
+                message: "Import path cannot end with '/'".to_string(),
+                span: slash_span,
+            });
+        }
+        let (seg, seg_span) = parse_path_segment(cursor)?;
+        segments.push(seg);
+        end_span = seg_span;
+    }
+
+    // Check for file extensions: reject `.dt`, allow `.wasm` for document-level WASM bundles
+    let mut is_wasm = false;
+    if let Some((Token::Dot, dot_span)) = cursor.peek_token()?.cloned() {
+        if dot_span.start == end_span.end {
+            cursor.consume_token(&Token::Dot)?;
+            if let Some((ext_tok, ext_span)) = cursor.next_token()? {
+                let ext = token_as_path_word(&ext_tok).unwrap_or("");
+                if ext == "wasm" {
+                    is_wasm = true;
+                    end_span = ext_span;
+                } else if ext == "dt" {
+                    return Err(ParseError::Custom {
+                        message: "Import paths must omit the '.dt' file extension".to_string(),
+                        span: dot_span.merge(ext_span),
+                    });
+                } else {
+                    return Err(ParseError::Custom {
+                        message: format!(
+                            "Unexpected file extension '.{}' in import path (DirectedType module imports omit '.dt')",
+                            ext
+                        ),
+                        span: dot_span.merge(ext_span),
+                    });
+                }
+            } else {
+                return Err(ParseError::Custom {
+                    message: "Unexpected trailing '.' in import path".to_string(),
+                    span: dot_span,
+                });
+            }
+        }
+    }
+
+    Ok(ModulePath {
+        root,
+        segments,
+        is_wasm,
+        span: start_span.merge(end_span),
+    })
+}
+
+/// Parses a module import declaration:
+/// - Form 1 (primary symbol matching file stem): `\use std:layout/VStack [as Row];`
+/// - Form 2 (explicit named symbols): `\use { item1, item2 as alias2 } from /theme/default;`
 pub fn parse_use_declaration(cursor: &mut ParserCursor<'_>) -> Result<UseDeclaration, ParseError> {
     let bs_span = cursor.consume_token(&Token::Backslash)?;
     cursor.consume_token(&Token::Use)?;
 
-    // Check if this is a named import: `\use { ... } from "path"`
+    // Check if this is Form 2: `\use { ... } from <ModulePath>`
     if let Some((Token::LBrace, _)) = cursor.peek_token()? {
         cursor.consume_token(&Token::LBrace)?;
         let mut items = Vec::new();
@@ -505,54 +754,31 @@ pub fn parse_use_declaration(cursor: &mut ParserCursor<'_>) -> Result<UseDeclara
             }
         }
 
-        // Expect path string
-        let (path, path_span) = match cursor.next_token()? {
-            Some((Token::String(s), span)) => (s, span),
-            Some((tok, span)) => {
-                return Err(ParseError::UnexpectedToken {
-                    expected: "string literal file path after 'from'".to_string(),
-                    found: tok.to_string(),
-                    span,
-                });
-            }
-            None => {
-                return Err(ParseError::UnexpectedEof {
-                    expected: "string literal file path after 'from'".to_string(),
-                    span: cursor.empty_span(cursor.pos()),
-                });
-            }
-        };
+        let module_path = parse_module_path(cursor)?;
+        if module_path.is_wasm {
+            return Err(ParseError::Custom {
+                message: "Cannot use named symbol imports '{ ... } from' with a '.wasm' bundle"
+                    .to_string(),
+                span: module_path.span,
+            });
+        }
 
         let semi_span = if let Some((Token::Semicolon, _)) = cursor.peek_token()? {
             cursor.consume_token(&Token::Semicolon)?
         } else {
-            path_span
+            module_path.span
         };
 
         let span = bs_span.merge(semi_span);
         Ok(UseDeclaration {
-            path,
+            module_path,
             alias: None,
             items,
             span,
         })
     } else {
-        let (path, path_span) = match cursor.next_token()? {
-            Some((Token::String(s), span)) => (s, span),
-            Some((tok, span)) => {
-                return Err(ParseError::UnexpectedToken {
-                    expected: "string literal file path or '{' after '\\use'".to_string(),
-                    found: tok.to_string(),
-                    span,
-                });
-            }
-            None => {
-                return Err(ParseError::UnexpectedEof {
-                    expected: "string literal file path or '{' after '\\use'".to_string(),
-                    span: cursor.empty_span(cursor.pos()),
-                });
-            }
-        };
+        // Form 1: `\use <ModulePath> [as Alias][;]`
+        let module_path = parse_module_path(cursor)?;
 
         let alias = if let Some((Token::As, _)) = cursor.peek_token()? {
             cursor.consume_token(&Token::As)?;
@@ -581,12 +807,12 @@ pub fn parse_use_declaration(cursor: &mut ParserCursor<'_>) -> Result<UseDeclara
         } else if let Some(a) = &alias {
             a.span
         } else {
-            path_span
+            module_path.span
         };
 
         let span = bs_span.merge(semi_span);
         Ok(UseDeclaration {
-            path,
+            module_path,
             alias,
             items: Vec::new(),
             span,
@@ -629,6 +855,7 @@ pub fn parse_enum_def(cursor: &mut ParserCursor<'_>) -> Result<EnumDef, ParseErr
 
     let span = slash_span.merge(end_span);
     Ok(EnumDef {
+        visibility: Visibility::Internal,
         name,
         variants,
         span,

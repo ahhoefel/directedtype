@@ -5,15 +5,15 @@
 // and standalone, `label: String`, or child text overloads.
 // Reference: https://github.com/mui/material-ui/tree/master/packages/mui-material/src/Switch
 
-\use "components/material/Palette.dt"
+\use { MaterialColor } from /Palette
 
-\Enum SwitchSize {
+\export \Enum SwitchSize {
     Small,
     Medium,
 }
 
 // 1. Switch with `label` prop (`\Switch(label: "Wi-Fi", checked: true)`)
-\Component Switch(
+\export \Component Switch(
     label: String,
     env font: Font = \Font(size: 16px),
     checked: Boolean = false,
@@ -227,7 +227,7 @@
 }
 
 // 2. Standalone Switch or Switch with child text content (`\Switch(checked: true)` or `\Switch(checked: true) { Wi-Fi }`)
-\Component Switch(
+\export \Component Switch(
     env font: Font = \Font(size: 16px),
     checked: Boolean = false,
     disabled: Boolean = false,

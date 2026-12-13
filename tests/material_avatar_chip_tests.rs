@@ -11,8 +11,8 @@ use std::sync::Arc;
 #[test]
 fn test_material_avatar_variants_sizes_and_overloads() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Avatar.dt"
+    \use { material_primary, material_success, material_error, material_info, material_warning } from material:Palette
+    \use { AvatarVariant, Avatar } from material:Avatar
 
     \Avatar("av_default"; x: 10px, y: 10px) { H }
     \Avatar("av_label"; label: "N", bg: material_primary.main, x: 60px, y: 10px)
@@ -138,8 +138,8 @@ fn test_material_avatar_variants_sizes_and_overloads() {
 #[test]
 fn test_material_chip_variants_sizes_colors_and_avatars() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Chip.dt"
+    \use { MaterialColor } from material:Palette
+    \use { ChipVariant, ChipSize, Chip } from material:Chip
 
     \Chip("chip_default"; x: 10px, y: 10px) { Default Filled }
     \Chip("chip_outlined"; variant: ChipVariant.Outlined, x: 10px, y: 50px) { Default Outlined }
@@ -292,8 +292,8 @@ fn test_material_chip_clickable_vs_static_and_disabled_interactions() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Chip.dt"
+    \use { MaterialColor } from material:Palette
+    \use material:Chip
 
     \Component HostApp {
         \Chip("static_chip"; color: MaterialColor.Primary, x: 10px, y: 10px) {
@@ -497,9 +497,9 @@ fn test_component_level_focus_and_click_on_buttons_and_chips() {
     }
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Button.dt"
-    \use "components/material/Chip.dt"
+    \use { MaterialColor, ColorChannel, material_primary, material_secondary, material_success, material_error, material_info, material_warning, material_inherit, material_disabled_text, material_disabled_bg, material_disabled_border, material_text_primary, material_text_secondary, material_text_disabled } from material:Palette
+    \use material:Button
+    \use material:Chip
 
     \Component HostApp {
         \Button("btn_enabled"; x: 20px, y: 20px, on_click: on_activate) { Enabled Button }

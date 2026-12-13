@@ -12,10 +12,10 @@ use std::sync::Arc;
 #[test]
 fn test_material_appbar_and_toolbar_geometry_variants_colors_and_actions() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Button.dt"
-    \use "components/material/Typography.dt"
-    \use "components/material/AppBar.dt"
+    \use { MaterialColor } from material:Palette
+    \use { ButtonVariant, ButtonSize, Button } from material:Button
+    \use { H6 } from material:Typography
+    \use { AppBarVariant, ToolbarVariant, AppBar, Toolbar } from material:AppBar
 
     // 1. Primary Regular AppBar (64px height, square: true -> radius 0, elevation 4)
     \AppBar("ab_primary"; x: 20px, y: 20px, width: 600px, color: MaterialColor.Primary) {
@@ -172,8 +172,8 @@ fn test_material_appbar_and_toolbar_geometry_variants_colors_and_actions() {
 #[test]
 fn test_material_tabs_and_tab_geometry_variants_orientations_and_icons() {
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Tabs.dt"
+    \use { MaterialColor, ColorChannel, material_primary, material_secondary, material_success, material_error, material_info, material_warning, material_inherit, material_disabled_text, material_disabled_bg, material_disabled_border, material_text_primary, material_text_secondary, material_text_disabled } from material:Palette
+    \use { TabsVariant, TabsOrientation, TabIconPosition, Tabs, Tab } from material:Tabs
 
     // 1. Standard Horizontal Tabs (400px width, value: 0)
     \Tabs("tabs_std"; x: 10px, y: 10px, width: 400px, value: 0, divider: true) {
@@ -372,7 +372,7 @@ fn test_material_tabs_interactive_selection_callbacks_controlled_and_disabled() 
     }
 
     let input = r#"
-    \use "components/material/Tabs.dt"
+    \use { Tabs, Tab } from material:Tabs
 
     \Component TestHost {
         \Tabs("tabs_uncontrolled"; x: 10px, y: 10px, width: 400px, value: 0, on_change: on_tab_change) {
@@ -646,10 +646,10 @@ fn test_viewer_focus_and_keyboard_activation_on_tabs_and_appbar() {
     use directedtype::render::{ViewerApp, ViewerConfig};
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/Button.dt"
-    \use "components/material/AppBar.dt"
-    \use "components/material/Tabs.dt"
+    \use { MaterialColor } from material:Palette
+    \use material:Button
+    \use { ToolbarVariant, AppBar, Toolbar } from material:AppBar
+    \use { Tabs, Tab } from material:Tabs
 
     \AppBar("appbar"; x: 10px, y: 10px, width: 500px, color: MaterialColor.Primary) {
         \Toolbar("toolbar"; variant: ToolbarVariant.Dense, title: "Dashboard") {
@@ -771,9 +771,9 @@ fn test_material_appbar_and_tabs_headless_render_pixels() {
     use directedtype::render::scene::SceneOptions;
 
     let input = r#"
-    \use "components/material/Palette.dt"
-    \use "components/material/AppBar.dt"
-    \use "components/material/Tabs.dt"
+    \use { MaterialColor } from material:Palette
+    \use { AppBar, Toolbar } from material:AppBar
+    \use { TabsVariant, Tabs, Tab } from material:Tabs
 
     \Rect(x: 0px, y: 0px, width: 320px, height: 180px, color: #ffffff)
 

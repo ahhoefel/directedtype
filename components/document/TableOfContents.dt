@@ -2,11 +2,11 @@
 // Automatic table of contents populated prior to layout by `TableOfContents::on_prepare`,
 // binding clickable internal `\Link(to: target)` entries with converging forward `.page` numbers.
 
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/HDivider.dt"
-\use "components/text/Link.dt"
+\use /layout/VStackStretch
+\use /layout/HDivider
+\use /text/Link
 
-\Component TocEntry(
+\export \Component TocEntry(
     number: String = "",
     title: String,
     level: Integer = 1,
@@ -58,7 +58,7 @@
     \alias bottom: Distance = y + height;
 }
 
-\Component TableOfContents(
+\export \Component TableOfContents(
     title: String = "Table of Contents",
     max_depth: Integer = 2,
     x: Distance = parent.left,

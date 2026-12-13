@@ -2,11 +2,11 @@
 // Verbatim 1866 Macmillan text, line breaks, page breaks, Caterpillar header (#15 p. 59),
 // 4 consecutive Father William plates + verse (#16 p. 63, #18 p. 64, #17 p. 65, #19 p. 66), and 5-4-5 asterism (p. 69).
 
-\use "components/Align.dt"
-\use "components/layout/Spacer.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:layout/Spacer
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { LongDash, TopPlate, Asterism, PoemBlock, VerseLine, AliceChapter } from /examples/alice/AliceStyle
 
 \Component ChapterFive(
     x: Distance = parent.left,

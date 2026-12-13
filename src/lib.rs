@@ -10,6 +10,7 @@ pub mod error;
 pub mod inspector;
 pub mod interaction;
 pub mod lexer;
+pub mod package;
 pub mod parser;
 #[cfg(feature = "pdf")]
 pub mod pdf;

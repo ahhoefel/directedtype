@@ -2,10 +2,10 @@
 // Verbatim 1866 Macmillan text, line breaks, page breaks. Starts on Verso (p. 130).
 // Includes Duchess's Chin wrap (#32 p. 132), Sleeping Gryphon (#33 p. 138), and Mock Turtle's School (#34 p. 141).
 
-\use "components/Align.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { TopPlate, WrapLeftStack, FlushPara, JustifyAllPara, TightPara, AliceChapter } from /examples/alice/AliceStyle
 
 \Component ChapterNine(
     x: Distance = parent.left,

@@ -1,10 +1,10 @@
-\Enum BulletType {
+\export \Enum BulletType {
     Bullet,
     Number,
     Roman,
 }
 
-\Component List(
+\export \Component List(
     x: Distance,
     y: Distance,
     width: Distance,
@@ -29,7 +29,7 @@
     \alias height = sum(children.height) + max(0, children.len - 1) * gap;
 }
 
-\Component Item(
+\export \Component Item(
     x: Distance,
     y: Distance,
     width: Distance,

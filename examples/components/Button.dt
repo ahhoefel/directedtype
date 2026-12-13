@@ -1,6 +1,6 @@
 // DirectedType Example Component Kit: Button
 // High-performance declarative button styled by a ButtonStyle bundle or a ButtonVariant enum.
-\use "components/layout/Center.dt"
+\use std:layout/Center
 
 // Standard visual variant enum for Button components.
 \Enum ButtonVariant {

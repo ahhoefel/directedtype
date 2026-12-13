@@ -172,8 +172,9 @@ fn test_enum_import_and_aliased_import() {
     }
 
     let mut files = HashMap::new();
+    files.insert(PathBuf::from("dt.toml"), String::new());
     files.insert(
-        PathBuf::from("types/align.dt"),
+        PathBuf::from("types/Align.dt"),
         r#"
         \Enum Align {
             Start,
@@ -185,8 +186,8 @@ fn test_enum_import_and_aliased_import() {
     );
 
     let main_src = r#"
-    \use "types/align.dt"
-    \use "types/align.dt" as Layout
+    \use /types/Align
+    \use /types/Align as Layout
 
     \Component Card(align: Align = Align.Start, sub_align: Layout = Layout.Middle) {
         \let is_middle = sub_align == Layout.Middle;

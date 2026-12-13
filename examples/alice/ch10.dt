@@ -2,11 +2,11 @@
 // Verbatim 1866 Macmillan text, line breaks, page breaks, Lobster-Quadrille Dance (#35 p. 150),
 // "Will you walk a little faster?" (pp. 151–152), Lobster wrap + verse (#36 p. 157), and "Beautiful Soup" (pp. 160–161).
 
-\use "components/Align.dt"
-\use "components/layout/Spacer.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:layout/Spacer
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { TopPlate, WrapLeftStack, FlushPara, JustifyAllPara, PoemBlock, VerseLine, AliceChapter } from /examples/alice/AliceStyle
 
 \Component ChapterTen(
     x: Distance = parent.left,

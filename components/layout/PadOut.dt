@@ -3,7 +3,7 @@
 // 1D overloads also support top-down pass-through on the unpadded axis when `width` or `height` is supplied.
 
 // 1. 2D Uniform Outward Padding
-\Component PadOut(
+\export \Component PadOut(
     padding: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top
@@ -20,7 +20,7 @@
 }
 
 // 2. 2D Asymmetric Outward Padding
-\Component PadOut(
+\export \Component PadOut(
     padding_x: Distance,
     padding_y: Distance,
     x: Distance = parent.left,
@@ -38,7 +38,7 @@
 }
 
 // 3. 1D Horizontal Outward Padding (vertical is child's height)
-\Component PadOut(
+\export \Component PadOut(
     padding_x: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top
@@ -55,7 +55,7 @@
 }
 
 // 4. 1D Horizontal Outward Padding with top-down height pass-through
-\Component PadOut(
+\export \Component PadOut(
     padding_x: Distance,
     height: Distance,
     x: Distance = parent.left,
@@ -73,7 +73,7 @@
 }
 
 // 5. 1D Vertical Outward Padding (horizontal is child's width)
-\Component PadOut(
+\export \Component PadOut(
     padding_y: Distance,
     x: Distance = parent.left,
     y: Distance = parent.top
@@ -90,7 +90,7 @@
 }
 
 // 6. 1D Vertical Outward Padding with top-down width pass-through
-\Component PadOut(
+\export \Component PadOut(
     padding_y: Distance,
     width: Distance,
     x: Distance = parent.left,

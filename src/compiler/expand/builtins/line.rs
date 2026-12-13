@@ -73,6 +73,7 @@ impl BuiltinPrimitive for LinePrimitive {
         span: Span,
     ) {
         enums.entry("LineCap".to_string()).or_insert_with(|| EnumDef {
+            visibility: crate::ast::Visibility::Export,
             name: Ident::new("LineCap", span),
             variants: vec![
                 Ident::new("Butt", span),

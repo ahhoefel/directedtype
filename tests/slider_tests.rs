@@ -43,7 +43,7 @@ impl EqualizerCompanion {
 #[test]
 fn test_slider_component_drag_and_callback() {
     let input = r#"
-    \use "examples/components/Slider.dt"
+    \use /examples/components/Slider
 
     \Component Equalizer() {
         \state bass: Float = 20;

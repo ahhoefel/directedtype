@@ -2,10 +2,10 @@
 // Verbatim 1866 Macmillan text, line breaks, page breaks, side-wrapped opener (#5),
 // stepped foot-address (p. 16), top plates (#6 p. 18, #7 p. 23), crocodile poem (p. 20), and mid plate (#8 p. 26).
 
-\use "components/Align.dt"
-\use "components/layout/Spacer.dt"
-\use "components/text/Italic.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:layout/Spacer
+\use std:text/Italic
+\use { LongDash, TopPlate, MidPlate, FlushPara, JustifyAllPara, TightPara, PoemBlock, VerseLine, ChapterSideOpener, AliceChapter } from /examples/alice/AliceStyle
 
 \Component ChapterTwo(
     x: Distance = parent.left,

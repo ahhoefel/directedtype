@@ -1,15 +1,15 @@
 // DirectedType Standard Component Library Demo: Slider & Callbacks
 // Showcases hardware pointer capture, smooth dragging, and strongly-typed callbacks.
 
-\use "../components/layout/PadOut.dt"
-\use "../components/layout/HCenterUp.dt"
-\use "../components/layout/VStack.dt"
-\use "../components/layout/HStack.dt"
-\use "examples/components/Card.dt"
-\use "examples/components/Slider.dt"
-\use "../components/layout/HDivider.dt"
-\use "../components/layout/Spacer.dt"
-\use "../theme/default.dt"
+\use std:layout/PadOut
+\use std:layout/HCenterUp
+\use std:layout/VStack
+\use std:layout/HStack
+\use /examples/components/Card
+\use /examples/components/Slider
+\use std:layout/HDivider
+\use std:layout/Spacer
+\use { font, card_dark } from /theme/default
 
 \Window(title: "Studio Audio Mixer")
 

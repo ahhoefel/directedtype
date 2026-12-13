@@ -477,6 +477,8 @@ pub struct ExpandedDocument {
     pub window_ports: HashMap<String, Expr>,
     pub window_port_types: HashMap<String, String>,
     pub window_state_vars: HashMap<String, Option<String>>,
+    /// True when the document declared an explicit top-level `\Window(...)`.
+    pub has_window_decl: bool,
     pub page_ports: HashMap<String, Expr>,
     pub page_template_component: Option<String>,
     pub page_template_private_ports: HashSet<String>,
@@ -518,6 +520,7 @@ impl ExpandedDocument {
             window_ports: HashMap::new(),
             window_port_types: HashMap::new(),
             window_state_vars: HashMap::new(),
+            has_window_decl: false,
             page_ports: HashMap::new(),
             page_template_component: None,
             page_template_private_ports: HashSet::new(),
@@ -547,6 +550,14 @@ impl ExpandedDocument {
             active_expand_guard: GuardId::UNCONDITIONAL,
             keyed_state_hosts: HashMap::new(),
         }
+    }
+
+    /// Returns true if the document declared `\Window(private: true)`.
+    pub fn is_private_window(&self) -> bool {
+        matches!(
+            self.window_ports.get("private"),
+            Some(Expr::Literal(crate::ast::Literal::Bool(true, _)))
+        )
     }
 
     /// Checks whether two guards can be simultaneously active (no conflicting arm choice on the

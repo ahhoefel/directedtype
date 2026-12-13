@@ -7,7 +7,7 @@ use std::path::Path;
 #[test]
 fn test_hcenter_fluid_in_window() {
     let input = r#"
-    \use "components/layout/HCenter.dt"
+    \use std:layout/HCenter
 
     \HCenter {
         \Rect(width: 400px, height: 100px, color: #3b82f6)
@@ -44,7 +44,7 @@ fn test_hcenter_fluid_in_window() {
 #[test]
 fn test_hcenter_explicit_parameters() {
     let input = r#"
-    \use "components/layout/HCenter.dt"
+    \use std:layout/HCenter
 
     \HCenter(width: 500px, x: 50px, y: 30px) {
         \Rect(width: 300px, height: 80px, color: #3b82f6)
@@ -78,7 +78,7 @@ fn test_hcenter_explicit_parameters() {
 #[test]
 fn test_hcenter_assertion_rejects_multiple_children() {
     let input = r#"
-    \use "components/layout/HCenter.dt"
+    \use std:layout/HCenter
 
     \HCenter {
         \Rect(width: 100px, height: 50px, color: #ff0000)
@@ -108,7 +108,7 @@ fn test_hcenter_assertion_rejects_multiple_children() {
 #[test]
 fn test_vcenter_fluid_in_window() {
     let input = r#"
-    \use "components/layout/VCenter.dt"
+    \use std:layout/VCenter
 
     \VCenter {
         \Rect(width: 200px, height: 100px, color: #10b981)
@@ -145,7 +145,7 @@ fn test_vcenter_fluid_in_window() {
 #[test]
 fn test_vcenter_explicit_parameters() {
     let input = r#"
-    \use "components/layout/VCenter.dt"
+    \use std:layout/VCenter
 
     \VCenter(height: 400px, x: 40px, y: 50px) {
         \Rect(width: 150px, height: 100px, color: #10b981)
@@ -179,7 +179,7 @@ fn test_vcenter_explicit_parameters() {
 #[test]
 fn test_vcenter_assertion_rejects_multiple_children() {
     let input = r#"
-    \use "components/layout/VCenter.dt"
+    \use std:layout/VCenter
 
     \VCenter {
         \Rect(width: 100px, height: 50px, color: #ff0000)
@@ -209,7 +209,7 @@ fn test_vcenter_assertion_rejects_multiple_children() {
 #[test]
 fn test_vcenter_assertion_rejects_zero_children() {
     let input = r#"
-    \use "components/layout/VCenter.dt"
+    \use std:layout/VCenter
 
     \VCenter {}
     "#;
@@ -236,8 +236,8 @@ fn test_vcenter_assertion_rejects_zero_children() {
 #[test]
 fn test_nesting_vcenter_and_hcenter() {
     let input_v_then_h = r#"
-    \use "components/layout/VCenter.dt"
-    \use "components/layout/HCenterUp.dt"
+    \use std:layout/VCenter
+    \use std:layout/HCenterUp
 
     \VCenter {
         \HCenterUp {
@@ -274,8 +274,8 @@ fn test_nesting_vcenter_and_hcenter() {
     assert_eq!(rect.rect.height, 200.0);
 
     let input_h_then_v = r#"
-    \use "components/layout/HCenter.dt"
-    \use "components/layout/VCenterUp.dt"
+    \use std:layout/HCenter
+    \use std:layout/VCenterUp
 
     \HCenter {
         \VCenterUp {
@@ -311,7 +311,7 @@ fn test_nesting_vcenter_and_hcenter() {
 #[test]
 fn test_hcenter_width_capped_by_child_width() {
     let input = r#"
-    \use "components/layout/HCenter.dt"
+    \use std:layout/HCenter
 
     \let center = \HCenter {
         \Rect(width: 480px, height: 100px, color: #3b82f6)
@@ -357,7 +357,7 @@ fn test_hcenter_width_capped_by_child_width() {
 #[test]
 fn test_vcenter_height_capped_by_child_height() {
     let input = r#"
-    \use "components/layout/VCenter.dt"
+    \use std:layout/VCenter
 
     \let center = \VCenter {
         \Rect(width: 200px, height: 500px, color: #10b981)
@@ -403,8 +403,8 @@ fn test_vcenter_height_capped_by_child_height() {
 #[test]
 fn test_hcenter_wrapping_padout_capped_by_child_width() {
     let input = r#"
-    \use "components/layout/PadOut.dt"
-    \use "components/layout/HCenter.dt"
+    \use std:layout/PadOut
+    \use std:layout/HCenter
 
     \let content = \HCenter {
         \PadOut(padding_x: 40px, padding_y: 40px) {
@@ -464,8 +464,8 @@ fn test_hcenter_wrapping_padout_capped_by_child_width() {
 #[test]
 fn test_hcenter_and_vcenter_inside_2d_padin() {
     let input_v = r#"
-    \use "components/layout/PadIn.dt"
-    \use "components/layout/VCenter.dt"
+    \use std:layout/PadIn
+    \use std:layout/VCenter
 
     \PadIn(padding: 20px) {
         \VCenter {
@@ -493,8 +493,8 @@ fn test_hcenter_and_vcenter_inside_2d_padin() {
     assert_eq!(rect_v.rect.y, 250.0);
 
     let input_h = r#"
-    \use "components/layout/PadIn.dt"
-    \use "components/layout/HCenter.dt"
+    \use std:layout/PadIn
+    \use std:layout/HCenter
 
     \PadIn(padding: 20px) {
         \HCenter {
@@ -523,7 +523,7 @@ fn test_hcenter_and_vcenter_inside_2d_padin() {
 #[test]
 fn test_hcenter_y_offset_and_vcenter_x_offset_off_axis_defaults() {
     let input_h = r#"
-    \use "components/layout/HCenter.dt"
+    \use std:layout/HCenter
 
     \HCenter(y: 100px) {
         \Rect(width: 200px, height: 50px, color: #3b82f6)
@@ -548,7 +548,7 @@ fn test_hcenter_y_offset_and_vcenter_x_offset_off_axis_defaults() {
     assert_eq!(hcenter.rect.height, 500.0);
 
     let input_v = r#"
-    \use "components/layout/VCenter.dt"
+    \use std:layout/VCenter
 
     \VCenter(x: 100px) {
         \Rect(width: 50px, height: 200px, color: #10b981)

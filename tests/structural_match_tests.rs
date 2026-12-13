@@ -50,7 +50,7 @@ fn compile_print(src: &str, w: f64, h: f64, is_print: bool) -> Result<CompiledDo
 #[test]
 fn test_window_is_print_and_media_dt() {
     let src = r#"
-    \use "components/Media.dt"
+    \use { WindowClass, Orientation } from std:Media
     \Window(min_width: 320px, min_height: 400px)
 
     \let screen: WindowClass = match {
@@ -193,7 +193,7 @@ fn test_structural_match_syntax_optional_commas_and_let_binding() {
 fn test_non_exhaustive_structural_match_errors_and_unreachable_arm_warning() {
     // Missing Enum variant
     let missing_enum = r#"
-    \use "components/Media.dt"
+    \use { WindowClass } from std:Media
     \let s: WindowClass = WindowClass.Compact;
     \match s {
         WindowClass.Compact => \Rect(x: 0px, y: 0px, width: 50px, height: 50px),
@@ -244,9 +244,9 @@ fn test_non_exhaustive_structural_match_errors_and_unreachable_arm_warning() {
 #[test]
 fn test_responsive_vstack_hstack_direction_flip_and_hit_test() {
     let src = r#"
-    \use "components/Media.dt"
-    \use "components/layout/VStackStretch.dt"
-    \use "components/layout/HStackStretch.dt"
+    \use { WindowClass } from std:Media
+    \use std:layout/VStackStretch
+    \use std:layout/HStackStretch
 
     \Window(min_width: 320px, min_height: 400px)
 
@@ -336,9 +336,9 @@ fn test_responsive_vstack_hstack_direction_flip_and_hit_test() {
 #[test]
 fn test_adaptive_shell_wrapping_children() {
     let src = r#"
-    \use "components/Media.dt"
-    \use "components/layout/VStack.dt"
-    \use "components/layout/HStack.dt"
+    \use { WindowClass } from std:Media
+    \use std:layout/VStack
+    \use std:layout/HStack
 
     \Window(min_width: 320px, min_height: 400px)
 
@@ -399,8 +399,8 @@ fn test_adaptive_shell_wrapping_children() {
 #[test]
 fn test_variable_arity_and_empty_arm_splicing_vstack_and_hstack() {
     let src = r#"
-    \use "components/layout/VStack.dt"
-    \use "components/layout/HStack.dt"
+    \use std:layout/VStack
+    \use std:layout/HStack
 
     \Component Demo() {
         \state show_a: Boolean = false;
@@ -572,8 +572,8 @@ fn test_scc_orthogonality_100_stateful_buttons_zero_scc_regions() {
 fn test_scc_orthogonality_10_direction_flips_plus_100_buttons() {
     let mut src = String::from(
         r#"
-    \use "components/layout/VStackStretch.dt"
-    \use "components/layout/HStackStretch.dt"
+    \use std:layout/VStackStretch
+    \use std:layout/HStackStretch
 
     \Component StatefulBtn(x: Distance, y: Distance) {
         \state pressed: Boolean = false;
@@ -793,7 +793,7 @@ fn test_distant_lexical_scope_cycle_vs_mutual_exclusion() {
     // Expanded => right depends on left (left is 100px)
     // Mutually exclusive — 100% acyclic!
     let mutually_exclusive = r#"
-    \use "components/Media.dt"
+    \use { WindowClass } from std:Media
     \Window(min_width: 320px)
 
     \let screen: WindowClass = match {
@@ -856,7 +856,7 @@ fn test_distant_lexical_scope_cycle_vs_mutual_exclusion() {
 #[test]
 fn test_keyed_app_state_host_persist_while_hidden_and_duplicate_key_error() {
     let src = r#"
-    \use "components/Media.dt"
+    \use { WindowClass } from std:Media
     \Window(min_width: 320px)
 
     \Component Counter(x: Distance = 0px, y: Distance = 0px) {
@@ -957,7 +957,7 @@ fn test_keyed_app_state_host_persist_while_hidden_and_duplicate_key_error() {
 
     // Duplicate key across simultaneously active branches inside a \match must be rejected!
     let dup_key_src = r#"
-    \use "components/Media.dt"
+    \use { WindowClass } from std:Media
     \Window(min_width: 320px)
     \Component Counter(x: Distance = 0px, y: Distance = 0px) {
         \state count: Integer = 0;
@@ -992,7 +992,7 @@ fn test_phase4_assert_per_branch_viewport_domain() {
     // Global min_width is 320px, but Expanded arm only exists for window.width >= 600px.
     // An assert requiring `width >= 580px` inside Expanded MUST PASS!
     let pass_src = r#"
-    \use "components/Media.dt"
+    \use { WindowClass } from std:Media
     \Window(min_width: 320px, min_height: 300px)
 
     \let screen: WindowClass = match {
@@ -1019,7 +1019,7 @@ fn test_phase4_assert_per_branch_viewport_domain() {
 
     // Requiring `e.width >= 700px` inside Expanded MUST FAIL (violated at window.width = 600px -> 580px < 700px).
     let fail_src = r#"
-    \use "components/Media.dt"
+    \use { WindowClass } from std:Media
     \Window(min_width: 320px, min_height: 300px)
 
     \let screen: WindowClass = match {
@@ -1083,7 +1083,7 @@ fn test_keyed_companion_instance_persists_across_match_branches() {
     }
 
     let src = r#"
-    \use "components/Media.dt"
+    \use { WindowClass } from std:Media
     \Window(min_width: 320px)
 
     \Component SharedCounter(x: Distance = 0px, y: Distance = 0px) {
@@ -1182,7 +1182,7 @@ fn test_keyed_companion_instance_persists_across_match_branches() {
 fn test_phase4_assert_ignores_unrelated_stateful_match_buttons() {
     let mut src = String::from(
         r#"
-    \use "components/Media.dt"
+    \use { WindowClass } from std:Media
     \Window(min_width: 320px, min_height: 300px)
 
     \Component MiniBtn(x: Distance, y: Distance) {

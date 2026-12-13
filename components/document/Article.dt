@@ -1,12 +1,12 @@
 // DirectedType Standard Component Library: Article
 // Single-sided article and academic paper layout sharing note primitives from `Book.dt`.
 
-\use "components/Align.dt"
-\use "components/layout/VStackStretch.dt"
-\use { Footnote, FootnoteEntry, Sidenote, SidenoteEntry, SidenoteColumn } from "components/document/Book.dt";
+\use /Align
+\use /layout/VStackStretch
+\use { Footnote, FootnoteEntry, Sidenote, SidenoteEntry, SidenoteColumn } from /document/Book;
 
 // Breakable section heading + body container (`keep_with_next: true` prevents orphaned headings).
-\Component Section(
+\export \Component Section(
     title: String,
     number: String = "",
     env font: Font,
@@ -50,7 +50,7 @@
 }
 
 // Optional flowing article title & byline block (collapses to 0pt height when all fields are empty).
-\Component ArticleHeader(
+\export \Component ArticleHeader(
     title: String = "",
     author: String = "",
     date: String = "",
@@ -112,7 +112,7 @@
 
 // Single-sided article page template with running header on pages 2+, bottom footnotes,
 // optional right-margin sidenotes, and "Page X of Y" footer via post-packing `page.count`.
-\Component ArticlePage(
+\export \Component ArticlePage(
     width: Distance = 8.5in,
     height: Distance = 11in,
     x: Distance = page.left,
@@ -219,7 +219,7 @@
 }
 
 // Top-level Article component packaging `ArticlePage`, header, and buckets into `\PagedFlow`.
-\Component Article(
+\export \Component Article(
     title: String = "",
     author: String = "",
     date: String = "",

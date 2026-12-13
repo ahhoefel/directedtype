@@ -253,6 +253,7 @@ fn test_image_rejects_both_width_and_height_or_missing_xy() {
 #[test]
 fn test_path_type_source_file_anchoring_and_string_rejection() {
     let mut resolver = VirtualResolver::new();
+    resolver.insert("/workspace/dt.toml", "");
     // Brand SVG lives next to BrandHeader.dt (40x40 -> aspect 1.0)
     resolver.insert_bytes(
         "/workspace/components/widgets/brand.svg",
@@ -278,7 +279,7 @@ fn test_path_type_source_file_anchoring_and_string_rejection() {
     );
 
     let app_src = r#"
-    \use "../components/widgets/BrandHeader.dt"
+    \use /components/widgets/BrandHeader
     \let hdr = \BrandHeader(avatar: "alice.png", x: 10px, y: 10px)
     "#;
     let doc = parse_document_with_file(app_src, Path::new("/workspace/pages/profile.dt")).unwrap();
@@ -459,7 +460,7 @@ fn test_svg_physical_units_and_inline_image_component() {
     );
 
     let src = r#"
-    \use "components/text/InlineImage.dt"
+    \use std:text/InlineImage
     \env font = \Font(family: "Arial", size: 20px);
 
     \let phys = \Image(src: "badge.svg", x: 0px, y: 0px)
@@ -500,7 +501,7 @@ fn test_svg_physical_units_and_inline_image_component() {
     // Standalone \InlineImage outside \Text without x and y must fail to compile!
     let bad_inline = parse_document_with_file(
         r#"
-        \use "components/text/InlineImage.dt"
+        \use std:text/InlineImage
         \InlineImage(src: "badge.svg", height: 16px)
         "#,
         Path::new("/app/index.dt"),

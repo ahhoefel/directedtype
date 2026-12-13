@@ -1,21 +1,21 @@
 // Alice's Adventures in Wonderland — Complete 1866 Macmillan Edition
 // Front Matter [i–x] + Chapters I–XII (Book Pages 1–192; 202 PDF pages total)
 
-\use "AliceStyle.dt"
-\use "front_matter.dt"
-\use "ch01.dt"
-\use "ch02.dt"
-\use "ch03.dt"
-\use "ch04.dt"
-\use "ch05.dt"
-\use "ch06.dt"
-\use "ch07.dt"
-\use "ch08.dt"
-\use "ch09.dt"
-\use "ch10.dt"
-\use "ch11.dt"
-\use "ch12.dt"
-\use "end_matter.dt"
+\use { AliceBook } from /examples/alice/AliceStyle
+\use { FrontMatter } from /examples/alice/front_matter
+\use { ChapterOne } from /examples/alice/ch01
+\use { ChapterTwo } from /examples/alice/ch02
+\use { ChapterThree } from /examples/alice/ch03
+\use { ChapterFour } from /examples/alice/ch04
+\use { ChapterFive } from /examples/alice/ch05
+\use { ChapterSix } from /examples/alice/ch06
+\use { ChapterSeven } from /examples/alice/ch07
+\use { ChapterEight } from /examples/alice/ch08
+\use { ChapterNine } from /examples/alice/ch09
+\use { ChapterTen } from /examples/alice/ch10
+\use { ChapterEleven } from /examples/alice/ch11
+\use { ChapterTwelve } from /examples/alice/ch12
+\use { EndMatter } from /examples/alice/end_matter
 
 \AliceBook(folio_offset: 10) {
     \FrontMatter()

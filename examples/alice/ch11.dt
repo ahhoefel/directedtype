@@ -2,12 +2,12 @@
 // Verbatim 1866 Macmillan text, line breaks, page breaks, White Rabbit Herald + "The Queen of Hearts" (#37 p. 166),
 // Trembling Hatter wrap (#38 p. 170), and Fleeing Hatter mid-plate (#39 p. 173).
 
-\use "components/Align.dt"
-\use "components/layout/VStackStretch.dt"
-\use "components/layout/Spacer.dt"
-\use "components/text/Italic.dt"
-\use "components/text/SmallCaps.dt"
-\use "AliceStyle.dt"
+\use std:Align
+\use std:layout/VStackStretch
+\use std:layout/Spacer
+\use std:text/Italic
+\use std:text/SmallCaps
+\use { LongDash, TopPlate, MidPlate, WrapLeftStack, FlushPara, JustifyAllPara, PoemBlock, VerseLine, AliceChapter } from /examples/alice/AliceStyle
 
 // Tight-leaded narrow wrap column on p. 170 (13 narrow lines in exact 12 body-line height = 216pt)
 \Component TightWrapCol(
