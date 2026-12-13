@@ -1176,7 +1176,7 @@ Cyclic dependency detected in layout graph:
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt">
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/PadIn.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/PadIn
 <span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = (<span class="tok-number">2</span> * <span class="tok-number">8px</span>) + (<span class="tok-number">16</span> * <span class="tok-number">3px</span>)) {
     <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
     <span class="tok-keyword">\Children</span>
@@ -1196,7 +1196,7 @@ Cyclic dependency detected in layout graph:
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt">
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/PadOut.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/PadOut
 <span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>,  <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = (<span class="tok-number">2</span> * <span class="tok-number">8px</span>) + (<span class="tok-number">16</span> * <span class="tok-number">3px</span>)) {
     <span class="tok-keyword">\alias</span> width = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.width)
     <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
@@ -1216,7 +1216,7 @@ Cyclic dependency detected in layout graph:
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt">
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Pad.dt&quot;</span>
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
 <span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
     <span class="tok-keyword">\alias</span> height = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.height)
     <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)

@@ -699,16 +699,16 @@
   </div>
   <nav class="dt-toc">
     <ul class="dt-toc-list">
-      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#module-imports-use" data-target="module-imports-use">Module Imports (\use)</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#file-resolution" data-target="file-resolution">File Resolution</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#hermetic-modules-diamond-imports--avoiding-conflicts" data-target="hermetic-modules-diamond-imports--avoiding-conflicts">Hermetic Modules, Diamond Imports &amp; Avoiding Conflicts</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#packages--modules" data-target="packages--modules">Packages &amp; Modules</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#importing-with-use" data-target="importing-with-use">Importing with \use</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#visibility-export-and-private" data-target="visibility-export-and-private">Visibility (\export and \private)</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#component-overloading" data-target="component-overloading">Component Overloading</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#defining-overloads" data-target="defining-overloads">Defining Overloads</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#overload-disjointness--ambiguity-rules" data-target="overload-disjointness--ambiguity-rules">Overload Disjointness &amp; Ambiguity Rules</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#how-call-site-selection-works" data-target="how-call-site-selection-works">How Call-Site Selection Works</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#style--theme-components" data-target="style--theme-components">Style &amp; Theme Components</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#shared-theme-files-themedefaultdt" data-target="shared-theme-files-themedefaultdt">Shared Theme Files (theme/default.dt)</a></li>
-      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-tour-componentslayout" data-target="standard-layout-library-tour-componentslayout">Standard Layout Library Tour (components/layout/)</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-tour-stdlayout" data-target="standard-layout-library-tour-stdlayout">Standard Layout Library Tour (std:layout)</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" data-target="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align" data-target="alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align</a></li>
@@ -724,16 +724,16 @@
 <nav class="dt-inline-toc" aria-label="Table of Contents">
   <div class="dt-inline-toc-title">Table of Contents</div>
   <ul>
-    <li class="dt-inline-toc-depth-0"><a href="#module-imports-use">Module Imports (\use)</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#file-resolution">File Resolution</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#hermetic-modules-diamond-imports--avoiding-conflicts">Hermetic Modules, Diamond Imports &amp; Avoiding Conflicts</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#packages--modules">Packages &amp; Modules</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#importing-with-use">Importing with \use</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#visibility-export-and-private">Visibility (\export and \private)</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#component-overloading">Component Overloading</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#defining-overloads">Defining Overloads</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#overload-disjointness--ambiguity-rules">Overload Disjointness &amp; Ambiguity Rules</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#how-call-site-selection-works">How Call-Site Selection Works</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#style--theme-components">Style &amp; Theme Components</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#shared-theme-files-themedefaultdt">Shared Theme Files (theme/default.dt)</a></li>
-    <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-tour-componentslayout">Standard Layout Library Tour (components/layout/)</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-tour-stdlayout">Standard Layout Library Tour (std:layout)</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align</a></li>
@@ -742,45 +742,81 @@
   </ul>
 </nav>
 <p>In the <a href="intro.html">Introduction</a> and <a href="values_and_expressions.html">Values, Types, Expressions &amp; Scoping</a>, we built components in a single file using DirectedType's expression language and DAG model. Real documents and applications quickly grow beyond one file: you want to split components into reusable modules, support multiple sizing directions cleanly, bundle visual tokens into themes, and compose layouts from battle-tested building blocks.</p>
-<p>This chapter covers module imports (<code>\use</code>), component overloading, style and theme bundles, and a tour of DirectedType's standard layout library (<code>components/layout/</code>).</p>
-<h2 id="module-imports-use">Module Imports (<code>\use</code>)<a class="dt-anchor" href="#module-imports-use" aria-label="Link to section">#</a></h2>
-<p>Any <code>.dt</code> file can act as a module exporting its <code>\Component</code> definitions, <code>\Enum</code> declarations, and top-level <code>\let</code>, <code>\env</code>, and <code>\state</code> bindings. DirectedType provides three forms of <code>\use</code>:</p>
+<p>This chapter covers packages and modules, imports (<code>\use</code>), visibility (<code>\export</code> and <code>\private</code>), component overloading, style and theme bundles, and a tour of DirectedType's standard layout library (<code>std:layout</code>).</p>
+<h2 id="packages--modules">Packages &amp; Modules<a class="dt-anchor" href="#packages--modules" aria-label="Link to section">#</a></h2>
+<p>Every <code>.dt</code> file is a <strong>module</strong>—any top-level <code>\Component</code>, <code>\Span</code>, <code>\InlineBox</code>, <code>\Enum</code>, <code>\let</code>, <code>\env</code>, or <code>\state</code> defined in it can be imported by other files.</p>
+<p>A <strong>package</strong> is a folder of <code>.dt</code> files with a <code>dt.toml</code> manifest at its root:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">text</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-text">my-site/
+├── dt.toml
+├── index.dt
+├── components/
+│   └── Card.dt
+└── theme/
+    └── default.dt</code></pre>
+</div>
+<p>Here is a minimal <code>dt.toml</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">toml</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-toml">[package]
+name = &quot;my-site&quot;
+version = &quot;0.1.0&quot;
+
+[dependencies]
+material = { path = &quot;../material&quot; }</code></pre>
+</div>
+<p><code>dt.toml</code> anchors the root of your package (so imports work the same way from <code>index.dt</code> and from deeply nested pages) and maps external package names under <code>[dependencies]</code>. If you are writing a standalone <code>.dt</code> file that only uses built-ins and the standard library (<code>std:</code>), you do not need a <code>dt.toml</code> at all.</p>
+<h2 id="importing-with-use">Importing with <code>\use</code><a class="dt-anchor" href="#importing-with-use" aria-label="Link to section">#</a></h2>
+<p>Import paths are <strong>unquoted</strong>, omit <code>.dt</code>, and always start from a package root (relative paths like <code>./</code> or <code>../</code> are not used):</p>
+<ul>
+  <li><strong><code>/path/File</code></strong> — resolves <code>path/File.dt</code> from your current package's root (<code>dt.toml</code>).</li>
+  <li><strong><code>std:path/File</code></strong> — resolves from DirectedType's built-in standard library (e.g., <code>std:layout/VStack</code>, <code>std:Align</code>, <code>std:text/Link</code>).</li>
+  <li><strong><code>pkg:path/File</code></strong> — resolves from a dependency declared in <code>dt.toml</code> (e.g., <code>material:Button</code>).</li>
+</ul>
+<p>DirectedType has two forms of <code>\use</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-comment">// 1. Whole-module import: brings all symbols defined directly in the file into scope</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStack.dt&quot;</span>
+  <pre><code class="language-dt"><span class="tok-comment">// 1. Single-symbol import: imports ONLY the symbol with the same name as the file,</span>
+<span class="tok-comment">//    with an optional `as` alias</span>
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack <span class="tok-keyword">as</span> Row
+<span class="tok-keyword">\use</span> /examples/components/Card
 
-<span class="tok-comment">// 2. Selective named import, with optional `as` renaming</span>
-<span class="tok-keyword">\use</span> { card_light, card_dark <span class="tok-keyword">as</span> dark_surface } from <span class="tok-string">&quot;theme/default.dt&quot;</span>;
-
-<span class="tok-comment">// 3. Primary-component alias: imports and renames the file's primary component</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span> <span class="tok-keyword">as</span> Row</code></pre>
+<span class="tok-comment">// 2. Named import: imports ONLY the listed symbols from that file</span>
+<span class="tok-keyword">\use</span> { card_light, card_dark <span class="tok-keyword">as</span> dark_surface } from /theme/default</code></pre>
 </div>
 <p>Trailing semicolons on <code>\use</code> statements are optional.</p>
-<p>When you use form 3 (<code>\use &quot;path/to/Foo.dt&quot; as Alias</code>), the compiler looks for the component whose name matches the file stem (<code>Foo</code>), or the single component (or enum) defined in the file, and binds it under <code>\Alias</code>. This is convenient when two modules export components with the same name or when a domain-specific name reads more clearly in your document.</p>
-<h3 id="file-resolution">File Resolution<a class="dt-anchor" href="#file-resolution" aria-label="Link to section">#</a></h3>
-<p>Import paths are resolved in two steps:</p>
-<ol>
-  <li><strong>Relative to the importing file's directory</strong> — e.g., <code>\use &quot;./Card.dt&quot;</code> or <code>\use &quot;../shared/Tokens.dt&quot;</code>.</li>
-  <li><strong>Relative to the workspace root</strong> — if the path is not found next to the current file, the compiler looks from the project root, which is how standard library imports like <code>&quot;components/layout/VStack.dt&quot;</code> and <code>&quot;theme/default.dt&quot;</code> work from anywhere in a repository.</li>
-</ol>
-<p>Built-in primitives (<code>\Rect</code>, <code>\Text</code>, <code>\Font</code>, <code>\Window</code>, <code>\Clip</code>, <code>\Image</code>, <code>\Line</code>, etc.) are always available in every file. Their signature files in <code>components/lang/</code> are documentation stubs and must not be explicitly imported:</p>
+<p>Use <strong>form 1</strong> for single-component files like <code>VStack.dt</code> or <code>Card.dt</code>—it imports <em>only</em> the symbol matching the filename (<code>VStack</code> or <code>Card</code>), leaving any other definitions in that file out of your scope. Use <strong>form 2</strong> for files with multiple tokens or helpers (like <code>/theme/default</code>, or when pulling <code>{ Card, CardStyle }</code> from one file). Every name you bring in appears explicitly in a <code>\use</code> line, so you can always see which file defines it.</p>
+<p>Built-in components (<code>\Rect</code>, <code>\Text</code>, <code>\Font</code>, <code>\Window</code>, <code>\Clip</code>, <code>\Image</code>, <code>\Line</code>, etc.) are always available without importing them. Imports stay local to the file that writes them—if <code>VStack</code> uses <code>Align</code> internally, you still write <code>\use std:Align</code> when your own file uses <code>Align.Center</code>—and you can rename conflicting imports with <code>as</code>.</p>
+<h2 id="visibility-export-and-private">Visibility (<code>\export</code> and <code>\private</code>)<a class="dt-anchor" href="#visibility-export-and-private" aria-label="Link to section">#</a></h2>
+<p>Top-level declarations have three visibility levels:</p>
+<ul>
+  <li><strong>No modifier (default) — package-internal:</strong> usable by any file in the same package (<code>/...</code>), hidden from other packages.</li>
+  <li><strong><code>\export</code> — package-public:</strong> usable both inside your package and by external packages (<code>pkg:...</code>).</li>
+  <li><strong><code>\private</code> — file-private:</strong> usable only inside the file where it is defined.</li>
+</ul>
+<p>Because package-internal is the default, you rarely need visibility keywords inside a document or site—every file in your package can freely import your components and themes. When writing a reusable library, mark its public API with <code>\export</code> and hide file-local helpers with <code>\private</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/lang/Rect.dt&quot;</span></code></pre>
+  <pre><code class="language-dt"><span class="tok-comment">// Badge.dt — inside a reusable UI package</span>
+
+<span class="tok-component">\private</span> <span class="tok-keyword">\let</span> default_radius = <span class="tok-number">10px</span>;
+
+<span class="tok-comment">// Package-internal (default): usable by other files in this package, hidden externally</span>
+<span class="tok-keyword">\Component</span> BadgeFrame(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
+    <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: default_radius)
+}
+
+<span class="tok-comment">// Package-public: part of this package's external API</span>
+<span class="tok-component">\export</span> <span class="tok-keyword">\Component</span> Badge(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0px</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0px</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span> = <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> width = lbl.width + <span class="tok-number">14px</span>;
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">20px</span>;
+    <span class="tok-component">\BadgeFrame</span>(x, y, width, height, color)
+    <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x + <span class="tok-number">7px</span>, <span class="tok-prop">y</span>: y + (height - lbl.height) / <span class="tok-number">2</span>) { \(label) }
+}</code></pre>
 </div>
-<div class="dt-code-block dt-error-block">
-  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
-  <pre><code>Compile error: Import failed for 'components/lang/Rect.dt' (1:1): Built-in declarations in 'components/lang/' are automatically in scope and cannot be explicitly imported</code></pre>
-</div>
-<h3 id="hermetic-modules-diamond-imports--avoiding-conflicts">Hermetic Modules, Diamond Imports &amp; Avoiding Conflicts<a class="dt-anchor" href="#hermetic-modules-diamond-imports--avoiding-conflicts" aria-label="Link to section">#</a></h3>
-<p>DirectedType's module system is designed so adding or reorganizing imports never creates subtle action-at-a-distance:</p>
-<ul>
-  <li><strong>Non-transitive (hermetic) imports:</strong> <code>\use &quot;A.dt&quot;</code> only exports symbols defined <em>directly</em> in <code>A.dt</code>. If <code>A.dt</code> itself imports <code>B.dt</code> to implement its internals, <code>B.dt</code>'s components remain private helpers inside <code>A</code> and do not pollute your file's namespace. For example, <code>VStack.dt</code> imports <code>Align</code> from <code>components/Align.dt</code>, so if your file also wants to write <code>Align.Center</code>, you import <code>components/Align.dt</code> explicitly.</li>
-  <li><strong>Idempotent diamond imports:</strong> If <code>Main.dt</code> imports both <code>Header.dt</code> and <code>Footer.dt</code>, and both of them import <code>components/layout/HStack.dt</code>, the compiler recognizes identical component definitions and deduplicates them automatically—no duplicate-definition errors.</li>
-  <li><strong>Cyclic imports are rejected:</strong> If <code>A.dt</code> imports <code>B.dt</code> and <code>B.dt</code> imports <code>A.dt</code>, compilation stops immediately with a cyclic import diagnostic.</li>
-  <li><strong>Resolving name collisions:</strong> If two <em>different</em> files define components with the same name (say, a local <code>Card</code> and an imported <code>Card</code>), import one selectively with an alias—<code>\use { Card as ThemeCard } from &quot;examples/components/Card.dt&quot;;</code>—so both can coexist cleanly.</li>
-</ul>
+<p>If a component has multiple overloads in the same file, all of them must share the same visibility.</p>
 <h2 id="component-overloading">Component Overloading<a class="dt-anchor" href="#component-overloading" aria-label="Link to section">#</a></h2>
 <p>In a single-pass DAG layout engine, a component's sizing mode determines the direction of its dependency edges:</p>
 <ul>
@@ -905,10 +941,10 @@
 <figure class="dt-figure"><img src="images/modules_and_components/example_2.png" alt="Example 2" width="326" height="96"></figure>
 <h2 id="style--theme-components">Style &amp; Theme Components<a class="dt-anchor" href="#style--theme-components" aria-label="Link to section">#</a></h2>
 <p>As components grow richer—cards with backgrounds, borders, corner radii, and padding, or buttons with normal, hover, and disabled colors—passing ten visual parameters into every call site quickly becomes tedious.</p>
-<p>Because custom <code>\Component</code> definitions do <strong>not</strong> need to receive spatial ports (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>) and can be used as a simple struct. This is useful, for example, for bundling information into style components:</p>
+<p>Custom <code>\Component</code> definitions do <strong>not</strong> need spatial ports (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>) and can act like simple structs. This is useful for bundling visual properties into style components:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
 
 <span class="tok-comment">// Style bundle with uniform-padding and asymmetric-padding overloads</span>
 <span class="tok-keyword">\Component</span> NoteStyle(
@@ -976,9 +1012,9 @@
 <p>In larger projects, you collect reusable style tokens into a dedicated theme file and import only what you need. DirectedType ships with <a href="../../theme/default.dt"><code>theme/default.dt</code></a>, which defines ready-to-use <code>CardStyle</code> (<code>card_light</code>, <code>card_dark</code>), <code>ButtonStyle</code> (<code>button_primary</code>, <code>button_secondary</code>, <code>button_outline</code>, <code>button_danger</code>, <code>button_success</code>, <code>button_ghost</code>), and <code>LinkStyle</code> (<code>link_default</code>, <code>link_subtle</code>, <code>link_danger</code>) presets:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span>
-<span class="tok-keyword">\use</span> { Card } from <span class="tok-string">&quot;examples/components/Card.dt&quot;</span>;
-<span class="tok-keyword">\use</span> { card_light, card_dark } from <span class="tok-string">&quot;theme/default.dt&quot;</span>;
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> /examples/components/Card
+<span class="tok-keyword">\use</span> { card_light, card_dark } from /theme/default;
 
 <span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
     <span class="tok-component">\Card</span>(<span class="tok-prop">style</span>: card_light, <span class="tok-prop">width</span>: <span class="tok-number">204px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
@@ -992,8 +1028,8 @@
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_4.png" alt="Example 4" width="458" height="118"></figure>
-<h2 id="standard-layout-library-tour-componentslayout">Standard Layout Library Tour (<code>components/layout/</code>)<a class="dt-anchor" href="#standard-layout-library-tour-componentslayout" aria-label="Link to section">#</a></h2>
-<p>Rather than rewriting <code>prev ? prev.bottom + gap : y</code> or centering math in every document, DirectedType provides a small, orthogonal set of layout primitives in <code>components/layout/</code>. Each component encodes one clear DAG flow so you can compose arbitrarily complex layouts without guessing how constraints propagate.</p>
+<h2 id="standard-layout-library-tour-stdlayout">Standard Layout Library Tour (<code>std:layout</code>)<a class="dt-anchor" href="#standard-layout-library-tour-stdlayout" aria-label="Link to section">#</a></h2>
+<p>Rather than rewriting <code>prev ? prev.bottom + gap : y</code> or centering math in every document, DirectedType provides a small, orthogonal set of layout primitives in <code>std:layout</code>. Each component encodes one clear DAG flow so you can compose arbitrarily complex layouts without guessing how constraints propagate.</p>
 <h3 id="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: <code>VStack</code>, <code>HStack</code>, <code>VStackStretch</code>, <code>HStackStretch</code><a class="dt-anchor" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" aria-label="Link to section">#</a></h3>
 <p>Stacks arrange any number of children sequentially along a main axis with an optional <code>gap</code>:</p>
 <ul>
@@ -1005,10 +1041,10 @@
 <p>Here is a side-by-side comparison of <code>VStack(align: Align.Center)</code> (intrinsic child widths, centered) and <code>VStackStretch(width: 140px)</code> (every child stretched to <code>140px</code>):</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/Align.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStack.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStackStretch.dt&quot;</span>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
 
 <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
 
@@ -1044,11 +1080,11 @@
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStack.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Center.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Pad.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/PadIn.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/PadOut.dt&quot;</span>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Center
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/PadIn
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/PadOut
 
 <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
 
@@ -1090,7 +1126,7 @@
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_6.png" alt="Example 6" width="402" height="100"></figure>
 <h3 id="alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: <code>Center</code>, <code>CenterNoClamp</code>, <code>HCenter</code>, <code>VCenter</code>, <code>HCenterUp</code>, <code>VCenterUp</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align" aria-label="Link to section">#</a></h3>
-<p>Cross-axis alignment enums live in <code>components/Align.dt</code>:</p>
+<p>Cross-axis alignment enums live in <code>std:Align</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-component">\Enum</span> Align {
@@ -1100,7 +1136,7 @@
 }</code></pre>
 </div>
 <p>(<code>Left</code>, <code>Center</code>, <code>Right</code>, <code>Justify</code>, and <code>JustifyAll</code> are also used by <code>\ParagraphStyle</code>, while <code>VStack</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code> and <code>HStack</code> uses <code>Top</code>/<code>Center</code>/<code>Bottom</code>.)</p>
-<p>For centering a child inside available space, <code>components/layout/</code> provides six focused containers so the off-axis always flows in the direction your layout needs:</p>
+<p>For centering a child inside available space, <code>std:layout</code> provides six focused containers so the off-axis always flows in the direction your layout needs:</p>
 <ul>
   <li><strong><code>Center</code></strong> — centers a single child both horizontally and vertically. If the child is larger than the parent, <code>max(0, ...)</code> clamps the offset to the parent's <code>left</code>/<code>top</code> edge and expands <code>Center</code>'s own <code>width</code>/<code>height</code> to fit the child.</li>
   <li><strong><code>CenterNoClamp</code></strong> — centers one or more children geometrically within the parent's exact <code>width</code>/<code>height</code> without clamping (so a child wider than the container overflows symmetrically on both sides).</li>
@@ -1109,12 +1145,12 @@
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStackStretch.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStackStretch.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Center.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HCenterUp.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VCenterUp.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Pad.dt&quot;</span>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Center
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HCenterUp
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VCenterUp
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
 
 <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
 
@@ -1162,13 +1198,13 @@
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VStackStretch.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HStackStretch.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VCenterUp.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Pad.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/Spacer.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/HDivider.dt&quot;</span>
-<span class="tok-keyword">\use</span> <span class="tok-string">&quot;components/layout/VDivider.dt&quot;</span>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VCenterUp
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Spacer
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HDivider
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VDivider
 
 <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
 

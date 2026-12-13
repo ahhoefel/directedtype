@@ -570,7 +570,7 @@ In this first example, we'll push width top down. The box at the top has fixed w
 
 ```dt
 
-\use "components/layout/PadIn.dt"
+\use std:layout/PadIn
 \Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2 * 8px) + (16 * 3px)) {
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
     \Children
@@ -594,7 +594,7 @@ On \PadOut, width is defined as alias width = only(children.width) + (2 * paddin
 
 ```dt
 
-\use "components/layout/PadOut.dt"
+\use std:layout/PadOut
 \Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2 * 8px) + (16 * 3px)) {
     \alias width = only(children.width)
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
@@ -616,7 +616,7 @@ Finally, DirectedType comes with a Pad component that follows the width-down hei
 
 ```dt
 
-\use "components/layout/Pad.dt"
+\use std:layout/Pad
 \Component Box(x: Distance = 0, y: Distance = 0, width: Distance) {
     \alias height = only(children.height)
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)

@@ -4,59 +4,94 @@
 
 In the [Introduction](intro.html) and [Values, Types, Expressions & Scoping](values_and_expressions.html), we built components in a single file using DirectedType's expression language and DAG model. Real documents and applications quickly grow beyond one file: you want to split components into reusable modules, support multiple sizing directions cleanly, bundle visual tokens into themes, and compose layouts from battle-tested building blocks.
 
-This chapter covers module imports (`\use`), visibility (`\export` / `\private`), component overloading, style and theme bundles, and a tour of DirectedType's standard layout library (`std:layout`).
+This chapter covers packages and modules, imports (`\use`), visibility (`\export` and `\private`), component overloading, style and theme bundles, and a tour of DirectedType's standard layout library (`std:layout`).
 
-## Module Imports (`\use`) & Visibility
+## Packages & Modules
 
-Any `.dt` file acts as a module whose top-level `\Component`, `\Span`, `\InlineBox`, `\Enum`, `\let`, `\env`, and `\state` declarations can be imported by other files. Every import path is **unquoted**, omits `.dt`, and is anchored at a package root—never relative (`./` or `../`)—and every imported symbol is named explicitly so you can always trace any identifier directly to its defining file.
+Every `.dt` file is a **module**—any top-level `\Component`, `\Span`, `\InlineBox`, `\Enum`, `\let`, `\env`, or `\state` defined in it can be imported by other files.
 
-DirectedType provides two forms of `\use`:
+A **package** is a folder of `.dt` files with a `dt.toml` manifest at its root:
+
+```text
+my-site/
+├── dt.toml
+├── index.dt
+├── components/
+│   └── Card.dt
+└── theme/
+    └── default.dt
+```
+
+Here is a minimal `dt.toml`:
+
+```toml
+[package]
+name = "my-site"
+version = "0.1.0"
+
+[dependencies]
+material = { path = "../material" }
+```
+
+`dt.toml` anchors the root of your package (so imports work the same way from `index.dt` and from deeply nested pages) and maps external package names under `[dependencies]`. If you are writing a standalone `.dt` file that only uses built-ins and the standard library (`std:`), you do not need a `dt.toml` at all.
+
+## Importing with `\use`
+
+Import paths are **unquoted**, omit `.dt`, and always start from a package root (relative paths like `./` or `../` are not used):
+
+* **`/path/File`** — resolves `path/File.dt` from your current package's root (`dt.toml`).
+* **`std:path/File`** — resolves from DirectedType's built-in standard library (e.g., `std:layout/VStack`, `std:Align`, `std:text/Link`).
+* **`pkg:path/File`** — resolves from a dependency declared in `dt.toml` (e.g., `material:Button`).
+
+DirectedType has two forms of `\use`:
 
 ```dt compiles
-// 1. Primary-symbol import: imports ONLY the symbol matching the file stem (`VStack` / `HStack`),
+// 1. Single-symbol import: imports ONLY the symbol with the same name as the file,
 //    with an optional `as` alias
 \use std:layout/VStack
 \use std:layout/HStack as Row
+\use /examples/components/Card
 
-// 2. Explicit named import: imports ONLY the listed symbols from one file
-\use { card_light, card_dark as dark_surface } from /theme/default;
+// 2. Named import: imports ONLY the listed symbols from that file
+\use { card_light, card_dark as dark_surface } from /theme/default
 ```
 
 Trailing semicolons on `\use` statements are optional.
 
-Form 1 (`\use std:layout/VStack` or `\use std:layout/HStack as Row`) is strict shorthand for `\use { VStack } from std:layout/VStack`—it imports **only** the symbol whose name matches the file stem and never dumps other definitions from that file into scope. If a file does not define a symbol matching its filename (such as `/theme/default`), use Form 2 (`\use { ... } from /theme/default`) to list the exact symbols you want.
+Use **form 1** for single-component files like `VStack.dt` or `Card.dt`—it imports *only* the symbol matching the filename (`VStack` or `Card`), leaving any other definitions in that file out of your scope. Use **form 2** for files with multiple tokens or helpers (like `/theme/default`, or when pulling `{ Card, CardStyle }` from one file). Every name you bring in appears explicitly in a `\use` line, so you can always see which file defines it.
 
-### Packages, `dt.toml` & Path Resolution
+Built-in components (`\Rect`, `\Text`, `\Font`, `\Window`, `\Clip`, `\Image`, `\Line`, etc.) are always available without importing them. Imports stay local to the file that writes them—if `VStack` uses `Align` internally, you still write `\use std:Align` when your own file uses `Align.Center`—and you can rename conflicting imports with `as`.
 
-Import paths always start with one of two roots:
+## Visibility (`\export` and `\private`)
 
-1. **External or built-in package (`pkg:path/File`)** — resolves `<pkg_root>/path/File.dt`. The standard library is built into DirectedType under the reserved package name `std:` (`std:layout/VStack`, `std:Align`, `std:text/Link`), so standalone single-file documents using only `std:` need no configuration. External packages (like `material:Button`) are declared under `[dependencies]` in `dt.toml`.
-2. **Current package root (`/path/File`)** — resolves `<package_root>/path/File.dt` relative to the nearest enclosing `dt.toml` manifest (discovered by walking upward from the entry file's directory).
+Top-level declarations have three visibility levels:
 
-Built-in language primitives (`\Rect`, `\Text`, `\Font`, `\Window`, `\Clip`, `\Image`, `\Line`, etc.) are always available in every file's implicit prelude and cannot be explicitly imported:
+* **No modifier (default) — package-internal:** usable by any file in the same package (`/...`), hidden from other packages.
+* **`\export` — package-public:** usable both inside your package and by external packages (`pkg:...`).
+* **`\private` — file-private:** usable only inside the file where it is defined.
 
-```dt compile-error
-\use std:lang/Rect
+Because package-internal is the default, you rarely need visibility keywords inside a document or site—every file in your package can freely import your components and themes. When writing a reusable library, mark its public API with `\export` and hide file-local helpers with `\private`:
+
+```dt compiles
+// Badge.dt — inside a reusable UI package
+
+\private \let default_radius = 10px;
+
+// Package-internal (default): usable by other files in this package, hidden externally
+\Component BadgeFrame(x: Distance, y: Distance, width: Distance, height: Distance, color: Color) {
+    \Rect(x, y, width, height, color, radius: default_radius)
+}
+
+// Package-public: part of this package's external API
+\export \Component Badge(x: Distance = 0px, y: Distance = 0px, label: String, color: Color = #2563eb, env font: Font) {
+    \alias width = lbl.width + 14px;
+    \alias height = 20px;
+    \BadgeFrame(x, y, width, height, color)
+    \let lbl = \Text(x: x + 7px, y: y + (height - lbl.height) / 2) { \(label) }
+}
 ```
 
-### Three-Tier Visibility (`\export`, package-internal, `\private`)
-
-Top-level declarations inside a `.dt` file have three visibility levels, defaulting to **package-internal**:
-
-* **`\export`** — **package-public:** importable both within the same package (`/...`) and by external packages (`pkg:...`).
-* *(unmarked default)* — **package-internal:** importable by other files in the same package (`/...`), hidden from external packages.
-* **`\private`** — **file-private:** visible only inside the declaring `.dt` file; cannot be imported anywhere else.
-
-All overloads of an overloaded component within the same file must share the same visibility tier.
-
-### Hermetic Modules, Diamond Imports & Avoiding Conflicts
-
-DirectedType's module system is designed so adding or reorganizing imports never creates subtle action-at-a-distance:
-
-* **Non-transitive (hermetic) imports:** `\use` only imports symbols defined *directly* in the target file. If `VStack.dt` imports `Align` from `std:Align` to implement its internals, `Align` remains private inside `VStack` and does not pollute your file's namespace—if your file also wants `Align.Center`, import `std:Align` explicitly.
-* **Idempotent diamond imports:** If `Main.dt` imports both `/components/Header` and `/components/Footer`, and both of them import `std:layout/HStack`, the compiler recognizes identical component definitions and deduplicates them automatically—no duplicate-definition errors.
-* **Cyclic imports are rejected:** If `/A` imports `/B` and `/B` imports `/A`, compilation stops immediately with a cyclic import diagnostic.
-* **Resolving name collisions:** If two *different* files define components with the same name (say, a local `Card` and an imported `Card`), alias the import—`\use /examples/components/Card as ThemeCard` or `\use { Card as ThemeCard } from /examples/components/Card;`—so both can coexist cleanly.
+If a component has multiple overloads in the same file, all of them must share the same visibility.
 
 ## Component Overloading
 
@@ -189,7 +224,7 @@ Because ports injected by `\Children(...)` participate in overload selection, th
 
 As components grow richer—cards with backgrounds, borders, corner radii, and padding, or buttons with normal, hover, and disabled colors—passing ten visual parameters into every call site quickly becomes tedious.
 
-Because custom `\Component` definitions do **not** need to receive spatial ports (`x`, `y`, `width`, `height`) and can be used as a simple struct. This is useful, for example, for bundling information into style components:
+Custom `\Component` definitions do **not** need spatial ports (`x`, `y`, `width`, `height`) and can act like simple structs. This is useful for bundling visual properties into style components:
 
 ```dt render
 \use std:layout/HStack
@@ -262,7 +297,7 @@ In larger projects, you collect reusable style tokens into a dedicated theme fil
 
 ```dt render
 \use std:layout/HStack
-\use { Card } from /examples/components/Card;
+\use /examples/components/Card
 \use { card_light, card_dark } from /theme/default;
 
 \HStack(gap: 14px) {
@@ -277,9 +312,9 @@ In larger projects, you collect reusable style tokens into a dedicated theme fil
 }
 ```
 
-## Standard Layout Library Tour (`components/layout/`)
+## Standard Layout Library Tour (`std:layout`)
 
-Rather than rewriting `prev ? prev.bottom + gap : y` or centering math in every document, DirectedType provides a small, orthogonal set of layout primitives in `components/layout/`. Each component encodes one clear DAG flow so you can compose arbitrarily complex layouts without guessing how constraints propagate.
+Rather than rewriting `prev ? prev.bottom + gap : y` or centering math in every document, DirectedType provides a small, orthogonal set of layout primitives in `std:layout`. Each component encodes one clear DAG flow so you can compose arbitrarily complex layouts without guessing how constraints propagate.
 
 ### Stacks: `VStack`, `HStack`, `VStackStretch`, `HStackStretch`
 
@@ -380,7 +415,7 @@ All three padding containers wrap a **single child** (`\assert children.len == 1
 
 ### Alignment & Centering: `Center`, `CenterNoClamp`, `HCenter`, `VCenter`, `HCenterUp`, `VCenterUp`, `Align`
 
-Cross-axis alignment enums live in `components/Align.dt`:
+Cross-axis alignment enums live in `std:Align`:
 
 ```dt
 \Enum Align {
@@ -392,7 +427,7 @@ Cross-axis alignment enums live in `components/Align.dt`:
 
 (`Left`, `Center`, `Right`, `Justify`, and `JustifyAll` are also used by `\ParagraphStyle`, while `VStack` uses `Left`/`Center`/`Right` and `HStack` uses `Top`/`Center`/`Bottom`.)
 
-For centering a child inside available space, `components/layout/` provides six focused containers so the off-axis always flows in the direction your layout needs:
+For centering a child inside available space, `std:layout` provides six focused containers so the off-axis always flows in the direction your layout needs:
 
 * **`Center`** — centers a single child both horizontally and vertically. If the child is larger than the parent, `max(0, ...)` clamps the offset to the parent's `left`/`top` edge and expands `Center`'s own `width`/`height` to fit the child.
 * **`CenterNoClamp`** — centers one or more children geometrically within the parent's exact `width`/`height` without clamping (so a child wider than the container overflows symmetrically on both sides).
