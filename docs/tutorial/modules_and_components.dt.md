@@ -37,52 +37,51 @@ material = { path = "../material" }
 
 ## Importing with `\use`
 
-Import paths are **unquoted**, omit `.dt`, and always start from a package root (relative paths like `./` or `../` are not used):
+Modules are imported by `\use` followed by an import path to the module. Import paths are unquoted, omit `.dt`, and always start from a package root.
 
 * **`/path/File`** — resolves `path/File.dt` from your current package's root (`dt.toml`).
-* **`std:path/File`** — resolves from DirectedType's built-in standard library (e.g., `std:layout/VStack`, `std:Align`, `std:text/Link`).
 * **`pkg:path/File`** — resolves from a dependency declared in `dt.toml` (e.g., `material:Button`).
+
+DirectedType's built-in standard library does not need to be listed as a dependency in `dt.toml`. It can always be imported using the `std` package prefix.
 
 DirectedType has two forms of `\use`:
 
 ```dt compiles
-// 1. Single-symbol import: imports ONLY the symbol with the same name as the file,
-//    with an optional `as` alias
+// Imports ONLY the symbol with the same name as the file
 \use std:layout/VStack
 \use std:layout/HStack as Row
 \use /examples/components/Card
 
-// 2. Named import: imports ONLY the listed symbols from that file
+// Imports the listed symbols from that file
 \use { card_light, card_dark as dark_surface } from /theme/default
 ```
 
-Trailing semicolons on `\use` statements are optional.
+Trailing semicolons on `\use` statements are optional and `as` renames a symbol to avoid collisions.
 
-Use **form 1** for single-component files like `VStack.dt` or `Card.dt`—it imports *only* the symbol matching the filename (`VStack` or `Card`), leaving any other definitions in that file out of your scope. Use **form 2** for files with multiple tokens or helpers (like `/theme/default`, or when pulling `{ Card, CardStyle }` from one file). Every name you bring in appears explicitly in a `\use` line, so you can always see which file defines it.
-
-Built-in components (`\Rect`, `\Text`, `\Font`, `\Window`, `\Clip`, `\Image`, `\Line`, etc.) are always available without importing them. Imports stay local to the file that writes them—if `VStack` uses `Align` internally, you still write `\use std:Align` when your own file uses `Align.Center`—and you can rename conflicting imports with `as`.
+Certain built-in components like `\Rect` and `\Text` are always available without importing them. The complete list can be found in the documentation of `std:lang`.
 
 ## Visibility (`\export` and `\private`)
 
-Top-level declarations have three visibility levels:
+By default, any symbol in any module (file) can be imported by another module in the same package. A `\private` visibility modifier can be put before any symbol definition to prevent this. However, to import a symbol from another package, that package needs to mark it with `\export`. This gives us three visibility levels:
 
-* **No modifier (default) — package-internal:** usable by any file in the same package (`/...`), hidden from other packages.
-* **`\export` — package-public:** usable both inside your package and by external packages (`pkg:...`).
-* **`\private` — file-private:** usable only inside the file where it is defined.
+* **Package Public:** `\export`.
+* **Package Private, Module Public:** default.
+* **Module Private:** `\private`.
 
-Because package-internal is the default, you rarely need visibility keywords inside a document or site—every file in your package can freely import your components and themes. When writing a reusable library, mark its public API with `\export` and hide file-local helpers with `\private`:
+Because package-private is the default, you rarely need visibility keywords inside a document or site—every file in your package can freely import your components and themes. When writing a reusable library, mark its public API with `\export` and hide file-local helpers with `\private`:
 
 ```dt compiles
 // Badge.dt — inside a reusable UI package
 
+// Module Private
 \private \let default_radius = 10px;
 
-// Package-internal (default): usable by other files in this package, hidden externally
+// Package Private, Module Public
 \Component BadgeFrame(x: Distance, y: Distance, width: Distance, height: Distance, color: Color) {
     \Rect(x, y, width, height, color, radius: default_radius)
 }
 
-// Package-public: part of this package's external API
+// Package Public
 \export \Component Badge(x: Distance = 0px, y: Distance = 0px, label: String, color: Color = #2563eb, env font: Font) {
     \alias width = lbl.width + 14px;
     \alias height = 20px;

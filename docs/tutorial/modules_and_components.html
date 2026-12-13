@@ -768,47 +768,46 @@ material = { path = &quot;../material&quot; }</code></pre>
 </div>
 <p><code>dt.toml</code> anchors the root of your package (so imports work the same way from <code>index.dt</code> and from deeply nested pages) and maps external package names under <code>[dependencies]</code>. If you are writing a standalone <code>.dt</code> file that only uses built-ins and the standard library (<code>std:</code>), you do not need a <code>dt.toml</code> at all.</p>
 <h2 id="importing-with-use">Importing with <code>\use</code><a class="dt-anchor" href="#importing-with-use" aria-label="Link to section">#</a></h2>
-<p>Import paths are <strong>unquoted</strong>, omit <code>.dt</code>, and always start from a package root (relative paths like <code>./</code> or <code>../</code> are not used):</p>
+<p>Modules are imported by <code>\use</code> followed by an import path to the module. Import paths are unquoted, omit <code>.dt</code>, and always start from a package root.</p>
 <ul>
   <li><strong><code>/path/File</code></strong> — resolves <code>path/File.dt</code> from your current package's root (<code>dt.toml</code>).</li>
-  <li><strong><code>std:path/File</code></strong> — resolves from DirectedType's built-in standard library (e.g., <code>std:layout/VStack</code>, <code>std:Align</code>, <code>std:text/Link</code>).</li>
   <li><strong><code>pkg:path/File</code></strong> — resolves from a dependency declared in <code>dt.toml</code> (e.g., <code>material:Button</code>).</li>
 </ul>
+<p>DirectedType's built-in standard library does not need to be listed as a dependency in <code>dt.toml</code>. It can always be imported using the <code>std</code> package prefix.</p>
 <p>DirectedType has two forms of <code>\use</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-comment">// 1. Single-symbol import: imports ONLY the symbol with the same name as the file,</span>
-<span class="tok-comment">//    with an optional `as` alias</span>
+  <pre><code class="language-dt"><span class="tok-comment">// Imports ONLY the symbol with the same name as the file</span>
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStack
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack <span class="tok-keyword">as</span> Row
 <span class="tok-keyword">\use</span> /examples/components/Card
 
-<span class="tok-comment">// 2. Named import: imports ONLY the listed symbols from that file</span>
+<span class="tok-comment">// Imports the listed symbols from that file</span>
 <span class="tok-keyword">\use</span> { card_light, card_dark <span class="tok-keyword">as</span> dark_surface } from /theme/default</code></pre>
 </div>
-<p>Trailing semicolons on <code>\use</code> statements are optional.</p>
-<p>Use <strong>form 1</strong> for single-component files like <code>VStack.dt</code> or <code>Card.dt</code>—it imports <em>only</em> the symbol matching the filename (<code>VStack</code> or <code>Card</code>), leaving any other definitions in that file out of your scope. Use <strong>form 2</strong> for files with multiple tokens or helpers (like <code>/theme/default</code>, or when pulling <code>{ Card, CardStyle }</code> from one file). Every name you bring in appears explicitly in a <code>\use</code> line, so you can always see which file defines it.</p>
-<p>Built-in components (<code>\Rect</code>, <code>\Text</code>, <code>\Font</code>, <code>\Window</code>, <code>\Clip</code>, <code>\Image</code>, <code>\Line</code>, etc.) are always available without importing them. Imports stay local to the file that writes them—if <code>VStack</code> uses <code>Align</code> internally, you still write <code>\use std:Align</code> when your own file uses <code>Align.Center</code>—and you can rename conflicting imports with <code>as</code>.</p>
+<p>Trailing semicolons on <code>\use</code> statements are optional and <code>as</code> renames a symbol to avoid collisions.</p>
+<p>Certain built-in components like <code>\Rect</code> and <code>\Text</code> are always available without importing them. The complete list can be found in the documentation of <code>std:lang</code>.</p>
 <h2 id="visibility-export-and-private">Visibility (<code>\export</code> and <code>\private</code>)<a class="dt-anchor" href="#visibility-export-and-private" aria-label="Link to section">#</a></h2>
-<p>Top-level declarations have three visibility levels:</p>
+<p>By default, any symbol in any module (file) can be imported by another module in the same package. A <code>\private</code> visibility modifier can be put before any symbol definition to prevent this. However, to import a symbol from another package, that package needs to mark it with <code>\export</code>. This gives us three visibility levels:</p>
 <ul>
-  <li><strong>No modifier (default) — package-internal:</strong> usable by any file in the same package (<code>/...</code>), hidden from other packages.</li>
-  <li><strong><code>\export</code> — package-public:</strong> usable both inside your package and by external packages (<code>pkg:...</code>).</li>
-  <li><strong><code>\private</code> — file-private:</strong> usable only inside the file where it is defined.</li>
+  <li><strong>Package Public:</strong> <code>\export</code>.</li>
+  <li><strong>Package Private, Module Public:</strong> default.</li>
+  <li><strong>Module Private:</strong> <code>\private</code>.</li>
 </ul>
-<p>Because package-internal is the default, you rarely need visibility keywords inside a document or site—every file in your package can freely import your components and themes. When writing a reusable library, mark its public API with <code>\export</code> and hide file-local helpers with <code>\private</code>:</p>
+<p>Because package-private is the default, you rarely need visibility keywords inside a document or site—every file in your package can freely import your components and themes. When writing a reusable library, mark its public API with <code>\export</code> and hide file-local helpers with <code>\private</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-comment">// Badge.dt — inside a reusable UI package</span>
 
+<span class="tok-comment">// Module Private</span>
 <span class="tok-component">\private</span> <span class="tok-keyword">\let</span> default_radius = <span class="tok-number">10px</span>;
 
-<span class="tok-comment">// Package-internal (default): usable by other files in this package, hidden externally</span>
+<span class="tok-comment">// Package Private, Module Public</span>
 <span class="tok-keyword">\Component</span> BadgeFrame(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
     <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: default_radius)
 }
 
-<span class="tok-comment">// Package-public: part of this package's external API</span>
+<span class="tok-comment">// Package Public</span>
 <span class="tok-component">\export</span> <span class="tok-keyword">\Component</span> Badge(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0px</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0px</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span> = <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
     <span class="tok-keyword">\alias</span> width = lbl.width + <span class="tok-number">14px</span>;
     <span class="tok-keyword">\alias</span> height = <span class="tok-number">20px</span>;
