@@ -4,17 +4,16 @@
 - [Importing with \use](#importing-with-use)
 - [Visibility (\export and \private)](#visibility-export-and-private)
 - [Component Overloading](#component-overloading)
-  - [Defining Overloads](#defining-overloads)
-  - [Overload Disjointness & Ambiguity Rules](#overload-disjointness--ambiguity-rules)
-  - [How Call-Site Selection Works](#how-call-site-selection-works)
+  - [Keeping Overloads Unambiguous](#keeping-overloads-unambiguous)
+  - [How Overloads Are Chosen](#how-overloads-are-chosen)
 - [Style & Theme Components](#style--theme-components)
-  - [Shared Theme Files (theme/default.dt)](#shared-theme-files-themedefaultdt)
-- [Standard Layout Library Tour (std:layout)](#standard-layout-library-tour-stdlayout)
+  - [Shared Theme Files](#shared-theme-files)
+- [Standard Layout Library (std:layout)](#standard-layout-library-stdlayout)
   - [Stacks: VStack, HStack, VStackStretch, HStackStretch](#stacks-vstack-hstack-vstackstretch-hstackstretch)
   - [Padding: Pad, PadIn, PadOut](#padding-pad-padin-padout)
   - [Alignment & Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align](#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align)
   - [Spacing & Dividers: Spacer, HDivider, VDivider](#spacing--dividers-spacer-hdivider-vdivider)
-  - [Choosing the Right Component for Your DAG Direction](#choosing-the-right-component-for-your-dag-direction)
+  - [Quick Reference: Choosing by Size Direction](#quick-reference-choosing-by-size-direction)
 
 In the [Introduction](intro.html) and [Values, Types, Expressions & Scoping](values_and_expressions.html), we built components in a single file using DirectedType's expression language and DAG model. Real documents and applications quickly grow beyond one file: you want to split components into reusable modules, support multiple sizing directions cleanly, bundle visual tokens into themes, and compose layouts from battle-tested building blocks.
 
@@ -108,18 +107,11 @@ If a component has multiple overloads in the same file, all of them must share t
 
 ## Component Overloading
 
-In a single-pass DAG layout engine, a component's sizing mode determines the direction of its dependency edges:
+Sometimes a component needs to be sized in more than one way—for example, taking an explicit `width` from its parent in one place, or sizing itself to fit its contents in another. Because DirectedType resolves layout in a single DAG pass, trying to combine both directions into one component with a default like `width = 0` and an `if/else` fallback can leave unused dependency edges behind and cause cycle errors.
 
-* A component with **top-down width** accepts `width: Distance` as an input parameter and passes width down to its children.
-* A component with **bottom-up width** omits `width` from its parameters and computes `\alias width = ...` from its children or content.
+Instead, DirectedType lets you define multiple **overloads** of the same component, each with its own parameter list and dependency direction.
 
-If you try to merge both modes into one signature with a sentinel default (like `width: Distance = 0` and `width > 0 ? width : parent.width`), the unused `parent.width` branch can remain in the dependency graph and trigger phantom cycle errors whenever the component is placed inside a bottom-up container.
-
-DirectedType solves this with **compile-time component overloading**: multiple `\Component` definitions can share the same name as long as their parameter signatures are statically unambiguous.
-
-### Defining Overloads
-
-In the [Introduction](intro.html), we briefly saw `\Rectangle` overloaded by `(area, width)` and `(area, height)`. Each overload exposes the missing dimension as an `\alias`, so both produce the same `width` and `height` public ports while computing them in opposite directions:
+In the [Introduction](intro.html), we briefly saw `\Rectangle` overloaded by `(area, width)` and `(area, height)`. Here is a rendered version, `\AreaBox`: each overload computes the missing dimension as an `\alias`, so both expose the same `width` and `height` properties while computing them in opposite directions:
 
 ```dt
 \env font = \Font(family: "Arial", size: 10pt, color: #ffffff);
@@ -151,21 +143,13 @@ In the [Introduction](intro.html), we briefly saw `\Rectangle` overloaded by `(a
 
 <img src="images/modules_and_components/example_1.png" alt="Example 1" width="252" height="96">
 
-Notice that both boxes have the exact same area (`4800px²`): the blue box takes `width: 120px` and derives `height = 40px`, while the purple box takes `height: 60px` and derives `width = 80px`.
+Both boxes have the same area (`4800px²`): the blue box takes `width: 120px` and computes `height = 40px`, while the purple box takes `height: 60px` and computes `width = 80px`.
 
-The standard library uses this exact pattern everywhere:
+### Keeping Overloads Unambiguous
 
-* **`PadIn`** defines four overloads: 2D uniform (`padding`), 2D asymmetric (`padding_x`, `padding_y`), 1D horizontal (`padding_x` only, passing height bottom-up), and 1D vertical (`padding_y` only, passing width bottom-up).
-* **`HDivider`** defines two overloads: a fluid divider that spans `parent.width` (no `width` parameter, exposes `\alias width = parent.width`), and a fixed divider that requires `width: Distance`.
-* **`VStackStretch`** defines two overloads: `(width, height)` for a fixed box, and `(width)` with `\alias height` derived bottom-up from children.
+When two overloads share a name, it must be impossible for any call to match both. At least one of the two overloads must **require** a parameter that the other does **not accept at all** (not even with a default value).
 
-### Overload Disjointness & Ambiguity Rules
-
-To guarantee that overload resolution never relies on fragile heuristics, the compiler enforces a strict **definition-time disjointness rule**:
-
-> Two overloads of the same component are valid together if and only if **at least one of them requires a parameter that the other overload does not accept at all** (neither as a required parameter nor as an optional parameter).
-
-Equivalently, if every required parameter of overload A is accepted by overload B, *and* every required parameter of overload B is accepted by overload A, then a caller passing the union of both required sets could match both overloads. The compiler rejects such pairs immediately when the component is defined—even before any call site is written:
+In `AreaBox` above, overload 1 requires `width` and doesn't accept `height`, while overload 2 requires `height` and doesn't accept `width`. By contrast, the two `Panel` overloads below both accept `width` and `height` (just with different defaults), so a call passing both would match either one. The compiler catches this right when the overloads are defined:
 
 ```dt
 \Component Panel(width: Distance, height: Distance = 40px) {
@@ -183,28 +167,22 @@ Equivalently, if every required parameter of overload A is accepted by overload 
 Compile error: Potentially ambiguous overloads for component 'Panel': signatures ["width", "height"] and ["height", "width"] both accept properties ["height", "width"] (1:1)
 ```
 
-Look at why `PadIn`'s 1D and 2D overloads *do* pass this check:
+### How Overloads Are Chosen
 
-* 2D asymmetric `PadIn(padding_x, padding_y, ...)` requires both `padding_x` and `padding_y`.
-* 1D horizontal `PadIn(padding_x, ...)` does **not** accept `padding_y` at all—so the 2D overload requires a parameter (`padding_y`) outside the 1D overload's parameter set.
-* Similarly, in `HDivider`, the fluid overload exposes `width` as an `\alias` rather than a parameter, so the fixed overload's required `width` parameter separates the two cleanly.
+When you use an overloaded component, DirectedType gathers all the properties supplied to it from three places:
 
-### How Call-Site Selection Works
-
-When you instantiate an overloaded component like `\PadIn(padding_x: 16px) { ... }`, the compiler collects all ports supplied to that instance from three sources:
-
-1. Explicit arguments written on the element (`padding_x: 16px`).
-2. Ambient ports pushed down by the enclosing parent's `\Children(...)` directive (for example, `x`, `y`, or `width`).
+1. Explicit arguments written on the component (`label: "Compact"`).
+2. Properties passed down by its parent's `\Children(...)` directive (such as `x`, `y`, or `width`).
 3. Matching `\env` bindings in scope for `env` parameters.
 
-It then selects the unique overload whose required parameters are all satisfied and whose parameter list accepts every supplied port.
+It then picks the overload whose required parameters are all present and that accepts every supplied property.
 
-Because ports injected by `\Children(...)` participate in overload selection, the exact same component literal can resolve to different overloads depending on its parent container. In the example below, `\Tag` has an intrinsic-width overload (blue) and a fixed-width overload (teal). Neither call site writes `width:`, yet placing `\Tag` inside `\StretchedList` supplies `width` via `\Children` and switches it to the second overload:
+Because `\Children(...)` participates in this choice, the exact same component literal can pick different overloads depending on its parent. Below, `\Tag` has an intrinsic-width overload (blue) and a fixed-width overload (teal). Neither call writes `width:`, yet placing `\Tag` inside `\StretchedList` supplies `width` through `\Children` and switches it to the second overload:
 
 ```dt
 \env font = \Font(family: "Arial", size: 10pt, color: #ffffff);
 
-// Overload 1: intrinsic width (does not accept a `width` parameter)
+// Overload 1: intrinsic width (does not accept `width`)
 \Component Tag(x: Distance, y: Distance, label: String, env font: Font) {
     \alias width = lbl.width + 20px;
     \alias height = 26px;
@@ -227,7 +205,7 @@ Because ports injected by `\Children(...)` participate in overload selection, th
     \Children(x: x, y: prev ? prev.bottom + 8px : 0, width: width)
 }
 
-// Identical \Tag literals select different overloads based on their parent's \Children:
+// Identical \Tag literals pick different overloads based on their parent's \Children:
 \FreeList(x: 0) {
     \Tag(label: "Compact")
     \Tag(label: "Intrinsic Width")
@@ -243,9 +221,9 @@ Because ports injected by `\Children(...)` participate in overload selection, th
 
 ## Style & Theme Components
 
-As components grow richer—cards with backgrounds, borders, corner radii, and padding, or buttons with normal, hover, and disabled colors—passing ten visual parameters into every call site quickly becomes tedious.
+As components grow richer—cards with backgrounds, borders, corner radii, and padding, or buttons with hover and disabled colors—passing ten visual parameters into every call quickly gets tedious.
 
-Custom `\Component` definitions do **not** need spatial ports (`x`, `y`, `width`, `height`) and can act like simple structs. This is useful for bundling visual properties into style components:
+Custom `\Component` definitions do **not** need spatial properties (`x`, `y`, `width`, `height`) and can act like simple structs. You can use them to bundle visual settings into reusable style objects, overload them for convenience (such as uniform `padding` vs. separate `padding_x` and `padding_y`), and pass them down automatically with `\env`:
 
 ```dt
 \use std:layout/HStack
@@ -273,7 +251,7 @@ Custom `\Component` definitions do **not** need spatial ports (`x`, `y`, `width`
     radius: Distance = 8px
 ) {}
 
-// Component that consumes a NoteStyle via an env parameter (overridable per instance)
+// Component that reads NoteStyle from env (still overridable per instance)
 \Component NoteCard(
     x: Distance = parent.left,
     y: Distance = parent.top,
@@ -309,14 +287,11 @@ Custom `\Component` definitions do **not** need spatial ports (`x`, `y`, `width`
 
 <img src="images/modules_and_components/example_3.png" alt="Example 3" width="442" height="105">
 
-This pattern combines two strengths of DirectedType:
+Both `NoteStyle` overloads expose `padding_x` and `padding_y`, so `NoteCard` never has to care which one the caller used. Setting `\env note_style = light_note` applies a theme across a whole section, while passing `note_style: dark_note` overrides it for a single card.
 
-* **Overloaded style constructors** (like `NoteStyle` above, or `CardStyle` and `LinkStyle` in the repository) let callers pass either compact uniform values (`padding: 12px`) or detailed per-axis/per-state values (`padding_x: 14px, padding_y: 12px`), while exposing a uniform set of aliases (`style.padding_x`, `style.padding_y`) to consumer components.
-* **Environmental propagation (`\env`)** lets you set a theme once for an entire document or section (`\env note_style = light_note;`) while still permitting local overrides (`note_style: dark_note`) on any individual instance.
+### Shared Theme Files
 
-### Shared Theme Files (`theme/default.dt`)
-
-In larger projects, you collect reusable style tokens into a dedicated theme file and import only what you need. DirectedType ships with [`theme/default.dt`](../../theme/default.dt), which defines ready-to-use `CardStyle` (`card_light`, `card_dark`), `ButtonStyle` (`button_primary`, `button_secondary`, `button_outline`, `button_danger`, `button_success`, `button_ghost`), and `LinkStyle` (`link_default`, `link_subtle`, `link_danger`) presets:
+In a larger project, collect your shared style presets in a theme module (like `/theme/default`) and import only the presets you need:
 
 ```dt
 \use std:layout/HStack
@@ -326,7 +301,7 @@ In larger projects, you collect reusable style tokens into a dedicated theme fil
 \HStack(gap: 14px) {
     \Card(style: card_light, width: 204px, gap: 6px) {
         \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) { card_light }
-        \Text(font: \Font(family: "Arial", size: 10pt, color: #475569)) { Imported directly from theme/default.dt. }
+        \Text(font: \Font(family: "Arial", size: 10pt, color: #475569)) { Imported directly from /theme/default. }
     }
     \Card(style: card_dark, width: 204px, gap: 6px) {
         \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #f8fafc)) { card_dark }
@@ -337,20 +312,20 @@ In larger projects, you collect reusable style tokens into a dedicated theme fil
 
 <img src="images/modules_and_components/example_4.png" alt="Example 4" width="458" height="118">
 
-## Standard Layout Library Tour (`std:layout`)
+## Standard Layout Library (`std:layout`)
 
-Rather than rewriting `prev ? prev.bottom + gap : y` or centering math in every document, DirectedType provides a small, orthogonal set of layout primitives in `std:layout`. Each component encodes one clear DAG flow so you can compose arbitrarily complex layouts without guessing how constraints propagate.
+Instead of rewriting positioning math in every document, `std:layout` provides building blocks for stacks, padding, centering, and spacing. Each component moves width and height in a clear direction—either **top-down** from the parent or **bottom-up** from its children—so you can combine them without creating cycles.
 
 ### Stacks: `VStack`, `HStack`, `VStackStretch`, `HStackStretch`
 
-Stacks arrange any number of children sequentially along a main axis with an optional `gap`:
+Stacks line up any number of children along a row or column with an optional `gap`:
 
-* **`VStack`** stacks children top-to-bottom (`y: prev ? prev.bottom + gap : y`). By default, both `width` (`max(min_width, max(children.width))`) and `height` (`max(min_height, sum(children.height) + ...)`) flow **bottom-up** from children. Cross-axis alignment is controlled with `align: Align` (`Align.Left` default, `Align.Center`, or `Align.Right`).
-* **`HStack`** stacks children left-to-right (`x: prev ? prev.right + gap : x`). Both `width` and `height` default to **bottom-up**, with cross-axis `align` (`Align.Top` default, `Align.Center`, or `Align.Bottom`).
-* **`VStackStretch`** is the workhorse for document columns and vertical panels: it **requires `width`** (or receives `width` from its parent) and **pushes `width` down** to every child so text wraps and cards fill the column cleanly. It provides two overloads: `(width)` with bottom-up `height`, and `(width, height)` for a fixed box.
-* **`HStackStretch`** is the horizontal counterpart: it **requires `height`** and **pushes `height` down** to every child (with `(height)` for bottom-up `width` and `(width, height)` for a fixed box).
+* **`VStack`** stacks children top-to-bottom. Both width and height shrink-wrap its children by default, and `align` aligns children horizontally (`Align.Left`, `Align.Center`, or `Align.Right`).
+* **`HStack`** stacks children left-to-right. Both width and height shrink-wrap its children by default, and `align` aligns children vertically (`Align.Top`, `Align.Center`, or `Align.Bottom`).
+* **`VStackStretch`** is the workhorse for columns and cards: it takes a `width` (explicitly or from its parent) and passes that `width` down to every child so text wraps and cards fill the column. Height defaults to bottom-up, or can be fixed by passing `height`.
+* **`HStackStretch`** is the horizontal counterpart: it takes a `height` and passes it down to every child, with width either bottom-up or fixed.
 
-Here is a side-by-side comparison of `VStack(align: Align.Center)` (intrinsic child widths, centered) and `VStackStretch(width: 140px)` (every child stretched to `140px`):
+Here is `VStack(align: Align.Center)` next to `VStackStretch(width: 140px)`:
 
 ```dt
 \use std:Align
@@ -384,15 +359,15 @@ Here is a side-by-side comparison of `VStack(align: Align.Center)` (intrinsic ch
 
 <img src="images/modules_and_components/example_5.png" alt="Example 5" width="310" height="124">
 
-Notice that inside `\VStackStretch`, the `\Chip` elements do not even specify a `width`—they inherit `width: 140px` automatically from `\VStackStretch`'s `\Children(...)`.
+Inside `\VStackStretch`, the `\Chip` elements don't specify a `width`—they receive `140px` automatically from `\VStackStretch`.
 
 ### Padding: `Pad`, `PadIn`, `PadOut`
 
-All three padding containers wrap a **single child** (`\assert children.len == 1`) and differ strictly in which axes flow top-down vs bottom-up:
+All three padding containers wrap a single child and differ only in which way size flows:
 
-* **`Pad`** follows the standard **width-down, height-up** document flow: it receives `width` from its parent (defaulting to `parent.width - 2 * (x - parent.left)`), subtracts `2 * padding_x` before passing `width` to its child, and computes its own `\alias height = only(children.height) + 2 * padding_y`. Accepts `padding` (default `0px`), or overrides `padding_x` and `padding_y`.
-* **`PadIn`** pushes dimensions **inward (top-down)** from the parent to the child. Its four overloads cover 2D uniform (`padding`), 2D asymmetric (`padding_x, padding_y`), 1D horizontal (`padding_x`, height bottom-up), and 1D vertical (`padding_y`, width bottom-up).
-* **`PadOut`** expands dimensions **outward (bottom-up)** around the child's intrinsic size. Its six overloads cover 2D uniform (`padding`), 2D asymmetric (`padding_x, padding_y`), 1D `padding_x` (with either bottom-up height or top-down `height` pass-through), and 1D `padding_y` (with either bottom-up width or top-down `width` pass-through).
+* **`Pad`** uses standard document flow (**width down, height up**): it takes `width` from its parent, insets it for the child, and grows its height around the child. Accepts `padding`, or separate `padding_x` and `padding_y`.
+* **`PadIn`** pushes dimensions **inward (top-down)** from the parent to the child—useful when padding inside a fixed-size box. Overloaded for uniform `padding`, `(padding_x, padding_y)`, or 1D `padding_x` / `padding_y`.
+* **`PadOut`** expands **outward (bottom-up)** around a child's own size—useful around badges, pills, or fixed boxes. Also overloaded for uniform, asymmetric, or 1D padding.
 
 ```dt
 \use std:layout/HStack
@@ -444,7 +419,7 @@ All three padding containers wrap a **single child** (`\assert children.len == 1
 
 ### Alignment & Centering: `Center`, `CenterNoClamp`, `HCenter`, `VCenter`, `HCenterUp`, `VCenterUp`, `Align`
 
-Cross-axis alignment enums live in `std:Align`:
+Alignment values live in `std:Align`:
 
 ```dt
 \Enum Align {
@@ -454,14 +429,14 @@ Cross-axis alignment enums live in `std:Align`:
 }
 ```
 
-(`Left`, `Center`, `Right`, `Justify`, and `JustifyAll` are also used by `\ParagraphStyle`, while `VStack` uses `Left`/`Center`/`Right` and `HStack` uses `Top`/`Center`/`Bottom`.)
+`VStack` uses `Left`/`Center`/`Right`, `HStack` uses `Top`/`Center`/`Bottom`, and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
 
-For centering a child inside available space, `std:layout` provides six focused containers so the off-axis always flows in the direction your layout needs:
+For centering a child inside available space, `std:layout` provides six containers:
 
-* **`Center`** — centers a single child both horizontally and vertically. If the child is larger than the parent, `max(0, ...)` clamps the offset to the parent's `left`/`top` edge and expands `Center`'s own `width`/`height` to fit the child.
-* **`CenterNoClamp`** — centers one or more children geometrically within the parent's exact `width`/`height` without clamping (so a child wider than the container overflows symmetrically on both sides).
-* **`HCenter`** vs **`HCenterUp`** — both center a single child horizontally. `HCenter` takes its height **top-down** (`parent.bottom - y`), whereas `HCenterUp` takes its height **bottom-up** (`\alias height = only(children.height)`). Use `HCenterUp` inside vertical stacks so the container shrinks vertically to fit the centered item!
-* **`VCenter`** vs **`VCenterUp`** — mirror image for vertical centering. `VCenter` takes its width **top-down** (`parent.right - x`), whereas `VCenterUp` takes its width **bottom-up** (`\alias width = only(children.width)`). Use `VCenterUp` inside horizontal rows (`HStackStretch`)!
+* **`Center`** centers a single child both horizontally and vertically. If the child is larger than the parent, `Center` grows to fit it instead of overflowing negatively.
+* **`CenterNoClamp`** centers one or more children strictly within the parent's bounds without clamping (oversized children overflow evenly on both sides).
+* **`HCenter`** and **`HCenterUp`** center a single child horizontally. `HCenter` fills its parent's height, while `HCenterUp` shrinks its height to fit the child—use `HCenterUp` inside vertical stacks.
+* **`VCenter`** and **`VCenterUp`** center a single child vertically. `VCenter` fills its parent's width, while `VCenterUp` shrinks its width to fit the child—use `VCenterUp` inside horizontal rows (`HStackStretch`).
 
 ```dt
 \use std:layout/VStackStretch
@@ -506,14 +481,11 @@ For centering a child inside available space, `std:layout` provides six focused 
 
 ### Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`
 
-When a uniform `gap` isn't enough—for instance, when you want extra breathing room before a footer or a hairline rule separating sections—use `Spacer`, `HDivider`, and `VDivider`:
+When a uniform `gap` isn't enough—for extra breathing room or a dividing line—use `Spacer`, `HDivider`, and `VDivider`:
 
-* **`Spacer`** is a non-rendering spatial element with three overloads:
-  * `\Spacer(height: 16px)` inside a vertical stack (`\alias width = 0px`).
-  * `\Spacer(width: 24px)` inside a horizontal stack (`\alias height = 0px`).
-  * `\Spacer(width: 16px, height: 16px)` for explicit 2D separation.
-* **`HDivider`** draws a horizontal hairline (`thickness: Distance = 1px`, `color: Color = #334155`). It has two overloads: fluid (`\alias width = parent.width`) and fixed (`width: Distance`).
-* **`VDivider`** draws a vertical hairline (`thickness: Distance = 1px`, `color: Color = #334155`). It also has fluid (`\alias height = parent.height`) and fixed (`height: Distance`) overloads.
+* **`Spacer`** inserts empty space: `\Spacer(height: 16px)` in a vertical stack, `\Spacer(width: 24px)` in a horizontal stack, or `\Spacer(width: 16px, height: 16px)` for both axes.
+* **`HDivider`** draws a horizontal line (`thickness`, `color`). Either stretches to `parent.width` automatically or takes an explicit `width`.
+* **`VDivider`** draws a vertical line (`thickness`, `color`). Either stretches to `parent.height` automatically or takes an explicit `height`.
 
 ```dt
 \use std:layout/VStackStretch
@@ -546,37 +518,27 @@ When a uniform `gap` isn't enough—for instance, when you want extra breathing 
 
 <img src="images/modules_and_components/example_8.png" alt="Example 8" width="296" height="144">
 
-### Choosing the Right Component for Your DAG Direction
+### Quick Reference: Choosing by Size Direction
 
-Every DAG cycle in layout comes from pairing a container that reads a dimension *bottom-up* with a child that reads the same dimension *top-down* (or vice versa). Use this reference table to pick the library component whose width and height flow match its parent and children:
+Layout cycles happen when a container tries to size itself from a child while that child tries to size itself from the container along the same axis. Use this cheat sheet to match a container with its parent and children:
 
 | Component | Children | Width Flow | Height Flow | Common Use |
 | :--- | :---: | :--- | :--- | :--- |
 | **`VStack`** | Any | Bottom-up *(or explicit)* | Bottom-up *(or explicit)* | Compact vertical lists, icon+label stacks |
 | **`HStack`** | Any | Bottom-up *(or explicit)* | Bottom-up *(or explicit)* | Button bars, inline badges, side-by-side cards |
-| **`VStackStretch(width)`** | Any | **Top-down** (pushed to children) | **Bottom-up** | Document columns, cards, form sections |
-| **`VStackStretch(width, height)`** | Any | **Top-down** (pushed to children) | **Top-down** (fixed) | Fixed-height panels with stretched rows |
-| **`HStackStretch(height)`** | Any | **Bottom-up** | **Top-down** (pushed to children) | Toolbars, metadata strips with `VDivider` |
-| **`HStackStretch(width, height)`** | Any | **Top-down** (fixed) | **Top-down** (pushed to children) | Fixed-size header bars |
-| **`Pad`** | `1` | **Top-down** (inset to child) | **Bottom-up** (+ `2 * padding_y`) | Standard width-down, height-up page/card padding |
-| **`PadIn(padding)` / `(padding_x, padding_y)`** | `1` | **Top-down** (inset to child) | **Top-down** (inset to child) | Insetting content inside a fixed-size box |
-| **`PadIn(padding_x)`** | `1` | **Top-down** (inset to child) | **Bottom-up** (pass-through) | Horizontal page margins in a vertical flow |
-| **`PadIn(padding_y)`** | `1` | **Bottom-up** (pass-through) | **Top-down** (inset to child) | Vertical inset inside a fixed-height row |
-| **`PadOut(padding)` / `(padding_x, padding_y)`** | `1` | **Bottom-up** (+ `2 * padding_x`) | **Bottom-up** (+ `2 * padding_y`) | Wrapping intrinsic badges, pills, or fixed boxes |
-| **`PadOut(padding_x)`** / **`(padding_x, height)`** | `1` | **Bottom-up** (+ `2 * padding_x`) | Bottom-up / Top-down pass-through | Horizontal padding around intrinsic items in a row |
-| **`PadOut(padding_y)`** / **`(padding_y, width)`** | `1` | Bottom-up / Top-down pass-through | **Bottom-up** (+ `2 * padding_y`) | Vertical padding around wrapped text in a column |
-| **`Center`** | `1` | Top-down (min-clamped by child) | Top-down (min-clamped by child) | Centering a label inside a button or box |
-| **`CenterNoClamp`** | Any | **Top-down** (strict parent bounds) | **Top-down** (strict parent bounds) | Unclamped overlays or multi-child centering |
-| **`HCenter`** | `1` | Top-down (min-clamped by child) | **Top-down** (`parent.bottom - y`) | Horizontally centering inside a fixed-height box |
-| **`HCenterUp`** | `1` | Top-down (min-clamped by child) | **Bottom-up** (`only(children.height)`) | Horizontally centering headings/figures in a `VStackStretch` |
-| **`VCenter`** | `1` | **Top-down** (`parent.right - x`) | Top-down (min-clamped by child) | Vertically centering inside a fixed-width box |
-| **`VCenterUp`** | `1` | **Bottom-up** (`only(children.width)`) | Top-down (min-clamped by child) | Vertically centering badges/text in an `HStackStretch` |
-| **`HDivider`** *(fluid / fixed)* | `0` | Top-down (`parent.width`) / Explicit | Explicit (`thickness`) | Separating sections in `VStackStretch` (fluid) or `VStack` (fixed) |
-| **`VDivider`** *(fluid / fixed)* | `0` | Explicit (`thickness`) | Top-down (`parent.height`) / Explicit | Separating items in `HStackStretch` (fluid) or `HStack` (fixed) |
-| **`Spacer`** | `0` | Explicit (or `0px`) | Explicit (or `0px`) | Inserting custom gaps inside stacks |
+| **`VStackStretch`** | Any | **Top-down** (pushed to children) | Bottom-up *(or fixed)* | Document columns, cards, form sections |
+| **`HStackStretch`** | Any | Bottom-up *(or fixed)* | **Top-down** (pushed to children) | Toolbars, metadata rows with `VDivider` |
+| **`Pad`** | `1` | **Top-down** (inset) | **Bottom-up** (+ padding) | Standard width-down, height-up page/card padding |
+| **`PadIn`** | `1` | **Top-down** (on padded axes) | **Top-down** (on padded axes) | Padding inside a fixed-size box or margins |
+| **`PadOut`** | `1` | **Bottom-up** (on padded axes) | **Bottom-up** (on padded axes) | Padding around intrinsic badges, pills, or fixed boxes |
+| **`Center`** / **`CenterNoClamp`** | `1` / Any | **Top-down** | **Top-down** | Centering a label or overlay inside a box |
+| **`HCenter`** / **`HCenterUp`** | `1` | **Top-down** | Top-down / **Bottom-up** | Centering headings/figures in a `VStackStretch` (`HCenterUp`) |
+| **`VCenter`** / **`VCenterUp`** | `1` | Top-down / **Bottom-up** | **Top-down** | Centering badges/text in an `HStackStretch` (`VCenterUp`) |
+| **`HDivider`** / **`VDivider`** | `0` | Fluid or explicit | Fluid or explicit | Hairline rules between stack items |
+| **`Spacer`** | `0` | Explicit (or `0px`) | Explicit (or `0px`) | Extra space inside stacks |
 
-> **Rule of thumb:** In a standard **width-down, height-up** column (`VStackStretch`), reach for **`Pad`**, **`HCenterUp`**, and fluid **`HDivider`**. Inside an intrinsic **bottom-up** container (`VStack` or `HStack`), avoid fluid children that read `parent.width` or `parent.height`—use **`PadOut`**, **`VCenterUp`**, and fixed-size dividers (`\HDivider(width: ...)` / `\VDivider(height: ...)`) instead.
+> **Rule of thumb:** In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`HCenterUp`**, and fluid **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), avoid fluid children that read `parent.width` or `parent.height`—use **`PadOut`**, **`VCenterUp`**, and fixed-size dividers (`\HDivider(width: ...)` / `\VDivider(height: ...)`) instead.
 
 ---
 
-With modules, overloading, style bundles, and the standard layout library in hand, you can structure reusable layouts cleanly without fighting dependency cycles. Next, we'll look at DirectedType's visual primitives—`\Window`, painter's order (`z`), `\Rect`, `\Line`, `\Image`, `\Shadow`, `\Clip`, and `ScrollView`.
+With packages, modules, overloading, style bundles, and `std:layout` in hand, you have the building blocks for structured, reusable layouts. Next, we'll look at DirectedType's visual primitives—`\Window`, painter's order (`z`), `\Rect`, `\Line`, `\Image`, `\Shadow`, `\Clip`, and `ScrollView`.

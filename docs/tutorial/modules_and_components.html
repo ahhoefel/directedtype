@@ -703,17 +703,16 @@
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#importing-with-use" data-target="importing-with-use">Importing with \use</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#visibility-export-and-private" data-target="visibility-export-and-private">Visibility (\export and \private)</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#component-overloading" data-target="component-overloading">Component Overloading</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#defining-overloads" data-target="defining-overloads">Defining Overloads</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#overload-disjointness--ambiguity-rules" data-target="overload-disjointness--ambiguity-rules">Overload Disjointness &amp; Ambiguity Rules</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#how-call-site-selection-works" data-target="how-call-site-selection-works">How Call-Site Selection Works</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#keeping-overloads-unambiguous" data-target="keeping-overloads-unambiguous">Keeping Overloads Unambiguous</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#how-overloads-are-chosen" data-target="how-overloads-are-chosen">How Overloads Are Chosen</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#style--theme-components" data-target="style--theme-components">Style &amp; Theme Components</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#shared-theme-files-themedefaultdt" data-target="shared-theme-files-themedefaultdt">Shared Theme Files (theme/default.dt)</a></li>
-      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-tour-stdlayout" data-target="standard-layout-library-tour-stdlayout">Standard Layout Library Tour (std:layout)</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#shared-theme-files" data-target="shared-theme-files">Shared Theme Files</a></li>
+      <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-stdlayout" data-target="standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" data-target="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align" data-target="alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spacing--dividers-spacer-hdivider-vdivider" data-target="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#choosing-the-right-component-for-your-dag-direction" data-target="choosing-the-right-component-for-your-dag-direction">Choosing the Right Component for Your DAG Direction</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#quick-reference-choosing-by-size-direction" data-target="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
     </ul>
   </nav>
 </aside>
@@ -728,17 +727,16 @@
     <li class="dt-inline-toc-depth-0"><a href="#importing-with-use">Importing with \use</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#visibility-export-and-private">Visibility (\export and \private)</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#component-overloading">Component Overloading</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#defining-overloads">Defining Overloads</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#overload-disjointness--ambiguity-rules">Overload Disjointness &amp; Ambiguity Rules</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#how-call-site-selection-works">How Call-Site Selection Works</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#keeping-overloads-unambiguous">Keeping Overloads Unambiguous</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#how-overloads-are-chosen">How Overloads Are Chosen</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#style--theme-components">Style &amp; Theme Components</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#shared-theme-files-themedefaultdt">Shared Theme Files (theme/default.dt)</a></li>
-    <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-tour-stdlayout">Standard Layout Library Tour (std:layout)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#shared-theme-files">Shared Theme Files</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#choosing-the-right-component-for-your-dag-direction">Choosing the Right Component for Your DAG Direction</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
   </ul>
 </nav>
 <p>In the <a href="intro.html">Introduction</a> and <a href="values_and_expressions.html">Values, Types, Expressions &amp; Scoping</a>, we built components in a single file using DirectedType's expression language and DAG model. Real documents and applications quickly grow beyond one file: you want to split components into reusable modules, support multiple sizing directions cleanly, bundle visual tokens into themes, and compose layouts from battle-tested building blocks.</p>
@@ -817,15 +815,9 @@ material = { path = &quot;../material&quot; }</code></pre>
 </div>
 <p>If a component has multiple overloads in the same file, all of them must share the same visibility.</p>
 <h2 id="component-overloading">Component Overloading<a class="dt-anchor" href="#component-overloading" aria-label="Link to section">#</a></h2>
-<p>In a single-pass DAG layout engine, a component's sizing mode determines the direction of its dependency edges:</p>
-<ul>
-  <li>A component with <strong>top-down width</strong> accepts <code>width: Distance</code> as an input parameter and passes width down to its children.</li>
-  <li>A component with <strong>bottom-up width</strong> omits <code>width</code> from its parameters and computes <code>\alias width = ...</code> from its children or content.</li>
-</ul>
-<p>If you try to merge both modes into one signature with a sentinel default (like <code>width: Distance = 0</code> and <code>width &gt; 0 ? width : parent.width</code>), the unused <code>parent.width</code> branch can remain in the dependency graph and trigger phantom cycle errors whenever the component is placed inside a bottom-up container.</p>
-<p>DirectedType solves this with <strong>compile-time component overloading</strong>: multiple <code>\Component</code> definitions can share the same name as long as their parameter signatures are statically unambiguous.</p>
-<h3 id="defining-overloads">Defining Overloads<a class="dt-anchor" href="#defining-overloads" aria-label="Link to section">#</a></h3>
-<p>In the <a href="intro.html">Introduction</a>, we briefly saw <code>\Rectangle</code> overloaded by <code>(area, width)</code> and <code>(area, height)</code>. Each overload exposes the missing dimension as an <code>\alias</code>, so both produce the same <code>width</code> and <code>height</code> public ports while computing them in opposite directions:</p>
+<p>Sometimes a component needs to be sized in more than one way—for example, taking an explicit <code>width</code> from its parent in one place, or sizing itself to fit its contents in another. Because DirectedType resolves layout in a single DAG pass, trying to combine both directions into one component with a default like <code>width = 0</code> and an <code>if/else</code> fallback can leave unused dependency edges behind and cause cycle errors.</p>
+<p>Instead, DirectedType lets you define multiple <strong>overloads</strong> of the same component, each with its own parameter list and dependency direction.</p>
+<p>In the <a href="intro.html">Introduction</a>, we briefly saw <code>\Rectangle</code> overloaded by <code>(area, width)</code> and <code>(area, height)</code>. Here is a rendered version, <code>\AreaBox</code>: each overload computes the missing dimension as an <code>\alias</code>, so both expose the same <code>width</code> and <code>height</code> properties while computing them in opposite directions:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
@@ -855,19 +847,10 @@ material = { path = &quot;../material&quot; }</code></pre>
 <span class="tok-component">\AreaBox</span>(<span class="tok-prop">x</span>: <span class="tok-number">136px</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">area</span>: target_area, <span class="tok-prop">height</span>: <span class="tok-number">60px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#7c3aed"></span>#7c3aed</span>)</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_1.png" alt="Example 1" width="252" height="96"></figure>
-<p>Notice that both boxes have the exact same area (<code>4800px²</code>): the blue box takes <code>width: 120px</code> and derives <code>height = 40px</code>, while the purple box takes <code>height: 60px</code> and derives <code>width = 80px</code>.</p>
-<p>The standard library uses this exact pattern everywhere:</p>
-<ul>
-  <li><strong><code>PadIn</code></strong> defines four overloads: 2D uniform (<code>padding</code>), 2D asymmetric (<code>padding_x</code>, <code>padding_y</code>), 1D horizontal (<code>padding_x</code> only, passing height bottom-up), and 1D vertical (<code>padding_y</code> only, passing width bottom-up).</li>
-  <li><strong><code>HDivider</code></strong> defines two overloads: a fluid divider that spans <code>parent.width</code> (no <code>width</code> parameter, exposes <code>\alias width = parent.width</code>), and a fixed divider that requires <code>width: Distance</code>.</li>
-  <li><strong><code>VStackStretch</code></strong> defines two overloads: <code>(width, height)</code> for a fixed box, and <code>(width)</code> with <code>\alias height</code> derived bottom-up from children.</li>
-</ul>
-<h3 id="overload-disjointness--ambiguity-rules">Overload Disjointness &amp; Ambiguity Rules<a class="dt-anchor" href="#overload-disjointness--ambiguity-rules" aria-label="Link to section">#</a></h3>
-<p>To guarantee that overload resolution never relies on fragile heuristics, the compiler enforces a strict <strong>definition-time disjointness rule</strong>:</p>
-<blockquote>
-<p>Two overloads of the same component are valid together if and only if <strong>at least one of them requires a parameter that the other overload does not accept at all</strong> (neither as a required parameter nor as an optional parameter).</p>
-</blockquote>
-<p>Equivalently, if every required parameter of overload A is accepted by overload B, <em>and</em> every required parameter of overload B is accepted by overload A, then a caller passing the union of both required sets could match both overloads. The compiler rejects such pairs immediately when the component is defined—even before any call site is written:</p>
+<p>Both boxes have the same area (<code>4800px²</code>): the blue box takes <code>width: 120px</code> and computes <code>height = 40px</code>, while the purple box takes <code>height: 60px</code> and computes <code>width = 80px</code>.</p>
+<h3 id="keeping-overloads-unambiguous">Keeping Overloads Unambiguous<a class="dt-anchor" href="#keeping-overloads-unambiguous" aria-label="Link to section">#</a></h3>
+<p>When two overloads share a name, it must be impossible for any call to match both. At least one of the two overloads must <strong>require</strong> a parameter that the other does <strong>not accept at all</strong> (not even with a default value).</p>
+<p>In <code>AreaBox</code> above, overload 1 requires <code>width</code> and doesn't accept <code>height</code>, while overload 2 requires <code>height</code> and doesn't accept <code>width</code>. By contrast, the two <code>Panel</code> overloads below both accept <code>width</code> and <code>height</code> (just with different defaults), so a call passing both would match either one. The compiler catches this right when the overloads are defined:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Panel(<span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = <span class="tok-number">40px</span>) {
@@ -884,26 +867,20 @@ material = { path = &quot;../material&quot; }</code></pre>
   <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
   <pre><code>Compile error: Potentially ambiguous overloads for component 'Panel': signatures [&quot;width&quot;, &quot;height&quot;] and [&quot;height&quot;, &quot;width&quot;] both accept properties [&quot;height&quot;, &quot;width&quot;] (1:1)</code></pre>
 </div>
-<p>Look at why <code>PadIn</code>'s 1D and 2D overloads <em>do</em> pass this check:</p>
-<ul>
-  <li>2D asymmetric <code>PadIn(padding_x, padding_y, ...)</code> requires both <code>padding_x</code> and <code>padding_y</code>.</li>
-  <li>1D horizontal <code>PadIn(padding_x, ...)</code> does <strong>not</strong> accept <code>padding_y</code> at all—so the 2D overload requires a parameter (<code>padding_y</code>) outside the 1D overload's parameter set.</li>
-  <li>Similarly, in <code>HDivider</code>, the fluid overload exposes <code>width</code> as an <code>\alias</code> rather than a parameter, so the fixed overload's required <code>width</code> parameter separates the two cleanly.</li>
-</ul>
-<h3 id="how-call-site-selection-works">How Call-Site Selection Works<a class="dt-anchor" href="#how-call-site-selection-works" aria-label="Link to section">#</a></h3>
-<p>When you instantiate an overloaded component like <code>\PadIn(padding_x: 16px) { ... }</code>, the compiler collects all ports supplied to that instance from three sources:</p>
+<h3 id="how-overloads-are-chosen">How Overloads Are Chosen<a class="dt-anchor" href="#how-overloads-are-chosen" aria-label="Link to section">#</a></h3>
+<p>When you use an overloaded component, DirectedType gathers all the properties supplied to it from three places:</p>
 <ol>
-  <li>Explicit arguments written on the element (<code>padding_x: 16px</code>).</li>
-  <li>Ambient ports pushed down by the enclosing parent's <code>\Children(...)</code> directive (for example, <code>x</code>, <code>y</code>, or <code>width</code>).</li>
+  <li>Explicit arguments written on the component (<code>label: &quot;Compact&quot;</code>).</li>
+  <li>Properties passed down by its parent's <code>\Children(...)</code> directive (such as <code>x</code>, <code>y</code>, or <code>width</code>).</li>
   <li>Matching <code>\env</code> bindings in scope for <code>env</code> parameters.</li>
 </ol>
-<p>It then selects the unique overload whose required parameters are all satisfied and whose parameter list accepts every supplied port.</p>
-<p>Because ports injected by <code>\Children(...)</code> participate in overload selection, the exact same component literal can resolve to different overloads depending on its parent container. In the example below, <code>\Tag</code> has an intrinsic-width overload (blue) and a fixed-width overload (teal). Neither call site writes <code>width:</code>, yet placing <code>\Tag</code> inside <code>\StretchedList</code> supplies <code>width</code> via <code>\Children</code> and switches it to the second overload:</p>
+<p>It then picks the overload whose required parameters are all present and that accepts every supplied property.</p>
+<p>Because <code>\Children(...)</code> participates in this choice, the exact same component literal can pick different overloads depending on its parent. Below, <code>\Tag</code> has an intrinsic-width overload (blue) and a fixed-width overload (teal). Neither call writes <code>width:</code>, yet placing <code>\Tag</code> inside <code>\StretchedList</code> supplies <code>width</code> through <code>\Children</code> and switches it to the second overload:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
 
-<span class="tok-comment">// Overload 1: intrinsic width (does not accept a `width` parameter)</span>
+<span class="tok-comment">// Overload 1: intrinsic width (does not accept `width`)</span>
 <span class="tok-keyword">\Component</span> Tag(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
     <span class="tok-keyword">\alias</span> width = lbl.width + <span class="tok-number">20px</span>;
     <span class="tok-keyword">\alias</span> height = <span class="tok-number">26px</span>;
@@ -926,7 +903,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.bottom + <span class="tok-number">8px</span> : <span class="tok-number">0</span>, <span class="tok-prop">width</span>: width)
 }
 
-<span class="tok-comment">// Identical \Tag literals select different overloads based on their parent's \Children:</span>
+<span class="tok-comment">// Identical \Tag literals pick different overloads based on their parent's \Children:</span>
 <span class="tok-component">\FreeList</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>) {
     <span class="tok-component">\Tag</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Compact&quot;</span>)
     <span class="tok-component">\Tag</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Intrinsic Width&quot;</span>)
@@ -939,8 +916,8 @@ material = { path = &quot;../material&quot; }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_2.png" alt="Example 2" width="326" height="96"></figure>
 <h2 id="style--theme-components">Style &amp; Theme Components<a class="dt-anchor" href="#style--theme-components" aria-label="Link to section">#</a></h2>
-<p>As components grow richer—cards with backgrounds, borders, corner radii, and padding, or buttons with normal, hover, and disabled colors—passing ten visual parameters into every call site quickly becomes tedious.</p>
-<p>Custom <code>\Component</code> definitions do <strong>not</strong> need spatial ports (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>) and can act like simple structs. This is useful for bundling visual properties into style components:</p>
+<p>As components grow richer—cards with backgrounds, borders, corner radii, and padding, or buttons with hover and disabled colors—passing ten visual parameters into every call quickly gets tedious.</p>
+<p>Custom <code>\Component</code> definitions do <strong>not</strong> need spatial properties (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>) and can act like simple structs. You can use them to bundle visual settings into reusable style objects, overload them for convenience (such as uniform <code>padding</code> vs. separate <code>padding_x</code> and <code>padding_y</code>), and pass them down automatically with <code>\env</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
@@ -968,7 +945,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     <span class="tok-prop">radius</span>: <span class="tok-type">Distance</span> = <span class="tok-number">8px</span>
 ) {}
 
-<span class="tok-comment">// Component that consumes a NoteStyle via an env parameter (overridable per instance)</span>
+<span class="tok-comment">// Component that reads NoteStyle from env (still overridable per instance)</span>
 <span class="tok-keyword">\Component</span> NoteCard(
     <span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left,
     <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top,
@@ -1002,13 +979,9 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_3.png" alt="Example 3" width="442" height="105"></figure>
-<p>This pattern combines two strengths of DirectedType:</p>
-<ul>
-  <li><strong>Overloaded style constructors</strong> (like <code>NoteStyle</code> above, or <code>CardStyle</code> and <code>LinkStyle</code> in the repository) let callers pass either compact uniform values (<code>padding: 12px</code>) or detailed per-axis/per-state values (<code>padding_x: 14px, padding_y: 12px</code>), while exposing a uniform set of aliases (<code>style.padding_x</code>, <code>style.padding_y</code>) to consumer components.</li>
-  <li><strong>Environmental propagation (<code>\env</code>)</strong> lets you set a theme once for an entire document or section (<code>\env note_style = light_note;</code>) while still permitting local overrides (<code>note_style: dark_note</code>) on any individual instance.</li>
-</ul>
-<h3 id="shared-theme-files-themedefaultdt">Shared Theme Files (<code>theme/default.dt</code>)<a class="dt-anchor" href="#shared-theme-files-themedefaultdt" aria-label="Link to section">#</a></h3>
-<p>In larger projects, you collect reusable style tokens into a dedicated theme file and import only what you need. DirectedType ships with <a href="../../theme/default.dt"><code>theme/default.dt</code></a>, which defines ready-to-use <code>CardStyle</code> (<code>card_light</code>, <code>card_dark</code>), <code>ButtonStyle</code> (<code>button_primary</code>, <code>button_secondary</code>, <code>button_outline</code>, <code>button_danger</code>, <code>button_success</code>, <code>button_ghost</code>), and <code>LinkStyle</code> (<code>link_default</code>, <code>link_subtle</code>, <code>link_danger</code>) presets:</p>
+<p>Both <code>NoteStyle</code> overloads expose <code>padding_x</code> and <code>padding_y</code>, so <code>NoteCard</code> never has to care which one the caller used. Setting <code>\env note_style = light_note</code> applies a theme across a whole section, while passing <code>note_style: dark_note</code> overrides it for a single card.</p>
+<h3 id="shared-theme-files">Shared Theme Files<a class="dt-anchor" href="#shared-theme-files" aria-label="Link to section">#</a></h3>
+<p>In a larger project, collect your shared style presets in a theme module (like <code>/theme/default</code>) and import only the presets you need:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
@@ -1018,7 +991,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 <span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
     <span class="tok-component">\Card</span>(<span class="tok-prop">style</span>: card_light, <span class="tok-prop">width</span>: <span class="tok-number">204px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
         <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) { card_light }
-        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#475569"></span>#475569</span>)) { Imported directly from theme/default.dt. }
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#475569"></span>#475569</span>)) { Imported directly from /theme/default. }
     }
     <span class="tok-component">\Card</span>(<span class="tok-prop">style</span>: card_dark, <span class="tok-prop">width</span>: <span class="tok-number">204px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
         <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>)) { card_dark }
@@ -1027,17 +1000,17 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_4.png" alt="Example 4" width="458" height="118"></figure>
-<h2 id="standard-layout-library-tour-stdlayout">Standard Layout Library Tour (<code>std:layout</code>)<a class="dt-anchor" href="#standard-layout-library-tour-stdlayout" aria-label="Link to section">#</a></h2>
-<p>Rather than rewriting <code>prev ? prev.bottom + gap : y</code> or centering math in every document, DirectedType provides a small, orthogonal set of layout primitives in <code>std:layout</code>. Each component encodes one clear DAG flow so you can compose arbitrarily complex layouts without guessing how constraints propagate.</p>
+<h2 id="standard-layout-library-stdlayout">Standard Layout Library (<code>std:layout</code>)<a class="dt-anchor" href="#standard-layout-library-stdlayout" aria-label="Link to section">#</a></h2>
+<p>Instead of rewriting positioning math in every document, <code>std:layout</code> provides building blocks for stacks, padding, centering, and spacing. Each component moves width and height in a clear direction—either <strong>top-down</strong> from the parent or <strong>bottom-up</strong> from its children—so you can combine them without creating cycles.</p>
 <h3 id="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: <code>VStack</code>, <code>HStack</code>, <code>VStackStretch</code>, <code>HStackStretch</code><a class="dt-anchor" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" aria-label="Link to section">#</a></h3>
-<p>Stacks arrange any number of children sequentially along a main axis with an optional <code>gap</code>:</p>
+<p>Stacks line up any number of children along a row or column with an optional <code>gap</code>:</p>
 <ul>
-  <li><strong><code>VStack</code></strong> stacks children top-to-bottom (<code>y: prev ? prev.bottom + gap : y</code>). By default, both <code>width</code> (<code>max(min_width, max(children.width))</code>) and <code>height</code> (<code>max(min_height, sum(children.height) + ...)</code>) flow <strong>bottom-up</strong> from children. Cross-axis alignment is controlled with <code>align: Align</code> (<code>Align.Left</code> default, <code>Align.Center</code>, or <code>Align.Right</code>).</li>
-  <li><strong><code>HStack</code></strong> stacks children left-to-right (<code>x: prev ? prev.right + gap : x</code>). Both <code>width</code> and <code>height</code> default to <strong>bottom-up</strong>, with cross-axis <code>align</code> (<code>Align.Top</code> default, <code>Align.Center</code>, or <code>Align.Bottom</code>).</li>
-  <li><strong><code>VStackStretch</code></strong> is the workhorse for document columns and vertical panels: it <strong>requires <code>width</code></strong> (or receives <code>width</code> from its parent) and <strong>pushes <code>width</code> down</strong> to every child so text wraps and cards fill the column cleanly. It provides two overloads: <code>(width)</code> with bottom-up <code>height</code>, and <code>(width, height)</code> for a fixed box.</li>
-  <li><strong><code>HStackStretch</code></strong> is the horizontal counterpart: it <strong>requires <code>height</code></strong> and <strong>pushes <code>height</code> down</strong> to every child (with <code>(height)</code> for bottom-up <code>width</code> and <code>(width, height)</code> for a fixed box).</li>
+  <li><strong><code>VStack</code></strong> stacks children top-to-bottom. Both width and height shrink-wrap its children by default, and <code>align</code> aligns children horizontally (<code>Align.Left</code>, <code>Align.Center</code>, or <code>Align.Right</code>).</li>
+  <li><strong><code>HStack</code></strong> stacks children left-to-right. Both width and height shrink-wrap its children by default, and <code>align</code> aligns children vertically (<code>Align.Top</code>, <code>Align.Center</code>, or <code>Align.Bottom</code>).</li>
+  <li><strong><code>VStackStretch</code></strong> is the workhorse for columns and cards: it takes a <code>width</code> (explicitly or from its parent) and passes that <code>width</code> down to every child so text wraps and cards fill the column. Height defaults to bottom-up, or can be fixed by passing <code>height</code>.</li>
+  <li><strong><code>HStackStretch</code></strong> is the horizontal counterpart: it takes a <code>height</code> and passes it down to every child, with width either bottom-up or fixed.</li>
 </ul>
-<p>Here is a side-by-side comparison of <code>VStack(align: Align.Center)</code> (intrinsic child widths, centered) and <code>VStackStretch(width: 140px)</code> (every child stretched to <code>140px</code>):</p>
+<p>Here is <code>VStack(align: Align.Center)</code> next to <code>VStackStretch(width: 140px)</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
@@ -1069,13 +1042,13 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_5.png" alt="Example 5" width="310" height="124"></figure>
-<p>Notice that inside <code>\VStackStretch</code>, the <code>\Chip</code> elements do not even specify a <code>width</code>—they inherit <code>width: 140px</code> automatically from <code>\VStackStretch</code>'s <code>\Children(...)</code>.</p>
+<p>Inside <code>\VStackStretch</code>, the <code>\Chip</code> elements don't specify a <code>width</code>—they receive <code>140px</code> automatically from <code>\VStackStretch</code>.</p>
 <h3 id="padding-pad-padin-padout">Padding: <code>Pad</code>, <code>PadIn</code>, <code>PadOut</code><a class="dt-anchor" href="#padding-pad-padin-padout" aria-label="Link to section">#</a></h3>
-<p>All three padding containers wrap a <strong>single child</strong> (<code>\assert children.len == 1</code>) and differ strictly in which axes flow top-down vs bottom-up:</p>
+<p>All three padding containers wrap a single child and differ only in which way size flows:</p>
 <ul>
-  <li><strong><code>Pad</code></strong> follows the standard <strong>width-down, height-up</strong> document flow: it receives <code>width</code> from its parent (defaulting to <code>parent.width - 2 * (x - parent.left)</code>), subtracts <code>2 * padding_x</code> before passing <code>width</code> to its child, and computes its own <code>\alias height = only(children.height) + 2 * padding_y</code>. Accepts <code>padding</code> (default <code>0px</code>), or overrides <code>padding_x</code> and <code>padding_y</code>.</li>
-  <li><strong><code>PadIn</code></strong> pushes dimensions <strong>inward (top-down)</strong> from the parent to the child. Its four overloads cover 2D uniform (<code>padding</code>), 2D asymmetric (<code>padding_x, padding_y</code>), 1D horizontal (<code>padding_x</code>, height bottom-up), and 1D vertical (<code>padding_y</code>, width bottom-up).</li>
-  <li><strong><code>PadOut</code></strong> expands dimensions <strong>outward (bottom-up)</strong> around the child's intrinsic size. Its six overloads cover 2D uniform (<code>padding</code>), 2D asymmetric (<code>padding_x, padding_y</code>), 1D <code>padding_x</code> (with either bottom-up height or top-down <code>height</code> pass-through), and 1D <code>padding_y</code> (with either bottom-up width or top-down <code>width</code> pass-through).</li>
+  <li><strong><code>Pad</code></strong> uses standard document flow (<strong>width down, height up</strong>): it takes <code>width</code> from its parent, insets it for the child, and grows its height around the child. Accepts <code>padding</code>, or separate <code>padding_x</code> and <code>padding_y</code>.</li>
+  <li><strong><code>PadIn</code></strong> pushes dimensions <strong>inward (top-down)</strong> from the parent to the child—useful when padding inside a fixed-size box. Overloaded for uniform <code>padding</code>, <code>(padding_x, padding_y)</code>, or 1D <code>padding_x</code> / <code>padding_y</code>.</li>
+  <li><strong><code>PadOut</code></strong> expands <strong>outward (bottom-up)</strong> around a child's own size—useful around badges, pills, or fixed boxes. Also overloaded for uniform, asymmetric, or 1D padding.</li>
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1125,7 +1098,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_6.png" alt="Example 6" width="402" height="100"></figure>
 <h3 id="alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: <code>Center</code>, <code>CenterNoClamp</code>, <code>HCenter</code>, <code>VCenter</code>, <code>HCenterUp</code>, <code>VCenterUp</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align" aria-label="Link to section">#</a></h3>
-<p>Cross-axis alignment enums live in <code>std:Align</code>:</p>
+<p>Alignment values live in <code>std:Align</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-component">\Enum</span> Align {
@@ -1134,13 +1107,13 @@ material = { path = &quot;../material&quot; }</code></pre>
     Top, Bottom, Stretch,
 }</code></pre>
 </div>
-<p>(<code>Left</code>, <code>Center</code>, <code>Right</code>, <code>Justify</code>, and <code>JustifyAll</code> are also used by <code>\ParagraphStyle</code>, while <code>VStack</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code> and <code>HStack</code> uses <code>Top</code>/<code>Center</code>/<code>Bottom</code>.)</p>
-<p>For centering a child inside available space, <code>std:layout</code> provides six focused containers so the off-axis always flows in the direction your layout needs:</p>
+<p><code>VStack</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>, <code>HStack</code> uses <code>Top</code>/<code>Center</code>/<code>Bottom</code>, and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
+<p>For centering a child inside available space, <code>std:layout</code> provides six containers:</p>
 <ul>
-  <li><strong><code>Center</code></strong> — centers a single child both horizontally and vertically. If the child is larger than the parent, <code>max(0, ...)</code> clamps the offset to the parent's <code>left</code>/<code>top</code> edge and expands <code>Center</code>'s own <code>width</code>/<code>height</code> to fit the child.</li>
-  <li><strong><code>CenterNoClamp</code></strong> — centers one or more children geometrically within the parent's exact <code>width</code>/<code>height</code> without clamping (so a child wider than the container overflows symmetrically on both sides).</li>
-  <li><strong><code>HCenter</code></strong> vs <strong><code>HCenterUp</code></strong> — both center a single child horizontally. <code>HCenter</code> takes its height <strong>top-down</strong> (<code>parent.bottom - y</code>), whereas <code>HCenterUp</code> takes its height <strong>bottom-up</strong> (<code>\alias height = only(children.height)</code>). Use <code>HCenterUp</code> inside vertical stacks so the container shrinks vertically to fit the centered item!</li>
-  <li><strong><code>VCenter</code></strong> vs <strong><code>VCenterUp</code></strong> — mirror image for vertical centering. <code>VCenter</code> takes its width <strong>top-down</strong> (<code>parent.right - x</code>), whereas <code>VCenterUp</code> takes its width <strong>bottom-up</strong> (<code>\alias width = only(children.width)</code>). Use <code>VCenterUp</code> inside horizontal rows (<code>HStackStretch</code>)!</li>
+  <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically. If the child is larger than the parent, <code>Center</code> grows to fit it instead of overflowing negatively.</li>
+  <li><strong><code>CenterNoClamp</code></strong> centers one or more children strictly within the parent's bounds without clamping (oversized children overflow evenly on both sides).</li>
+  <li><strong><code>HCenter</code></strong> and <strong><code>HCenterUp</code></strong> center a single child horizontally. <code>HCenter</code> fills its parent's height, while <code>HCenterUp</code> shrinks its height to fit the child—use <code>HCenterUp</code> inside vertical stacks.</li>
+  <li><strong><code>VCenter</code></strong> and <strong><code>VCenterUp</code></strong> center a single child vertically. <code>VCenter</code> fills its parent's width, while <code>VCenterUp</code> shrinks its width to fit the child—use <code>VCenterUp</code> inside horizontal rows (<code>HStackStretch</code>).</li>
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1183,17 +1156,11 @@ material = { path = &quot;../material&quot; }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_7.png" alt="Example 7" width="316" height="113"></figure>
 <h3 id="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: <code>Spacer</code>, <code>HDivider</code>, <code>VDivider</code><a class="dt-anchor" href="#spacing--dividers-spacer-hdivider-vdivider" aria-label="Link to section">#</a></h3>
-<p>When a uniform <code>gap</code> isn't enough—for instance, when you want extra breathing room before a footer or a hairline rule separating sections—use <code>Spacer</code>, <code>HDivider</code>, and <code>VDivider</code>:</p>
+<p>When a uniform <code>gap</code> isn't enough—for extra breathing room or a dividing line—use <code>Spacer</code>, <code>HDivider</code>, and <code>VDivider</code>:</p>
 <ul>
-  <li><strong><code>Spacer</code></strong> is a non-rendering spatial element with three overloads:
-<ul>
-  <li><code>\Spacer(height: 16px)</code> inside a vertical stack (<code>\alias width = 0px</code>).</li>
-  <li><code>\Spacer(width: 24px)</code> inside a horizontal stack (<code>\alias height = 0px</code>).</li>
-  <li><code>\Spacer(width: 16px, height: 16px)</code> for explicit 2D separation.</li>
-</ul>
-</li>
-  <li><strong><code>HDivider</code></strong> draws a horizontal hairline (<code>thickness: Distance = 1px</code>, <code>color: Color = #334155</code>). It has two overloads: fluid (<code>\alias width = parent.width</code>) and fixed (<code>width: Distance</code>).</li>
-  <li><strong><code>VDivider</code></strong> draws a vertical hairline (<code>thickness: Distance = 1px</code>, <code>color: Color = #334155</code>). It also has fluid (<code>\alias height = parent.height</code>) and fixed (<code>height: Distance</code>) overloads.</li>
+  <li><strong><code>Spacer</code></strong> inserts empty space: <code>\Spacer(height: 16px)</code> in a vertical stack, <code>\Spacer(width: 24px)</code> in a horizontal stack, or <code>\Spacer(width: 16px, height: 16px)</code> for both axes.</li>
+  <li><strong><code>HDivider</code></strong> draws a horizontal line (<code>thickness</code>, <code>color</code>). Either stretches to <code>parent.width</code> automatically or takes an explicit <code>width</code>.</li>
+  <li><strong><code>VDivider</code></strong> draws a vertical line (<code>thickness</code>, <code>color</code>). Either stretches to <code>parent.height</code> automatically or takes an explicit <code>height</code>.</li>
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1225,8 +1192,8 @@ material = { path = &quot;../material&quot; }</code></pre>
 <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: panel.x, <span class="tok-prop">y</span>: panel.y, <span class="tok-prop">width</span>: panel.width, <span class="tok-prop">height</span>: panel.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>, <span class="tok-prop">z</span>: -<span class="tok-number">1</span>)</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_8.png" alt="Example 8" width="296" height="144"></figure>
-<h3 id="choosing-the-right-component-for-your-dag-direction">Choosing the Right Component for Your DAG Direction<a class="dt-anchor" href="#choosing-the-right-component-for-your-dag-direction" aria-label="Link to section">#</a></h3>
-<p>Every DAG cycle in layout comes from pairing a container that reads a dimension <em>bottom-up</em> with a child that reads the same dimension <em>top-down</em> (or vice versa). Use this reference table to pick the library component whose width and height flow match its parent and children:</p>
+<h3 id="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction<a class="dt-anchor" href="#quick-reference-choosing-by-size-direction" aria-label="Link to section">#</a></h3>
+<p>Layout cycles happen when a container tries to size itself from a child while that child tries to size itself from the container along the same axis. Use this cheat sheet to match a container with its parent and children:</p>
 <div class="dt-table-wrap"><table>
 <thead>
 <tr><th style="text-align:left">Component</th><th style="text-align:center">Children</th><th style="text-align:left">Width Flow</th><th style="text-align:left">Height Flow</th><th style="text-align:left">Common Use</th></tr>
@@ -1234,33 +1201,23 @@ material = { path = &quot;../material&quot; }</code></pre>
 <tbody>
 <tr><td style="text-align:left"><strong><code>VStack</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Compact vertical lists, icon+label stacks</td></tr>
 <tr><td style="text-align:left"><strong><code>HStack</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Button bars, inline badges, side-by-side cards</td></tr>
-<tr><td style="text-align:left"><strong><code>VStackStretch(width)</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left"><strong>Bottom-up</strong></td><td style="text-align:left">Document columns, cards, form sections</td></tr>
-<tr><td style="text-align:left"><strong><code>VStackStretch(width, height)</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left"><strong>Top-down</strong> (fixed)</td><td style="text-align:left">Fixed-height panels with stretched rows</td></tr>
-<tr><td style="text-align:left"><strong><code>HStackStretch(height)</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Bottom-up</strong></td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Toolbars, metadata strips with <code>VDivider</code></td></tr>
-<tr><td style="text-align:left"><strong><code>HStackStretch(width, height)</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (fixed)</td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Fixed-size header bars</td></tr>
-<tr><td style="text-align:left"><strong><code>Pad</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_y</code>)</td><td style="text-align:left">Standard width-down, height-up page/card padding</td></tr>
-<tr><td style="text-align:left"><strong><code>PadIn(padding)</code> / <code>(padding_x, padding_y)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left">Insetting content inside a fixed-size box</td></tr>
-<tr><td style="text-align:left"><strong><code>PadIn(padding_x)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left"><strong>Bottom-up</strong> (pass-through)</td><td style="text-align:left">Horizontal page margins in a vertical flow</td></tr>
-<tr><td style="text-align:left"><strong><code>PadIn(padding_y)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (pass-through)</td><td style="text-align:left"><strong>Top-down</strong> (inset to child)</td><td style="text-align:left">Vertical inset inside a fixed-height row</td></tr>
-<tr><td style="text-align:left"><strong><code>PadOut(padding)</code> / <code>(padding_x, padding_y)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_x</code>)</td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_y</code>)</td><td style="text-align:left">Wrapping intrinsic badges, pills, or fixed boxes</td></tr>
-<tr><td style="text-align:left"><strong><code>PadOut(padding_x)</code></strong> / <strong><code>(padding_x, height)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_x</code>)</td><td style="text-align:left">Bottom-up / Top-down pass-through</td><td style="text-align:left">Horizontal padding around intrinsic items in a row</td></tr>
-<tr><td style="text-align:left"><strong><code>PadOut(padding_y)</code></strong> / <strong><code>(padding_y, width)</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Bottom-up / Top-down pass-through</td><td style="text-align:left"><strong>Bottom-up</strong> (+ <code>2 * padding_y</code>)</td><td style="text-align:left">Vertical padding around wrapped text in a column</td></tr>
-<tr><td style="text-align:left"><strong><code>Center</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left">Centering a label inside a button or box</td></tr>
-<tr><td style="text-align:left"><strong><code>CenterNoClamp</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (strict parent bounds)</td><td style="text-align:left"><strong>Top-down</strong> (strict parent bounds)</td><td style="text-align:left">Unclamped overlays or multi-child centering</td></tr>
-<tr><td style="text-align:left"><strong><code>HCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left"><strong>Top-down</strong> (<code>parent.bottom - y</code>)</td><td style="text-align:left">Horizontally centering inside a fixed-height box</td></tr>
-<tr><td style="text-align:left"><strong><code>HCenterUp</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left"><strong>Bottom-up</strong> (<code>only(children.height)</code>)</td><td style="text-align:left">Horizontally centering headings/figures in a <code>VStackStretch</code></td></tr>
-<tr><td style="text-align:left"><strong><code>VCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (<code>parent.right - x</code>)</td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left">Vertically centering inside a fixed-width box</td></tr>
-<tr><td style="text-align:left"><strong><code>VCenterUp</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (<code>only(children.width)</code>)</td><td style="text-align:left">Top-down (min-clamped by child)</td><td style="text-align:left">Vertically centering badges/text in an <code>HStackStretch</code></td></tr>
-<tr><td style="text-align:left"><strong><code>HDivider</code></strong> <em>(fluid / fixed)</em></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Top-down (<code>parent.width</code>) / Explicit</td><td style="text-align:left">Explicit (<code>thickness</code>)</td><td style="text-align:left">Separating sections in <code>VStackStretch</code> (fluid) or <code>VStack</code> (fixed)</td></tr>
-<tr><td style="text-align:left"><strong><code>VDivider</code></strong> <em>(fluid / fixed)</em></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Explicit (<code>thickness</code>)</td><td style="text-align:left">Top-down (<code>parent.height</code>) / Explicit</td><td style="text-align:left">Separating items in <code>HStackStretch</code> (fluid) or <code>HStack</code> (fixed)</td></tr>
-<tr><td style="text-align:left"><strong><code>Spacer</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Inserting custom gaps inside stacks</td></tr>
+<tr><td style="text-align:left"><strong><code>VStackStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Bottom-up <em>(or fixed)</em></td><td style="text-align:left">Document columns, cards, form sections</td></tr>
+<tr><td style="text-align:left"><strong><code>HStackStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(or fixed)</em></td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Toolbars, metadata rows with <code>VDivider</code></td></tr>
+<tr><td style="text-align:left"><strong><code>Pad</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset)</td><td style="text-align:left"><strong>Bottom-up</strong> (+ padding)</td><td style="text-align:left">Standard width-down, height-up page/card padding</td></tr>
+<tr><td style="text-align:left"><strong><code>PadIn</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left">Padding inside a fixed-size box or margins</td></tr>
+<tr><td style="text-align:left"><strong><code>PadOut</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left">Padding around intrinsic badges, pills, or fixed boxes</td></tr>
+<tr><td style="text-align:left"><strong><code>Center</code></strong> / <strong><code>CenterNoClamp</code></strong></td><td style="text-align:center"><code>1</code> / Any</td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering a label or overlay inside a box</td></tr>
+<tr><td style="text-align:left"><strong><code>HCenter</code></strong> / <strong><code>HCenterUp</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Top-down / <strong>Bottom-up</strong></td><td style="text-align:left">Centering headings/figures in a <code>VStackStretch</code> (<code>HCenterUp</code>)</td></tr>
+<tr><td style="text-align:left"><strong><code>VCenter</code></strong> / <strong><code>VCenterUp</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Top-down / <strong>Bottom-up</strong></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering badges/text in an <code>HStackStretch</code> (<code>VCenterUp</code>)</td></tr>
+<tr><td style="text-align:left"><strong><code>HDivider</code></strong> / <strong><code>VDivider</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Fluid or explicit</td><td style="text-align:left">Fluid or explicit</td><td style="text-align:left">Hairline rules between stack items</td></tr>
+<tr><td style="text-align:left"><strong><code>Spacer</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Extra space inside stacks</td></tr>
 </tbody>
 </table></div>
 <blockquote>
-<p><strong>Rule of thumb:</strong> In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), reach for <strong><code>Pad</code></strong>, <strong><code>HCenterUp</code></strong>, and fluid <strong><code>HDivider</code></strong>. Inside an intrinsic <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), avoid fluid children that read <code>parent.width</code> or <code>parent.height</code>—use <strong><code>PadOut</code></strong>, <strong><code>VCenterUp</code></strong>, and fixed-size dividers (<code>\HDivider(width: ...)</code> / <code>\VDivider(height: ...)</code>) instead.</p>
+<p><strong>Rule of thumb:</strong> In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), use <strong><code>Pad</code></strong>, <strong><code>HCenterUp</code></strong>, and fluid <strong><code>HDivider</code></strong>. Inside a <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), avoid fluid children that read <code>parent.width</code> or <code>parent.height</code>—use <strong><code>PadOut</code></strong>, <strong><code>VCenterUp</code></strong>, and fixed-size dividers (<code>\HDivider(width: ...)</code> / <code>\VDivider(height: ...)</code>) instead.</p>
 </blockquote>
 <hr>
-<p>With modules, overloading, style bundles, and the standard layout library in hand, you can structure reusable layouts cleanly without fighting dependency cycles. Next, we'll look at DirectedType's visual primitives—<code>\Window</code>, painter's order (<code>z</code>), <code>\Rect</code>, <code>\Line</code>, <code>\Image</code>, <code>\Shadow</code>, <code>\Clip</code>, and <code>ScrollView</code>.</p>
+<p>With packages, modules, overloading, style bundles, and <code>std:layout</code> in hand, you have the building blocks for structured, reusable layouts. Next, we'll look at DirectedType's visual primitives—<code>\Window</code>, painter's order (<code>z</code>), <code>\Rect</code>, <code>\Line</code>, <code>\Image</code>, <code>\Shadow</code>, <code>\Clip</code>, and <code>ScrollView</code>.</p>
 
       </article>
     </main>
