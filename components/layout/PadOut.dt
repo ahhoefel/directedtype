@@ -1,108 +1,68 @@
 // DirectedType Standard Component Library: PadOut
 // Outward/bottom-up padding container: sizes itself by adding margins to its single child's bounds.
 // 1D overloads also support top-down pass-through on the unpadded axis when `width` or `height` is supplied.
+// Supports uniform (`padding`), axis (`padding_x`, `padding_y`), and per-side
+// (`padding_left`, `padding_right`, `padding_top`, `padding_bottom`) padding.
 
-// 1. 2D Uniform Outward Padding
+// 1. 2D / Bottom-Up Outward Padding
 \export \Component PadOut(
-    padding: Distance,
     x: Distance,
-    y: Distance
+    y: Distance,
+    padding: Distance = 0px,
+    padding_x: Distance = padding,
+    padding_y: Distance = padding,
+    padding_left: Distance = padding_x,
+    padding_right: Distance = padding_x,
+    padding_top: Distance = padding_y,
+    padding_bottom: Distance = padding_y
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
-    \alias width = only(children.width) + (2 * padding);
-    \alias height = only(children.height) + (2 * padding);
+    \alias width = only(children.width) + padding_left + padding_right;
+    \alias height = only(children.height) + padding_top + padding_bottom;
 
     \Children(
-        x: x + padding,
-        y: y + padding
+        x: x + padding_left,
+        y: y + padding_top
     )
 }
 
-// 2. 2D Asymmetric Outward Padding
+// 2. 1D Horizontal Outward Padding with top-down height pass-through
 \export \Component PadOut(
-    padding_x: Distance,
-    padding_y: Distance,
     x: Distance,
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias width = only(children.width) + (2 * padding_x);
-    \alias height = only(children.height) + (2 * padding_y);
-
-    \Children(
-        x: x + padding_x,
-        y: y + padding_y
-    )
-}
-
-// 3. 1D Horizontal Outward Padding (vertical is child's height)
-\export \Component PadOut(
-    padding_x: Distance,
-    x: Distance,
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias width = only(children.width) + (2 * padding_x);
-    \alias height = only(children.height);
-
-    \Children(
-        x: x + padding_x,
-        y: y
-    )
-}
-
-// 4. 1D Horizontal Outward Padding with top-down height pass-through
-\export \Component PadOut(
-    padding_x: Distance,
+    y: Distance,
     height: Distance,
-    x: Distance,
-    y: Distance
+    padding_x: Distance = 0px,
+    padding_left: Distance = padding_x,
+    padding_right: Distance = padding_x
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
-    \alias width = only(children.width) + (2 * padding_x);
+    \alias width = only(children.width) + padding_left + padding_right;
 
     \Children(
-        x: x + padding_x,
+        x: x + padding_left,
         y: y,
         height: height
     )
 }
 
-// 5. 1D Vertical Outward Padding (horizontal is child's width)
+// 3. 1D Vertical Outward Padding with top-down width pass-through
 \export \Component PadOut(
-    padding_y: Distance,
     x: Distance,
-    y: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
-
-    \alias width = only(children.width);
-    \alias height = only(children.height) + (2 * padding_y);
-
-    \Children(
-        x: x,
-        y: y + padding_y
-    )
-}
-
-// 6. 1D Vertical Outward Padding with top-down width pass-through
-\export \Component PadOut(
-    padding_y: Distance,
+    y: Distance,
     width: Distance,
-    x: Distance,
-    y: Distance
+    padding_y: Distance = 0px,
+    padding_top: Distance = padding_y,
+    padding_bottom: Distance = padding_y
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
-    \alias height = only(children.height) + (2 * padding_y);
+    \alias height = only(children.height) + padding_top + padding_bottom;
 
     \Children(
         x: x,
-        y: y + padding_y,
+        y: y + padding_top,
         width: width
     )
 }

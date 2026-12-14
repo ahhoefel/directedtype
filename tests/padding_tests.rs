@@ -277,6 +277,8 @@ fn test_padin_nested_inside_padin() {
     let input = r#"
     \use std:layout/PadIn
 
+    \Window(min_width: 60px, min_height: 60px)
+
     \PadIn(padding: 20px, x: 0, y: 0, width: window.width, height: window.height) {
         \PadIn(padding: 10px) {
             \Rect(color: #3b82f6)
@@ -384,6 +386,8 @@ fn test_padin_horizontal_composing_with_padout_vertical() {
     \use std:layout/PadOut
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
 
+    \Window(min_width: 40px)
+
     \PadIn(padding_x: 20px, x: 0, y: 0, width: window.width) {
         \PadOut(padding_y: 16px) {
             \Text {
@@ -461,6 +465,8 @@ fn test_pad_uniform_and_partial_overrides() {
     \use std:layout/Pad
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
 
+    \Window(min_width: 40px)
+
     \Pad(x: 0, y: 0, width: window.width, padding: 20px) {
         \Text {
             DirectedType lays out documents in a single pass over a directed acyclic graph.
@@ -496,6 +502,8 @@ fn test_pad_uniform_and_partial_overrides() {
 fn test_pad_single_axis_and_asymmetric_defaults() {
     let input = r#"
     \use std:layout/Pad
+
+    \Window(min_width: 60px)
 
     \Pad(x: 0, y: 0px, width: window.width, padding_x: 24px) {
         \Rect(height: 50px, color: #3b82f6)
@@ -573,4 +581,160 @@ fn test_dag_flow_example_with_pad() {
     assert_eq!(text.rect.x, paper.rect.x + 32.0);
     assert_eq!(pad.rect.height, text.rect.height + 64.0);
     assert_eq!(paper.rect.height, (600.0_f64 * 0.5).max(pad.rect.height));
+}
+
+#[test]
+fn test_per_side_asymmetric_padding_across_pad_padin_padout() {
+    let registry = ComponentRegistry::standard();
+
+    // 1. Pad: uniform base + per-side overrides
+    let pad_src = r#"
+    \use std:layout/Pad
+
+    \Pad(x: 10px, y: 20px, width: 200px, padding: 8px, padding_left: 24px, padding_bottom: 18px) {
+        \Rect(height: 40px, color: #3b82f6)
+    }
+    "#;
+    let pad_compiled = CompiledDocument::compile_with_registry(
+        &parse(pad_src).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("Pad per-side compile ok");
+    let pad = pad_compiled.layout.nodes.iter().find(|n| n.name == "Pad").unwrap();
+    let pad_rect = pad_compiled.layout.nodes.iter().find(|n| n.name == "Rect").unwrap();
+    // padding_left=24, padding_right=8, padding_top=8, padding_bottom=18
+    assert_eq!(pad_rect.rect.x, 34.0); // 10 + 24
+    assert_eq!(pad_rect.rect.y, 28.0); // 20 + 8
+    assert_eq!(pad_rect.rect.width, 168.0); // 200 - 24 - 8
+    assert_eq!(pad.rect.height, 66.0); // 40 + 8 + 18
+
+    // 2. PadIn: 2D partial overrides, 1D horizontal per-side, 1D vertical per-side
+    let padin_src = r#"
+    \use std:layout/PadIn
+
+    \PadIn(x: 0, y: 0, width: 200px, height: 100px, padding: 10px, padding_left: 30px, padding_top: 20px) {
+        \Rect(color: #3b82f6)
+    }
+    \PadIn(x: 0, y: 120px, width: 200px, padding_left: 24px, padding_right: 6px) {
+        \Rect(height: 30px, color: #10b981)
+    }
+    \PadIn(x: 0, y: 180px, height: 100px, padding_top: 12px, padding_bottom: 28px) {
+        \Rect(width: 80px, color: #f59e0b)
+    }
+    "#;
+    let padin_compiled = CompiledDocument::compile_with_registry(
+        &parse(padin_src).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("PadIn per-side compile ok");
+    let rects: Vec<_> = padin_compiled
+        .layout
+        .nodes
+        .iter()
+        .filter(|n| n.name == "Rect")
+        .collect();
+    assert_eq!(rects.len(), 3);
+    // 2D: left=30, right=10 -> w=160; top=20, bottom=10 -> h=70
+    assert_eq!(rects[0].rect.x, 30.0);
+    assert_eq!(rects[0].rect.y, 20.0);
+    assert_eq!(rects[0].rect.width, 160.0);
+    assert_eq!(rects[0].rect.height, 70.0);
+    // 1D horizontal: left=24, right=6 -> w=170
+    assert_eq!(rects[1].rect.x, 24.0);
+    assert_eq!(rects[1].rect.y, 120.0);
+    assert_eq!(rects[1].rect.width, 170.0);
+    assert_eq!(rects[1].rect.height, 30.0);
+    // 1D vertical: top=12, bottom=28 -> h=60
+    assert_eq!(rects[2].rect.x, 0.0);
+    assert_eq!(rects[2].rect.y, 192.0);
+    assert_eq!(rects[2].rect.width, 80.0);
+    assert_eq!(rects[2].rect.height, 60.0);
+
+    // 3. PadOut: 2D per-side, 1D horizontal + height pass-through, 1D vertical + width pass-through
+    let padout_src = r#"
+    \use std:layout/PadOut
+
+    \PadOut(x: 10px, y: 10px, padding: 6px, padding_left: 20px, padding_bottom: 14px) {
+        \Rect(width: 100px, height: 40px, color: #3b82f6)
+    }
+    \PadOut(x: 10px, y: 100px, height: 80px, padding_left: 12px, padding_right: 4px) {
+        \Rect(width: 50px, color: #10b981)
+    }
+    \PadOut(x: 10px, y: 200px, width: 160px, padding_top: 8px, padding_bottom: 22px) {
+        \Rect(height: 30px, color: #f59e0b)
+    }
+    "#;
+    let padout_compiled = CompiledDocument::compile_with_registry(
+        &parse(padout_src).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("PadOut per-side compile ok");
+    let padouts: Vec<_> = padout_compiled
+        .layout
+        .nodes
+        .iter()
+        .filter(|n| n.name == "PadOut")
+        .collect();
+    let prects: Vec<_> = padout_compiled
+        .layout
+        .nodes
+        .iter()
+        .filter(|n| n.name == "Rect")
+        .collect();
+    assert_eq!(padouts.len(), 3);
+    // 2D: w = 100 + 20 + 6 = 126, h = 40 + 6 + 14 = 60
+    assert_eq!(padouts[0].rect.width, 126.0);
+    assert_eq!(padouts[0].rect.height, 60.0);
+    assert_eq!(prects[0].rect.x, 30.0);
+    assert_eq!(prects[0].rect.y, 16.0);
+    // 1D horizontal + height: w = 50 + 12 + 4 = 66, h = 80
+    assert_eq!(padouts[1].rect.width, 66.0);
+    assert_eq!(padouts[1].rect.height, 80.0);
+    assert_eq!(prects[1].rect.x, 22.0);
+    assert_eq!(prects[1].rect.height, 80.0);
+    // 1D vertical + width: w = 160, h = 30 + 8 + 22 = 60
+    assert_eq!(padouts[2].rect.width, 160.0);
+    assert_eq!(padouts[2].rect.height, 60.0);
+    assert_eq!(prects[2].rect.y, 208.0);
+    assert_eq!(prects[2].rect.width, 160.0);
+}
+
+#[test]
+fn test_pad_and_padin_assert_when_padding_exceeds_bounds() {
+    let registry = ComponentRegistry::standard();
+    let over_pad = r#"
+    \use std:layout/Pad
+    \Pad(x: 0, y: 0, width: 100px, padding_left: 60px, padding_right: 50px) {
+        \Rect(height: 20px, color: #000000)
+    }
+    "#;
+    let err = CompiledDocument::compile_with_registry(
+        &parse(over_pad).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    );
+    assert!(
+        matches!(
+            err,
+            Err(directedtype::compiler::error::CompileError::LayoutAssertionViolated { .. })
+                | Err(directedtype::compiler::error::CompileError::AssertionFailed { .. })
+        ),
+        "Expected assertion error when Pad horizontal padding exceeds width, got {:?}",
+        err
+    );
 }

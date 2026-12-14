@@ -1,73 +1,70 @@
 // DirectedType Standard Component Library: PadIn
 // Inward/top-down padding container: insets given dimensions and pushes them to its single child.
+// Supports uniform (`padding`), axis (`padding_x`, `padding_y`), and per-side
+// (`padding_left`, `padding_right`, `padding_top`, `padding_bottom`) padding.
 
-// 1. 2D Uniform Inward Padding
+// 1. 2D Inward Padding
 \export \Component PadIn(
-    padding: Distance,
     x: Distance,
     y: Distance,
     width: Distance,
-    height: Distance
+    height: Distance,
+    padding: Distance = 0px,
+    padding_x: Distance = padding,
+    padding_y: Distance = padding,
+    padding_left: Distance = padding_x,
+    padding_right: Distance = padding_x,
+    padding_top: Distance = padding_y,
+    padding_bottom: Distance = padding_y
 ) {
     \assert children.len == 1 as "Should have only one child.";
+    \assert padding_left + padding_right <= width as "PadIn horizontal padding exceeds container width.";
+    \assert padding_top + padding_bottom <= height as "PadIn vertical padding exceeds container height.";
 
     \Children(
-        x: x + padding,
-        y: y + padding,
-        width: width - (2 * padding),
-        height: height - (2 * padding)
+        x: x + padding_left,
+        y: y + padding_top,
+        width: width - padding_left - padding_right,
+        height: height - padding_top - padding_bottom
     )
 }
 
-// 2. 2D Asymmetric Inward Padding
+// 2. 1D Horizontal Inward Padding (vertical is child's height)
 \export \Component PadIn(
-    padding_x: Distance,
-    padding_y: Distance,
     x: Distance,
     y: Distance,
     width: Distance,
-    height: Distance
+    padding_x: Distance = 0px,
+    padding_left: Distance = padding_x,
+    padding_right: Distance = padding_x
 ) {
     \assert children.len == 1 as "Should have only one child.";
-
-    \Children(
-        x: x + padding_x,
-        y: y + padding_y,
-        width: width - (2 * padding_x),
-        height: height - (2 * padding_y)
-    )
-}
-
-// 3. 1D Horizontal Inward Padding (vertical is pass-through)
-\export \Component PadIn(
-    padding_x: Distance,
-    x: Distance,
-    y: Distance,
-    width: Distance
-) {
-    \assert children.len == 1 as "Should have only one child.";
+    \assert padding_left + padding_right <= width as "PadIn horizontal padding exceeds container width.";
     \alias height = only(children.height);
 
     \Children(
-        x: x + padding_x,
+        x: x + padding_left,
         y: y,
-        width: width - (2 * padding_x)
+        width: width - padding_left - padding_right
     )
 }
 
-// 4. 1D Vertical Inward Padding (horizontal is pass-through)
+// 3. 1D Vertical Inward Padding (horizontal is child's width)
 \export \Component PadIn(
-    padding_y: Distance,
     x: Distance,
     y: Distance,
-    height: Distance
+    height: Distance,
+    padding_y: Distance = 0px,
+    padding_top: Distance = padding_y,
+    padding_bottom: Distance = padding_y
 ) {
     \assert children.len == 1 as "Should have only one child.";
+    \assert padding_top + padding_bottom <= height as "PadIn vertical padding exceeds container height.";
     \alias width = only(children.width);
 
     \Children(
         x: x,
-        y: y + padding_y,
-        height: height - (2 * padding_y)
+        y: y + padding_top,
+        height: height - padding_top - padding_bottom
     )
 }

@@ -1044,11 +1044,11 @@ material = { path = &quot;../material&quot; }</code></pre>
 <figure class="dt-figure"><img src="images/modules_and_components/example_5.png" alt="Example 5" width="310" height="124"></figure>
 <p>Inside <code>\VStackStretch</code>, the <code>\Chip</code> elements don't specify a <code>width</code>—they receive <code>140px</code> automatically from <code>\VStackStretch</code>.</p>
 <h3 id="padding-pad-padin-padout">Padding: <code>Pad</code>, <code>PadIn</code>, <code>PadOut</code><a class="dt-anchor" href="#padding-pad-padin-padout" aria-label="Link to section">#</a></h3>
-<p>All three padding containers wrap a single child and differ only in which way size flows:</p>
+<p>All three padding containers wrap a single child, accept uniform (<code>padding</code>), per-axis (<code>padding_x</code>, <code>padding_y</code>), or per-side (<code>padding_left</code>, <code>padding_right</code>, <code>padding_top</code>, <code>padding_bottom</code>) padding with partial overrides (e.g. <code>padding: 12px, padding_top: 24px</code>), and differ only in which way size flows:</p>
 <ul>
-  <li><strong><code>Pad</code></strong> uses standard document flow (<strong>width down, height up</strong>): it takes <code>width</code> from its parent, insets it for the child, and grows its height around the child. Accepts <code>padding</code>, or separate <code>padding_x</code> and <code>padding_y</code>.</li>
-  <li><strong><code>PadIn</code></strong> pushes dimensions <strong>inward (top-down)</strong> from the parent to the child—useful when padding inside a fixed-size box. Overloaded for uniform <code>padding</code>, <code>(padding_x, padding_y)</code>, or 1D <code>padding_x</code> / <code>padding_y</code>.</li>
-  <li><strong><code>PadOut</code></strong> expands <strong>outward (bottom-up)</strong> around a child's own size—useful around badges, pills, or fixed boxes. Also overloaded for uniform, asymmetric, or 1D padding.</li>
+  <li><strong><code>Pad</code></strong> uses standard document flow (<strong>width down, height up</strong>): it insets its given <code>width</code> for the child and grows its height around the child.</li>
+  <li><strong><code>PadIn</code></strong> pushes dimensions <strong>inward (top-down)</strong> from its given bounds to the child—overloaded for 2D <code>(width, height)</code>, 1D horizontal <code>(width)</code>, or 1D vertical <code>(height)</code>.</li>
+  <li><strong><code>PadOut</code></strong> expands <strong>outward (bottom-up)</strong> around a child's own size—overloaded for 2D bottom-up, or 1D with top-down pass-through on the unpadded axis (<code>width</code> or <code>height</code>).</li>
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>

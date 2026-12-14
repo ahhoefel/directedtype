@@ -336,11 +336,11 @@ Inside `\VStackStretch`, the `\Chip` elements don't specify a `width`—they rec
 
 ### Padding: `Pad`, `PadIn`, `PadOut`
 
-All three padding containers wrap a single child and differ only in which way size flows:
+All three padding containers wrap a single child, accept uniform (`padding`), per-axis (`padding_x`, `padding_y`), or per-side (`padding_left`, `padding_right`, `padding_top`, `padding_bottom`) padding with partial overrides (e.g. `padding: 12px, padding_top: 24px`), and differ only in which way size flows:
 
-* **`Pad`** uses standard document flow (**width down, height up**): it takes `width` from its parent, insets it for the child, and grows its height around the child. Accepts `padding`, or separate `padding_x` and `padding_y`.
-* **`PadIn`** pushes dimensions **inward (top-down)** from the parent to the child—useful when padding inside a fixed-size box. Overloaded for uniform `padding`, `(padding_x, padding_y)`, or 1D `padding_x` / `padding_y`.
-* **`PadOut`** expands **outward (bottom-up)** around a child's own size—useful around badges, pills, or fixed boxes. Also overloaded for uniform, asymmetric, or 1D padding.
+* **`Pad`** uses standard document flow (**width down, height up**): it insets its given `width` for the child and grows its height around the child.
+* **`PadIn`** pushes dimensions **inward (top-down)** from its given bounds to the child—overloaded for 2D `(width, height)`, 1D horizontal `(width)`, or 1D vertical `(height)`.
+* **`PadOut`** expands **outward (bottom-up)** around a child's own size—overloaded for 2D bottom-up, or 1D with top-down pass-through on the unpadded axis (`width` or `height`).
 
 ```dt render
 \use std:layout/HStack
