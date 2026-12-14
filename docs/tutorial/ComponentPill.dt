@@ -4,8 +4,8 @@
 // and rounds the right corners of the last \Part.
 
 \Component ComponentPill(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     radius: Distance = 8px,
     border_color: Color = #cbd5e1,
     border_width: Distance = 1px,
@@ -37,8 +37,8 @@
 
 \Component Part(
     env font: Font = \Font(size: 14px, weight: 500),
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     color: Color = #f8fafc,
     text_color: Color = #0f172a,
     border_color: Color = #cbd5e1,

@@ -5,8 +5,8 @@
 // 1. 2D Uniform Outward Padding
 \export \Component PadOut(
     padding: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
@@ -23,8 +23,8 @@
 \export \Component PadOut(
     padding_x: Distance,
     padding_y: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
@@ -40,8 +40,8 @@
 // 3. 1D Horizontal Outward Padding (vertical is child's height)
 \export \Component PadOut(
     padding_x: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
@@ -58,8 +58,8 @@
 \export \Component PadOut(
     padding_x: Distance,
     height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
@@ -75,8 +75,8 @@
 // 5. 1D Vertical Outward Padding (horizontal is child's width)
 \export \Component PadOut(
     padding_y: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len == 1 as "Should have only one child.";
 
@@ -93,8 +93,8 @@
 \export \Component PadOut(
     padding_y: Distance,
     width: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len == 1 as "Should have only one child.";
 

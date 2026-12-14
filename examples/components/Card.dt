@@ -121,8 +121,8 @@
 \Component Card(
     style: CardStyle,
     min_width: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     gap: Distance = 0,
     focused_bg: Color = #eff6ff,
     focused_border_color: Color = #3b82f6,
@@ -166,8 +166,8 @@
 \Component Card(
     style: CardStyle,
     shrink: Boolean,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     gap: Distance = 0,
     focused_bg: Color = #eff6ff,
     focused_border_color: Color = #3b82f6,

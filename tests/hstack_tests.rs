@@ -288,7 +288,9 @@ fn test_hstack_inside_center_no_cycle() {
     \use std:layout/Center
     \use std:layout/HStack
 
-    \Center {
+    \Window(min_width: 200px, min_height: 100px)
+
+    \Center(x: 0, y: 0, width: window.width, height: window.height) {
         \HStack(gap: 15px) {
             \Rect(width: 100px, height: 60px, color: #ef4444)
             \Rect(width: 80px, height: 40px, color: #22c55e)
@@ -326,12 +328,12 @@ fn test_hstack_min_dimensions_and_explicit_overrides() {
     \use std:layout/HStack
     \use std:Align
 
-    \HStack("clamped"; min_width: 300px, min_height: 80px, gap: 10px, align: Align.Center) {
+    \HStack("clamped"; x: 0, y: 0, min_width: 300px, min_height: 80px, gap: 10px, align: Align.Center) {
         \Rect(width: 60px, height: 30px, color: #3b82f6)
         \Rect(width: 80px, height: 40px, color: #10b981)
     }
 
-    \HStack("fixed_height"; height: 100px, gap: 10px, align: Align.Bottom) {
+    \HStack("fixed_height"; x: 0, y: 0, height: 100px, gap: 10px, align: Align.Bottom) {
         \Rect(width: 50px, height: 30px, color: #ef4444)
         \Rect(width: 70px, height: 40px, color: #f59e0b)
     }

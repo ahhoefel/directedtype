@@ -51,7 +51,7 @@ The expression for creating a component is called a "component literal". It plac
     padding_y: 20px
 );
 
-\let start = \HCenter(y: 0px) {
+\let start = \HCenter(x: 0, y: 0px, width: 200px) {
     \CardFit(style: card_style, gap: 10px) {
         \Text { 
             window
@@ -59,7 +59,7 @@ The expression for creating a component is called a "component literal". It plac
     }
 }
 
-\let end = \HCenter(y: 64px) {
+\let end = \HCenter(x: 0, y: 64px, width: 200px) {
     \CardFit(style: card_style, gap: 10px) {
         \Text { 
             \\Text
@@ -116,7 +116,7 @@ This gives us the following DOM:
     padding_y: 20px
 );
 
-\let start = \HCenter(y: 0px) {
+\let start = \HCenter(x: 0, y: 0px, width: 320px) {
     \CardFit(style: card_style, gap: 10px) {
         \Text { 
             window
@@ -124,7 +124,7 @@ This gives us the following DOM:
     }
 }
 
-\HCenter(y: 64px) {
+\HCenter(x: 0, y: 64px, width: 320px) {
     \let lmargin = \CardFit(style: card_style, gap: 10px) {
         \Text { 
             \\LeftMargin
@@ -132,7 +132,7 @@ This gives us the following DOM:
     }
 }
 
-\HCenter(y: 128px) {
+\HCenter(x: 0, y: 128px, width: 320px) {
     \HStack(gap: 32px) {
     \let textLeft = \CardFit(style: card_style, gap: 10px) {
         \Text { 
@@ -180,14 +180,14 @@ This example also shows us a DAG with two edges:
 \use std:graphics/Arrow
 \env font = \Font(family: "Arial", size: 12pt);
 
-\HCenter(y: 0px) {
+\HCenter(x: 0, y: 0px, width: 320px) {
     \let lmargin = \ComponentPill {
         \Part{ \\LeftMargin }
         \let margin = \Part(color: #dbeafe) { margin }
     }
 }
 
-\HCenter(y: 64px) {
+\HCenter(x: 0, y: 64px, width: 320px) {
     \HStack(gap: 32px) {
         \ComponentPill {
             \Part { \\Text }
@@ -445,9 +445,14 @@ we'll use the built-in `\Rect` component which draws rectangles.
 ```
 
 When `parent` keyword appears in a component, it refers to the component above it in the DOM. If we use `parent` in a component definition, it refers to the enclosing
-component wherever that component is instantiated. In the next example, when we define `resolved_x`, the expression `parent.x` refers to the `x` property on the enclosing red `\Rect`. Let's examine the definition of the green `\Rect`'s `width` as `parent.parent.width`. Since that definition occurs in the green `\Rect` in the `\Foo` component definition, `parent` refers to `\Foo` and `parent.parent` refers to the enclosing component -- again the red `\Rect`.
+component wherever that component is instantiated. In the next example, when we define `resolved_x`, the expression `parent.x` refers to the `x` property on the enclosing `\RedBox`. Let's examine the definition of the green `\Rect`'s `width` as `parent.parent.width`. Since that definition occurs in the green `\Rect` in the `\Foo` component definition, `parent` refers to `\Foo` and `parent.parent` refers to the enclosing component -- again `\RedBox`.
 
 ```dt render
+\Component RedBox(x: Distance, y: Distance, width: Distance, height: Distance) {
+    \Rect(x, y, width, height, color: #A00000)
+    \Children
+}
+
 \Component Foo() {
     \let resolved_x = parent.x + 16px;
     \Rect(
@@ -459,7 +464,7 @@ component wherever that component is instantiated. In the next example, when we 
     )
 }
 
-\Rect(x: 0, y: 0, width: 64px, height: 64px, color: #A00000) {
+\RedBox(x: 0, y: 0, width: 64px, height: 64px) {
     \Foo
 }
 ```
@@ -719,14 +724,14 @@ These are just guidelines. DirectedType allows for arbitrary flows of properties
 
 The next two examples use a box with padding that contains text. We'll focus just on the flow of widths and hardcode the heights. And use three built-in padding components: PadIn, PadOut and Pad.
 
-In this first example, we'll push width top down. The box at the top has fixed width (200px). We need need to use the \PadIn component for padding because it computes its width from its parent: width = parent.width - 2 * padding_x. It also sets the width on its child using \Children(width: width). That sets the width on the child \Text component.
+In this first example, we'll push width top down. The box at the top has fixed width (200px) and passes its position and width to its child via `\Children(x: x, y: y, width: width)`. We use the `\PadIn` component for padding because it takes that width and pushes an inset width (`width - 2 * padding_x`) down to the child `\Text` component.
 
 ```dt render
 
 \use std:layout/PadIn
 \Component Box(x: Distance = 0, y: Distance = 0, width: Distance, height: Distance = (2 * 8px) + (16 * 3px)) {
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
-    \Children
+    \Children(x: x, y: y, width: width)
 }
 
 \Box(width: 200px) {
@@ -749,7 +754,7 @@ On \PadOut, width is defined as alias width = only(children.width) + (2 * paddin
 \Component Box(x: Distance = 0, y: Distance = 0,  height: Distance = (2 * 8px) + (16 * 3px)) {
     \alias width = only(children.width)
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
-    \Children
+    \Children(x: x, y: y)
 }
 
 \Box {
@@ -769,7 +774,7 @@ Finally, DirectedType comes with a Pad component that follows the width-down hei
 \Component Box(x: Distance = 0, y: Distance = 0, width: Distance) {
     \alias height = only(children.height)
     \Rect(x, y, width, height, color: #ffffff, border_color: #cbd5e1, border_width: 1px)
-    \Children(width: width)
+    \Children(x: x, y: y, width: width)
 }
 
 \Box(width: 200px) {

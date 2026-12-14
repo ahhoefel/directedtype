@@ -547,10 +547,8 @@ fn test_4d_paragraph_style_min_width_and_implicit_nonneg() {
     let over_padded = r#"
     \use std:layout/PadIn
     \Window(min_width: 400px)
-    \Box(x: 0px, y: 0px, width: window.width, height: 100px) {
-        \PadIn(padding_x: 250px) {
-            \Rect(height: 20px, color: #000000)
-        }
+    \PadIn(x: 0px, y: 0px, width: window.width, padding_x: 250px) {
+        \Rect(height: 20px, color: #000000)
     }
     "#;
     assert!(matches!(

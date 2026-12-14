@@ -37,8 +37,8 @@
     radius: Distance = 0px,
     border_color: Color = #00000000,
     border_width: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let resolved_pad_y: Distance = disable_padding ? 0px : padding_y;
     \let has_subheader = subheader != "";
@@ -99,8 +99,8 @@
     radius: Distance = 0px,
     border_color: Color = #00000000,
     border_width: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let resolved_pad_y: Distance = disable_padding ? 0px : padding_y;
     \let has_subheader = subheader != "";
@@ -177,8 +177,8 @@
     gap: Distance = 0px,
     bg: Color = #00000000,
     divider_color: Color = #0000001f,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len <= 1 as "ListItem with primary prop accepts at most one trailing action child.";
 
@@ -316,8 +316,8 @@
     gap: Distance = 0px,
     bg: Color = #00000000,
     divider_color: Color = #0000001f,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len <= 1 as "ListItem with primary prop accepts at most one trailing action child.";
 
@@ -446,8 +446,8 @@
     gap: Distance = 0px,
     bg: Color = #00000000,
     divider_color: Color = #0000001f,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_top = align_items == ListItemAlign.FlexStart;
     \let resolved_pad_x: Distance = (disable_padding || disable_gutters) ? 0px : padding_x;
@@ -513,8 +513,8 @@
     gap: Distance = 0px,
     bg: Color = #00000000,
     divider_color: Color = #0000001f,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_top = align_items == ListItemAlign.FlexStart;
     \let resolved_pad_x: Distance = (disable_padding || disable_gutters) ? 0px : padding_x;
@@ -589,8 +589,8 @@
     radius: Distance = 0px,
     bg: Color = #00000000,
     divider_color: Color = #0000001f,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     on_click: Handler = click,
     on_focus: Handler = disabled ? unset : focus,
     on_blur: Handler = blur,
@@ -789,8 +789,8 @@
     radius: Distance = 0px,
     bg: Color = #00000000,
     divider_color: Color = #0000001f,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     on_click: Handler = click,
     on_focus: Handler = disabled ? unset : focus,
     on_blur: Handler = blur,
@@ -982,8 +982,8 @@
     radius: Distance = 0px,
     bg: Color = #00000000,
     divider_color: Color = #0000001f,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     on_click: Handler = click,
     on_focus: Handler = disabled ? unset : focus,
     on_blur: Handler = blur,
@@ -1108,8 +1108,8 @@
     radius: Distance = 0px,
     bg: Color = #00000000,
     divider_color: Color = #0000001f,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     on_click: Handler = click,
     on_focus: Handler = disabled ? unset : focus,
     on_blur: Handler = blur,
@@ -1237,8 +1237,8 @@
     inset_offset: Distance = 56px,
     padding_y: Distance = 4px,
     gap: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let has_secondary = secondary != "";
     \let is_disabled = disabled || list_item_disabled;
@@ -1299,8 +1299,8 @@
     inset_offset: Distance = 56px,
     padding_y: Distance = 4px,
     gap: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let has_secondary = secondary != "";
     \let is_disabled = disabled || list_item_disabled;
@@ -1361,8 +1361,8 @@
     inset_offset: Distance = 56px,
     padding_y: Distance = 4px,
     gap: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let has_secondary = secondary != "";
     \let is_disabled = disabled || list_item_disabled;
@@ -1424,8 +1424,8 @@
     inset_offset: Distance = 56px,
     padding_y: Distance = 4px,
     gap: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let has_secondary = secondary != "";
     \let is_disabled = disabled || list_item_disabled;
@@ -1490,8 +1490,8 @@
     color: Color = #ffffff,
     border_color: Color = #00000000,
     border_width: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let resolved_width: Distance = max(min_width, size);
 
@@ -1517,8 +1517,8 @@
 // 2. Child Wrapper ListItemAvatar (`\ListItemAvatar { \Avatar(bg: material_primary.main) { A } }`)
 \export \Component ListItemAvatar(
     min_width: Distance = 56px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len == 1 as "ListItemAvatar expects a single child.";
 

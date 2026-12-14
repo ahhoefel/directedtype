@@ -6,8 +6,8 @@
 \export \Component VStackStretch(
     width: Distance,
     height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     gap: Distance = 0
 ) {
     \let pagination = \Pagination(breakable: true);
@@ -22,8 +22,8 @@
 // 2. Explicit Fixed Width & Intrinsic Height VStackStretch
 \export \Component VStackStretch(
     width: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     gap: Distance = 0
 ) {
     \let pagination = \Pagination(breakable: true);

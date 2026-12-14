@@ -11,8 +11,8 @@
 \export \Component Paper(
     width: Distance,
     height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     variant: PaperVariant = PaperVariant.Elevation,
     elevation: Integer = 1,
     square: Boolean = false,
@@ -54,8 +54,8 @@
 // 2. Width Top-Down, Height Bottom-Up: explicit `width` pushed down, `height` derived from single child
 \export \Component Paper(
     width: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     variant: PaperVariant = PaperVariant.Elevation,
     elevation: Integer = 1,
     square: Boolean = false,
@@ -98,8 +98,8 @@
 // 3. Width Bottom-Up, Height Top-Down: explicit `height` pushed down, `width` derived from single child
 \export \Component Paper(
     height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     variant: PaperVariant = PaperVariant.Elevation,
     elevation: Integer = 1,
     square: Boolean = false,
@@ -141,8 +141,8 @@
 
 // 4. Both Axes Bottom-Up: `width` and `height` derived from single child
 \export \Component Paper(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     variant: PaperVariant = PaperVariant.Elevation,
     elevation: Integer = 1,
     square: Boolean = false,

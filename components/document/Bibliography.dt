@@ -11,8 +11,8 @@
     key: String,
     text: String = "[" + key + "]",
     env font: Font,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \alias current_color = #1d4ed8;
     \alias color = #1d4ed8;
@@ -24,9 +24,9 @@
     title: String,
     venue: String = "",
     year: String = "",
-    x: Distance = parent.left,
-    y: Distance = parent.top,
-    width: Distance = parent.width,
+    x: Distance,
+    y: Distance,
+    width: Distance,
     pagination: Pagination = \Pagination(breakable: false),
     env font: Font
 ) {
@@ -53,9 +53,9 @@
     sort: String = "citation",
     src: String = "",
     data: String = "",
-    x: Distance = parent.left,
-    y: Distance = parent.top,
-    width: Distance = parent.width,
+    x: Distance,
+    y: Distance,
+    width: Distance,
     pagination: Pagination = \Pagination(breakable: true),
     env font: Font
 ) {

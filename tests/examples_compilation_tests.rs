@@ -132,6 +132,93 @@ fn test_all_components_parse_and_resolve() {
 }
 
 #[test]
+fn test_all_tutorial_dt_md_blocks_compile() {
+    let resolver = FsResolver;
+    let tutorial_dir = Path::new("docs/tutorial");
+    let mut entries: Vec<_> = fs::read_dir(tutorial_dir)
+        .expect("Failed to read docs/tutorial")
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.ends_with(".dt.md"))
+        })
+        .collect();
+    entries.sort();
+
+    let mut compiled_blocks = 0usize;
+    let mut failures = Vec::new();
+
+    for path in entries {
+        let src = fs::read_to_string(&path).expect("read .dt.md");
+        let base_dir = path.parent().unwrap_or(Path::new("."));
+        let lines: Vec<&str> = src.lines().collect();
+        let mut i = 0;
+        while i < lines.len() {
+            let trimmed = lines[i].trim_start();
+            if let Some(rest) = trimmed.strip_prefix("```") {
+                let info = rest.trim();
+                let is_render = info.starts_with("dt render");
+                let is_compiles = info.starts_with("dt compiles");
+                if is_render || is_compiles {
+                    let start_line = i + 1;
+                    i += 1;
+                    let mut code_lines = Vec::new();
+                    while i < lines.len() && lines[i].trim() != "```" {
+                        // Strip docgen hidden-line prefix `# `
+                        let l = lines[i];
+                        if let Some(unhidden) = l.strip_prefix("# ") {
+                            code_lines.push(unhidden);
+                        } else if l == "#" {
+                            code_lines.push("");
+                        } else {
+                            code_lines.push(l);
+                        }
+                        i += 1;
+                    }
+                    let code = code_lines.join("\n");
+                    let padded = format!("{}{code}", "\n".repeat(start_line));
+                    match directedtype::parser::parse_document_with_file(&padded, &path) {
+                        Ok(doc) => {
+                            let mut registry = ComponentRegistry::standard();
+                            registry.auto_discover_wasm(&path, &resolver);
+                            registry.auto_discover_wasm_for_document(&doc, &path, &resolver);
+                            if let Err(e) = CompiledDocument::compile_with_registry(
+                                &doc,
+                                800.0,
+                                600.0,
+                                base_dir,
+                                &resolver,
+                                &registry,
+                            ) {
+                                failures.push(format!("{}:{start_line}: {e}", path.display()));
+                            } else {
+                                compiled_blocks += 1;
+                            }
+                        }
+                        Err(e) => {
+                            failures.push(format!("{}:{start_line}: Parse error: {e}", path.display()));
+                        }
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+
+    if !failures.is_empty() {
+        panic!(
+            "Failed to compile {} tutorial block(s):\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+    assert!(compiled_blocks > 0);
+    println!("Successfully compiled {compiled_blocks} tutorial blocks.");
+}
+
+#[test]
 #[ignore]
 fn bench_compiler_phases() {
     use directedtype::compiler::{

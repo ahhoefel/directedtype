@@ -6,8 +6,8 @@
 \export \Component ScrollView(
     width: Distance,
     height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     padding: Distance = 0,
     radius: Distance = 0,
     bg: Color = #00000000,

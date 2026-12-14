@@ -1,30 +1,10 @@
 // DirectedType Standard Component Library: VDivider
 // Clean 1px vertical hairline separator rule for dividing side-by-side elements in horizontal layouts.
 
-// 1. Fluid VDivider: spans full height of parent container
 \export \Component VDivider(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
-    color: Color = #334155,
-    thickness: Distance = 1px
-) {
-    \alias width = thickness;
-    \alias height = parent.height;
-
-    \Rect(
-        x: x,
-        y: y,
-        width: thickness,
-        height: height,
-        color: color
-    )
-}
-
-// 2. Fixed Height VDivider: renders vertical hairline with explicit height
-\export \Component VDivider(
+    x: Distance,
+    y: Distance,
     height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
     color: Color = #334155,
     thickness: Distance = 1px
 ) {

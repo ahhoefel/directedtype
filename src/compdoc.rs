@@ -2258,7 +2258,7 @@ pub fn render_catalog_to_dt(catalog: &DocCatalog) -> String {
     );
     let _ = writeln!(
         dt,
-        "                \\TableOfContents(title: \"Table of Contents\", max_depth: 3)"
+        "                \\TableOfContents(title: \"Table of Contents\", max_depth: 3, width: 7.0in)"
     );
     let _ = writeln!(dt, "            }}");
 

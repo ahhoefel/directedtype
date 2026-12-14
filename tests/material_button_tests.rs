@@ -437,7 +437,7 @@ fn test_material_paper_variants_and_shadows() {
     \use { PaperVariant, Paper } from material:Paper
 
     // 1. Width pulled up from single child
-    \Paper("pulled_up"; elevation: 4, padding_x: 16px, padding_y: 12px) {
+    \Paper("pulled_up"; x: 0, y: 0, elevation: 4, padding_x: 16px, padding_y: 12px) {
         \VStack(gap: 8px) {
             \Rect(width: 120px, height: 30px, color: #1976d2)
             \Rect(width: 180px, height: 40px, color: #9c27b0)
@@ -445,7 +445,7 @@ fn test_material_paper_variants_and_shadows() {
     }
 
     // 2. Width pushed down to single child
-    \Paper("pushed_down"; width: 300px, y: 120px, variant: PaperVariant.Outlined, square: true, padding_x: 20px, padding_y: 10px) {
+    \Paper("pushed_down"; x: 0, y: 120px, width: 300px, variant: PaperVariant.Outlined, square: true, padding_x: 20px, padding_y: 10px) {
         \VStack(gap: 10px) {
             \Rect(width: parent.width, height: 50px, color: #2e7d32)
         }
@@ -543,7 +543,7 @@ fn test_material_divider_in_bottom_up_vstack_and_hstack() {
     \use material:Button
     \use { DividerVariant, HDivider, VDivider } from material:Divider
 
-    \Paper("outer_paper"; padding_x: 16px, padding_y: 12px) {
+    \Paper("outer_paper"; x: 0, y: 0, padding_x: 16px, padding_y: 12px) {
         \VStack("inner_stack"; gap: 8px) {
             \Rect("item_a"; width: 200px, height: 30px, color: #3b82f6)
             \HDivider("div_full"; variant: DividerVariant.FullWidth)
@@ -690,7 +690,7 @@ fn test_all_children_depending_on_parent_width_or_multi_level_cycle_rejected() {
     \use std:layout/VStack
     \use { HDivider } from material:Divider
 
-    \VStack {
+    \VStack(x: 0, y: 0) {
         \HDivider
     }
     "#;
@@ -715,7 +715,7 @@ fn test_all_children_depending_on_parent_width_or_multi_level_cycle_rejected() {
     let multi_level_cycle = r#"
     \use std:layout/VStack
 
-    \VStack("outer";) {
+    \VStack("outer"; x: 0, y: 0) {
         \Rect(width: 100px, height: 20px, color: #000000)
         \VStack("inner";) {
             \Rect(width: 80px, height: 20px, color: #000000)
@@ -750,8 +750,10 @@ fn test_material_paper_four_overloads_and_padding_defaults() {
     \use material:Paper
     \env font = \Font(family: "Arial", size: 12pt);
 
+    \Window(min_width: 300px, min_height: 200px)
+
     // 1. Both axes top-down via PadIn -> Paper(width, height) -> VCenter -> PadIn(padding_x) -> Text
-    \PadIn(padding: 24px) {
+    \PadIn(x: 0, y: 0, width: window.width, height: window.height, padding: 24px) {
         \Paper("both_top_down"; elevation: 4, radius: 12px) {
             \VCenter {
                 \PadIn(padding_x: 20px) {
@@ -771,14 +773,14 @@ fn test_material_paper_four_overloads_and_padding_defaults() {
     }
 
     // 3. Width bottom-up, height top-down inside HStackStretch
-    \HStackStretch(height: 120px) {
+    \HStackStretch(x: 0, y: 0, height: 120px) {
         \Paper("height_top_down"; padding: 10px) {
             \Rect("stretched_rect"; width: 80px, color: #10b981)
         }
     }
 
     // 4. Both axes bottom-up with default 0px padding
-    \Paper("zero_pad_default";) {
+    \Paper("zero_pad_default"; x: 0, y: 0) {
         \Rect(width: 64px, height: 48px, color: #f59e0b)
     }
     "#;

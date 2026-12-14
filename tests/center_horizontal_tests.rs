@@ -1,4 +1,5 @@
 use directedtype::compiler::compiled::CompiledDocument;
+use directedtype::compiler::error::CompileError;
 use directedtype::component::ComponentRegistry;
 use directedtype::parse;
 use std::path::Path;
@@ -8,7 +9,9 @@ fn test_center_horizontal_fluid_in_window() {
     let input = r#"
     \use std:layout/HCenter
 
-    \HCenter {
+    \Window(min_width: 400px)
+
+    \HCenter(x: 0, y: 0, width: window.width) {
         \Rect(width: 400px, height: 100px, color: #3b82f6)
     }
     "#;
@@ -47,7 +50,9 @@ fn test_center_horizontal_inside_padding() {
     \use std:layout/PadOut
     \use std:layout/HCenter
 
-    \PadIn(padding_x: 40px) {
+    \Window(min_width: 560px)
+
+    \PadIn(x: 0, y: 0, width: window.width, padding_x: 40px) {
         \HCenter {
             \PadOut(padding_y: 50px) {
                 \Rect(width: 480px, height: 200px, color: #3b82f6)
@@ -96,12 +101,14 @@ fn test_center_horizontal_inside_padding() {
 }
 
 #[test]
-fn test_center_horizontal_clamps_when_narrower_than_child() {
+fn test_center_horizontal_asserts_when_narrower_than_child() {
     let input = r#"
     \use std:layout/PadOut
     \use std:layout/HCenter
 
-    \HCenter {
+    \Window(min_width: 400px)
+
+    \HCenter(x: 0, y: 0, width: window.width) {
         \PadOut(padding_x: 40px, padding_y: 40px) {
             \Rect(width: 480px, height: 100px, color: #3b82f6)
         }
@@ -110,27 +117,25 @@ fn test_center_horizontal_clamps_when_narrower_than_child() {
 
     let doc = parse(input).expect("parse ok");
     let registry = ComponentRegistry::standard();
-    // Window width is 400 (smaller than 480 + 80 = 560)
-    let compiled = CompiledDocument::compile_with_registry(
+    // Window min_width is 400 (smaller than 480 + 80 = 560) -> violates HCenter width assertion
+    let result = CompiledDocument::compile_with_registry(
         &doc,
         400.0,
         600.0,
         Path::new("."),
         &directedtype::compiler::FsResolver,
         &registry,
-    )
-    .expect("compile ok");
+    );
 
-    let rect = compiled
-        .layout
-        .nodes
-        .iter()
-        .find(|n| n.name == "Rect")
-        .expect("rect found");
-
-    // Left padding must not squish down into negative/zero: clamped to parent.left (40.0)
-    assert_eq!(rect.rect.x, 40.0);
-    assert_eq!(rect.rect.y, 40.0);
+    assert!(
+        matches!(
+            result,
+            Err(CompileError::LayoutAssertionViolated { .. })
+                | Err(CompileError::AssertionFailed { .. })
+        ),
+        "Expected assertion violation when HCenter width < child width, got {:?}",
+        result
+    );
 }
 
 #[test]
@@ -138,7 +143,7 @@ fn test_center_horizontal_multiple_children_fails_assertion() {
     let input = r#"
     \use std:layout/HCenter
 
-    \HCenter {
+    \HCenter(x: 0, y: 0, width: 400px) {
         \Rect(width: 100px, height: 50px, color: #ff0000)
         \Rect(width: 100px, height: 50px, color: #00ff00)
     }
@@ -156,7 +161,7 @@ fn test_center_horizontal_multiple_children_fails_assertion() {
     );
 
     match result {
-        Err(directedtype::compiler::error::CompileError::AssertionFailed { message, .. }) => {
+        Err(CompileError::AssertionFailed { message, .. }) => {
             assert_eq!(message, "Should have only one child.");
         }
         other => panic!("expected CompileError::AssertionFailed, got {:?}", other),
@@ -168,7 +173,7 @@ fn test_center_horizontal_zero_children_fails_assertion() {
     let input = r#"
     \use std:layout/HCenter
 
-    \HCenter {}
+    \HCenter(x: 0, y: 0, width: 400px) {}
     "#;
 
     let doc = parse(input).expect("parse ok");
@@ -183,7 +188,7 @@ fn test_center_horizontal_zero_children_fails_assertion() {
     );
 
     match result {
-        Err(directedtype::compiler::error::CompileError::AssertionFailed { message, .. }) => {
+        Err(CompileError::AssertionFailed { message, .. }) => {
             assert_eq!(message, "Should have only one child.");
         }
         other => panic!("expected CompileError::AssertionFailed, got {:?}", other),
@@ -212,7 +217,8 @@ fn test_assert_directive_in_custom_component() {
         Path::new("."),
         &directedtype::compiler::FsResolver,
         &registry,
-    ).expect("compilation of valid MustBeSquare should succeed");
+    )
+    .expect("compilation of valid MustBeSquare should succeed");
 
     let fail_input = r#"
     \Component MustBeSquare(width: Distance, height: Distance) {
@@ -236,10 +242,9 @@ fn test_assert_directive_in_custom_component() {
     );
 
     match result {
-        Err(directedtype::compiler::error::CompileError::AssertionFailed { message, .. }) => {
+        Err(CompileError::AssertionFailed { message, .. }) => {
             assert_eq!(message, "Must be a square!");
         }
         other => panic!("expected CompileError::AssertionFailed, got {:?}", other),
     }
 }
-

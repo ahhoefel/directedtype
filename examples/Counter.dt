@@ -114,7 +114,15 @@
         }
 
         // Reactive Progress Gauge
-        \let gauge_bg = \Rect(width: 312px, height: 8px, color: #0f172a, radius: 4px) {
+        \let gauge_bg = \Box(width: 312px, height: 8px) {
+            \Rect(
+                x: gauge_bg.left,
+                y: gauge_bg.top,
+                width: 312px,
+                height: 8px,
+                color: #0f172a,
+                radius: 4px
+            )
             \Rect(
                 x: gauge_bg.left,
                 y: gauge_bg.top,
@@ -153,10 +161,9 @@
 }
 
 // Root Document: Centered Dark Canvas
-\Rect(x: 0, y: 0, width: window.width, height: window.height, color: #0b0f19) {
-    \Counter(
-        x: (window.width - 360px) / 2,
-        y: (window.height - 270px) / 2,
-        initial: 3
-    )
-}
+\Rect(x: 0, y: 0, width: window.width, height: window.height, color: #0b0f19)
+\Counter(
+    x: (window.width - 360px) / 2,
+    y: (window.height - 270px) / 2,
+    initial: 3
+)

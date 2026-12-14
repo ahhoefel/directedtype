@@ -258,7 +258,7 @@ fn test_nested_alias_forward_reference() {
       // Alias defined at top level referring to a let node defined inside a nested slot
       \alias content_h = content.height
 
-      \Rect(x: 0, y: 0, width: 100px, height: 100px, color: #888) {
+      \Box(x: 0, y: 0, width: 100px, height: 100px) {
         \let content = \Rect(x: 5px, y: 5px, width: 90px, height: 45px, color: #999)
       }
     }

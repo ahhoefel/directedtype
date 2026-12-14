@@ -2,12 +2,14 @@
 \use std:layout/Center
 \use std:layout/PadOut
 
+\Window(min_width: 672px, min_height: 220px)
+
 \env font = \Font(family: "Arial", size: 12pt, line_height: 16pt);
 
 \Component Box(
     width: Distance = 320px,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     env font: Font,
     env text_bounds: TextBounds = \TextBounds(start_at: TextStart.Capital, end_at: TextEnd.Baseline)
 ) {
@@ -25,7 +27,7 @@
     )
 
     // Paragraph with 1em padding on all sides
-    \let pad = \PadOut(padding: 1em) {
+    \let pad = \PadOut(x: left, y: top, padding: 1em) {
         \let t = \Text(
             width: width - 2em,
             font: \Font(font: font, color: #f8fafc)
@@ -35,7 +37,7 @@
     }
 }
 
-\Center {
+\Center(x: 0, y: 0, width: window.width, height: window.height) {
     \HStack(gap: 32px) {
         \Box(
             text_bounds: \TextBounds(

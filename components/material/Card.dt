@@ -23,8 +23,8 @@
 // 1. Explicit Width Card: pushes inner_width down to child sections (CardHeader, CardContent, CardActions, HDivider)
 \export \Component Card(
     width: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     variant: CardVariant = CardVariant.Elevation,
     elevation: Integer = 1,
     raised: Boolean = false,
@@ -80,8 +80,8 @@
 
 // 2. Intrinsic Width Card: derives width bottom-up from widest child section
 \export \Component Card(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     min_width: Distance = 0px,
     variant: CardVariant = CardVariant.Elevation,
     elevation: Integer = 1,
@@ -155,8 +155,8 @@
     padding_y: Distance = 16px,
     subheader_gap: Distance = 0px,
     bg: Color = #00000000,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len <= 1 as "CardHeader with title accepts at most one action child.";
 
@@ -263,8 +263,8 @@
     padding_y: Distance = 16px,
     subheader_gap: Distance = 0px,
     bg: Color = #00000000,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \assert children.len <= 1 as "CardHeader with title accepts at most one action child.";
 
@@ -368,8 +368,8 @@
     padding_y: Distance = 16px,
     gap: Distance = 2px,
     bg: Color = #00000000,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let has_avatar = avatar != "";
     \let resolved_avatar_size: Distance = has_avatar ? avatar_size : 0px;
@@ -437,8 +437,8 @@
     padding_y: Distance = 16px,
     gap: Distance = 2px,
     bg: Color = #00000000,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let has_avatar = avatar != "";
     \let resolved_avatar_size: Distance = has_avatar ? avatar_size : 0px;
@@ -503,8 +503,8 @@
 // 1. Explicit Width CardContent: pushes inner_width (width - 2*padding_x) down to children
 \export \Component CardContent(
     width: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     padding_x: Distance = 16px,
     padding_y: Distance = 16px,
     gap: Distance = 0px,
@@ -534,8 +534,8 @@
 
 // 2. Intrinsic Width CardContent: derives width bottom-up from children
 \export \Component CardContent(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     padding_x: Distance = 16px,
     padding_y: Distance = 16px,
     gap: Distance = 0px,
@@ -570,8 +570,8 @@
 // 1. Explicit Width CardActions: horizontal action bar supporting Left, Center, or Right alignment
 \export \Component CardActions(
     width: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     padding_x: Distance = 8px,
     padding_y: Distance = 8px,
     gap: Distance = 8px,
@@ -610,8 +610,8 @@
 
 // 2. Intrinsic Width CardActions: horizontal action bar sized to its button children
 \export \Component CardActions(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     padding_x: Distance = 8px,
     padding_y: Distance = 8px,
     gap: Distance = 8px,

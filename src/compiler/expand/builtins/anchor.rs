@@ -14,8 +14,32 @@ pub struct AnchorPrimitive;
 pub struct AnchorScopePrimitive;
 pub struct BookmarkPrimitive;
 
-/// Wires default `x = parent.left` and `y = parent.top` onto a child element of an `\Anchor` or `\AnchorScope`.
-pub(super) fn wire_wrapper_child_origin(node_id: NodeId, child_elem: &ElementNode) -> ElementNode {
+/// Returns true if `child_elem` accepts `port_name` as a parameter/port (without failing on unknown port).
+pub(super) fn child_accepts_port(
+    child_elem: &ElementNode,
+    port_name: &str,
+    registry: &HashMap<String, Vec<ComponentDef>>,
+) -> bool {
+    let name = child_elem.name.as_str();
+    if let Some(overloads) = registry.get(name) {
+        overloads
+            .iter()
+            .any(|o| o.params.iter().any(|p| p.name.as_str() == port_name))
+    } else if let Some(prim) = crate::compiler::expand::builtins::lookup_builtin(name, false) {
+        prim.accepts_port(port_name)
+    } else {
+        false
+    }
+}
+
+/// Wires default `x = parent.left`, `y = parent.top`, and forwards any explicit/injected
+/// `width`/`height` from an `\Anchor` / `\AnchorScope` / `\Bookmark` wrapper to children that accept them.
+pub(super) fn wire_wrapper_child_origin(
+    node_id: NodeId,
+    wrapper_elem: &ElementNode,
+    child_elem: &ElementNode,
+    registry: &HashMap<String, Vec<ComponentDef>>,
+) -> ElementNode {
     let mut child = child_elem.clone();
     if !child.ports.iter().any(|p| p.name.as_str() == "x") {
         child.ports.push(PortBinding {
@@ -44,6 +68,25 @@ pub(super) fn wire_wrapper_child_origin(node_id: NodeId, child_elem: &ElementNod
             }),
             span: child.span,
         });
+    }
+    for dim in ["width", "height"] {
+        if wrapper_elem.ports.iter().any(|p| p.name.as_str() == dim)
+            && !child.ports.iter().any(|p| p.name.as_str() == dim)
+            && child_accepts_port(child_elem, dim, registry)
+        {
+            child.ports.push(PortBinding {
+                name: Ident::new(dim, child.span),
+                expr: Expr::MemberAccess(MemberAccessExpr {
+                    target: std::sync::Arc::new(Expr::Ident(Ident::from_node(
+                        node_id,
+                        child.span,
+                    ))),
+                    member: Ident::new(dim, child.span),
+                    span: child.span,
+                }),
+                span: child.span,
+            });
+        }
     }
     child
 }

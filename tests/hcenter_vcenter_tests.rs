@@ -9,7 +9,9 @@ fn test_hcenter_fluid_in_window() {
     let input = r#"
     \use std:layout/HCenter
 
-    \HCenter {
+    \Window(min_width: 400px)
+
+    \HCenter(x: 0, y: 0, width: window.width) {
         \Rect(width: 400px, height: 100px, color: #3b82f6)
     }
     "#;
@@ -80,7 +82,7 @@ fn test_hcenter_assertion_rejects_multiple_children() {
     let input = r#"
     \use std:layout/HCenter
 
-    \HCenter {
+    \HCenter(x: 0, y: 0, width: 400px) {
         \Rect(width: 100px, height: 50px, color: #ff0000)
         \Rect(width: 100px, height: 50px, color: #00ff00)
     }
@@ -110,7 +112,9 @@ fn test_vcenter_fluid_in_window() {
     let input = r#"
     \use std:layout/VCenter
 
-    \VCenter {
+    \Window(min_height: 100px)
+
+    \VCenter(x: 0, y: 0, height: window.height) {
         \Rect(width: 200px, height: 100px, color: #10b981)
     }
     "#;
@@ -181,7 +185,7 @@ fn test_vcenter_assertion_rejects_multiple_children() {
     let input = r#"
     \use std:layout/VCenter
 
-    \VCenter {
+    \VCenter(x: 0, y: 0, height: 400px) {
         \Rect(width: 100px, height: 50px, color: #ff0000)
         \Rect(width: 100px, height: 50px, color: #00ff00)
     }
@@ -211,7 +215,7 @@ fn test_vcenter_assertion_rejects_zero_children() {
     let input = r#"
     \use std:layout/VCenter
 
-    \VCenter {}
+    \VCenter(x: 0, y: 0, height: 400px) {}
     "#;
 
     let doc = parse(input).expect("parse ok");
@@ -239,7 +243,9 @@ fn test_nesting_vcenter_and_hcenter() {
     \use std:layout/VCenter
     \use std:layout/HCenter
 
-    \VCenter(width: window.width) {
+    \Window(min_width: 300px, min_height: 200px)
+
+    \VCenter(x: 0, y: 0, width: window.width, height: window.height) {
         \HCenter {
             \Rect(width: 300px, height: 200px, color: #a855f7)
         }
@@ -277,7 +283,9 @@ fn test_nesting_vcenter_and_hcenter() {
     \use std:layout/HCenter
     \use std:layout/VCenter
 
-    \HCenter(height: window.height) {
+    \Window(min_width: 300px, min_height: 200px)
+
+    \HCenter(x: 0, y: 0, width: window.width, height: window.height) {
         \VCenter {
             \Rect(width: 300px, height: 200px, color: #a855f7)
         }
@@ -309,104 +317,82 @@ fn test_nesting_vcenter_and_hcenter() {
 }
 
 #[test]
-fn test_hcenter_width_capped_by_child_width() {
+fn test_hcenter_asserts_when_child_exceeds_width() {
     let input = r#"
     \use std:layout/HCenter
 
-    \let center = \HCenter {
+    \Window(min_width: 300px)
+
+    \let center = \HCenter(x: 0, y: 0, width: window.width) {
         \Rect(width: 480px, height: 100px, color: #3b82f6)
     };
     "#;
 
     let doc = parse(input).expect("parse ok");
     let registry = ComponentRegistry::standard();
-    // Window width is 300, smaller than child width (480)
-    let compiled = CompiledDocument::compile_with_registry(
+    let result = CompiledDocument::compile_with_registry(
         &doc,
         300.0,
         600.0,
         Path::new("."),
         &directedtype::compiler::FsResolver,
         &registry,
-    )
-    .expect("compile ok");
+    );
 
-    let hcenter_node = compiled
-        .layout
-        .nodes
-        .iter()
-        .find(|n| n.name == "HCenter")
-        .expect("hcenter found");
-
-    let rect = compiled
-        .layout
-        .nodes
-        .iter()
-        .find(|n| n.name == "Rect")
-        .expect("rect found");
-
-    // HCenter width must be capped on the lower end by child width: 480
-    assert_eq!(hcenter_node.rect.width, 480.0);
-    assert_eq!(hcenter_node.rect.x, 0.0);
-
-    // Child is anchored at left since available width < child width
-    assert_eq!(rect.rect.x, 0.0);
-    assert_eq!(rect.rect.width, 480.0);
+    assert!(
+        matches!(
+            result,
+            Err(CompileError::LayoutAssertionViolated { .. })
+                | Err(CompileError::AssertionFailed { .. })
+        ),
+        "Expected assertion violation when HCenter width < child width, got {:?}",
+        result
+    );
 }
 
 #[test]
-fn test_vcenter_height_capped_by_child_height() {
+fn test_vcenter_asserts_when_child_exceeds_height() {
     let input = r#"
     \use std:layout/VCenter
 
-    \let center = \VCenter {
+    \Window(min_height: 300px)
+
+    \let center = \VCenter(x: 0, y: 0, height: window.height) {
         \Rect(width: 200px, height: 500px, color: #10b981)
     };
     "#;
 
     let doc = parse(input).expect("parse ok");
     let registry = ComponentRegistry::standard();
-    // Window height is 300, smaller than child height (500)
-    let compiled = CompiledDocument::compile_with_registry(
+    let result = CompiledDocument::compile_with_registry(
         &doc,
         800.0,
         300.0,
         Path::new("."),
         &directedtype::compiler::FsResolver,
         &registry,
-    )
-    .expect("compile ok");
+    );
 
-    let vcenter_node = compiled
-        .layout
-        .nodes
-        .iter()
-        .find(|n| n.name == "VCenter")
-        .expect("vcenter found");
-
-    let rect = compiled
-        .layout
-        .nodes
-        .iter()
-        .find(|n| n.name == "Rect")
-        .expect("rect found");
-
-    // VCenter height must be capped on the lower end by child height: 500
-    assert_eq!(vcenter_node.rect.height, 500.0);
-    assert_eq!(vcenter_node.rect.y, 0.0);
-
-    // Child is anchored at top since available height < child height
-    assert_eq!(rect.rect.y, 0.0);
-    assert_eq!(rect.rect.height, 500.0);
+    assert!(
+        matches!(
+            result,
+            Err(CompileError::LayoutAssertionViolated { .. })
+                | Err(CompileError::AssertionFailed { .. })
+        ),
+        "Expected assertion violation when VCenter height < child height, got {:?}",
+        result
+    );
 }
 
 #[test]
-fn test_hcenter_wrapping_padout_capped_by_child_width() {
+fn test_hcenter_wrapping_padout_passes_with_min_width() {
     let input = r#"
     \use std:layout/PadOut
     \use std:layout/HCenter
 
-    \let content = \HCenter {
+    \Window(min_width: 560px)
+
+    \let content = \HCenter(x: 0, y: 0, width: window.width) {
         \PadOut(padding_x: 40px, padding_y: 40px) {
             \Rect(width: 480px, height: 100px, color: #3b82f6)
         }
@@ -415,10 +401,9 @@ fn test_hcenter_wrapping_padout_capped_by_child_width() {
 
     let doc = parse(input).expect("parse ok");
     let registry = ComponentRegistry::standard();
-    // Window width is 400, smaller than card (480) + padding (80) = 560
     let compiled = CompiledDocument::compile_with_registry(
         &doc,
-        400.0,
+        800.0,
         600.0,
         Path::new("."),
         &directedtype::compiler::FsResolver,
@@ -450,15 +435,10 @@ fn test_hcenter_wrapping_padout_capped_by_child_width() {
     // PadOut width wraps Rect (480) + 2 * 40 = 560
     assert_eq!(padout_node.rect.width, 560.0);
     assert_eq!(padout_node.rect.height, 180.0);
-
-    // HCenter width is capped at 560 (since content 560 > available window width 400)
-    assert_eq!(hcenter_node.rect.width, 560.0);
-    assert_eq!(hcenter_node.rect.x, 0.0);
-
-    // Rect is inside PadOut starting at x = 0 + 40 = 40
-    assert_eq!(rect.rect.x, 40.0);
+    assert_eq!(hcenter_node.rect.width, 800.0);
+    assert_eq!(padout_node.rect.x, 120.0); // (800 - 560) / 2
+    assert_eq!(rect.rect.x, 160.0); // 120 + 40
     assert_eq!(rect.rect.y, 40.0);
-    assert_eq!(rect.rect.width, 480.0);
 }
 
 #[test]
@@ -467,7 +447,9 @@ fn test_hcenter_and_vcenter_inside_2d_padin() {
     \use std:layout/PadIn
     \use std:layout/VCenter
 
-    \PadIn(padding: 20px) {
+    \Window(min_width: 240px, min_height: 140px)
+
+    \PadIn(x: 0, y: 0, width: window.width, height: window.height, padding: 20px) {
         \VCenter {
             \Rect(width: 200px, height: 100px, color: #10b981)
         }
@@ -486,7 +468,12 @@ fn test_hcenter_and_vcenter_inside_2d_padin() {
     )
     .expect("compile ok: VCenter inside 2D PadIn");
 
-    let rect_v = compiled_v.layout.nodes.iter().find(|n| n.name == "Rect").expect("rect found");
+    let rect_v = compiled_v
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("rect found");
     // PadIn(padding: 20px) in 800x600 => x=20, y=20, width=760, height=560
     // VCenter => x=20, y=20 + (560 - 100)/2 = 250
     assert_eq!(rect_v.rect.x, 20.0);
@@ -496,7 +483,9 @@ fn test_hcenter_and_vcenter_inside_2d_padin() {
     \use std:layout/PadIn
     \use std:layout/HCenter
 
-    \PadIn(padding: 20px) {
+    \Window(min_width: 240px, min_height: 140px)
+
+    \PadIn(x: 0, y: 0, width: window.width, height: window.height, padding: 20px) {
         \HCenter {
             \Rect(width: 200px, height: 100px, color: #3b82f6)
         }
@@ -514,7 +503,12 @@ fn test_hcenter_and_vcenter_inside_2d_padin() {
     )
     .expect("compile ok: HCenter inside 2D PadIn");
 
-    let rect_h = compiled_h.layout.nodes.iter().find(|n| n.name == "Rect").expect("rect found");
+    let rect_h = compiled_h
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Rect")
+        .expect("rect found");
     // HCenter => x=20 + (760 - 200)/2 = 300, y=20
     assert_eq!(rect_h.rect.x, 300.0);
     assert_eq!(rect_h.rect.y, 20.0);
@@ -522,19 +516,19 @@ fn test_hcenter_and_vcenter_inside_2d_padin() {
 
 #[test]
 fn test_hcenter_and_vcenter_intrinsic_and_explicit_off_axis_overloads() {
+    let registry = ComponentRegistry::standard();
+
     // 1. Default overload: off-axis shrinks bottom-up to child
     let input_h = r#"
     \use std:layout/HCenter
 
-    \HCenter(y: 100px) {
+    \HCenter(x: 0, y: 100px, width: 800px) {
         \Rect(width: 200px, height: 50px, color: #3b82f6)
     }
     "#;
 
-    let doc_h = parse(input_h).expect("parse ok");
-    let registry = ComponentRegistry::standard();
     let compiled_h = CompiledDocument::compile_with_registry(
-        &doc_h,
+        &parse(input_h).expect("parse ok"),
         800.0,
         600.0,
         Path::new("."),
@@ -556,7 +550,7 @@ fn test_hcenter_and_vcenter_intrinsic_and_explicit_off_axis_overloads() {
     let input_h_fixed = r#"
     \use std:layout/HCenter
 
-    \HCenter(y: 100px, height: 500px) {
+    \HCenter(x: 0, y: 100px, width: 800px, height: 500px) {
         \Rect(width: 200px, height: 50px, color: #3b82f6)
     }
     "#;
@@ -582,14 +576,13 @@ fn test_hcenter_and_vcenter_intrinsic_and_explicit_off_axis_overloads() {
     let input_v = r#"
     \use std:layout/VCenter
 
-    \VCenter(x: 100px) {
+    \VCenter(x: 100px, y: 0, height: 600px) {
         \Rect(width: 50px, height: 200px, color: #10b981)
     }
     "#;
 
-    let doc_v = parse(input_v).expect("parse ok");
     let compiled_v = CompiledDocument::compile_with_registry(
-        &doc_v,
+        &parse(input_v).expect("parse ok"),
         800.0,
         600.0,
         Path::new("."),
@@ -611,7 +604,7 @@ fn test_hcenter_and_vcenter_intrinsic_and_explicit_off_axis_overloads() {
     let input_v_fixed = r#"
     \use std:layout/VCenter
 
-    \VCenter(x: 100px, width: 700px) {
+    \VCenter(x: 100px, y: 0, width: 700px, height: 600px) {
         \Rect(width: 50px, height: 200px, color: #10b981)
     }
     "#;
@@ -639,7 +632,7 @@ fn test_tutorial_hcenter_vcenter_layouts() {
     let registry = ComponentRegistry::standard();
 
     // 1. Pattern from docs/tutorial/intro.dt.md example_2:
-    // HCenter at top level without explicit height shrinks vertically to CardFit.
+    // HCenter at top level with explicit bounds shrinks vertically to CardFit.
     let intro_ex2 = r#"
     \use std:layout/HCenter
     \use { CardStyle, CardFit } from /examples/components/Card
@@ -655,7 +648,7 @@ fn test_tutorial_hcenter_vcenter_layouts() {
         padding_y: 20px
     );
 
-    \let start = \HCenter(y: 0px) {
+    \let start = \HCenter(x: 0, y: 0px, width: 200px) {
         \CardFit(style: card_style, gap: 10px) {
             \Text {
                 window
@@ -663,7 +656,7 @@ fn test_tutorial_hcenter_vcenter_layouts() {
         }
     }
 
-    \let end = \HCenter(y: 64px) {
+    \let end = \HCenter(x: 0, y: 64px, width: 200px) {
         \CardFit(style: card_style, gap: 10px) {
             \Text {
                 \\Text
@@ -698,7 +691,7 @@ fn test_tutorial_hcenter_vcenter_layouts() {
     assert_eq!(hcenters.len(), 2);
     assert!(
         hcenters[0].rect.height > 20.0 && hcenters[0].rect.height < 64.0,
-        "start HCenter height should fit CardFit (not window height 600), got {}",
+        "start HCenter height should fit CardFit, got {}",
         hcenters[0].rect.height
     );
     let arrow = compiled2
@@ -731,7 +724,7 @@ fn test_tutorial_hcenter_vcenter_layouts() {
 
     \env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
 
-    \Component Pill(x: Distance = parent.left, y: Distance = parent.top, label: String, color: Color) {
+    \Component Pill(x: Distance, y: Distance, label: String, color: Color) {
         \env font = \Font(family: "Arial", size: 9pt, weight: 700, color: #ffffff);
         \alias width = lbl.width + 14px;
         \alias height = 20px;
@@ -865,6 +858,3 @@ fn test_tutorial_hcenter_vcenter_layouts() {
         vcenters8[2].rect.x + vcenters8[2].rect.width
     );
 }
-
-
-

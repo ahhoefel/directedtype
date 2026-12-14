@@ -1339,7 +1339,8 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
 
         let wired_child_elem;
         let target_elem = if self.primitive.wires_child_origin_to_self() {
-            wired_child_elem = wire_wrapper_child_origin(self.node_id, child_elem);
+            wired_child_elem =
+                wire_wrapper_child_origin(self.node_id, self.elem, child_elem, self.registry);
             &wired_child_elem
         } else {
             child_elem
@@ -1568,7 +1569,8 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
 
             let wired_child_elem;
             let target_elem = if self.primitive.wires_child_origin_to_self() {
-                wired_child_elem = wire_wrapper_child_origin(self.node_id, child_elem);
+                wired_child_elem =
+                    wire_wrapper_child_origin(self.node_id, self.elem, child_elem, self.registry);
                 &wired_child_elem
             } else {
                 child_elem
@@ -1845,6 +1847,24 @@ impl<'a, 'ctx> PrimitiveExpander<'a, 'ctx> {
                             span: child_elem.span,
                         }),
                     );
+                }
+                for dim in ["width", "height"] {
+                    if self.elem.ports.iter().any(|p| p.name.as_str() == dim)
+                        && !merged_ports.contains_key(dim)
+                        && anchor::child_accepts_port(child_elem, dim, self.registry)
+                    {
+                        merged_ports.insert(
+                            dim.to_string(),
+                            Expr::MemberAccess(MemberAccessExpr {
+                                target: std::sync::Arc::new(Expr::Ident(Ident::from_node(
+                                    self.node_id,
+                                    child_elem.span,
+                                ))),
+                                member: Ident::new(dim, child_elem.span),
+                                span: child_elem.span,
+                            }),
+                        );
+                    }
                 }
             }
 

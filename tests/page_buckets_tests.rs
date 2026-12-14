@@ -456,6 +456,8 @@ fn test_sidenote_column_baseline_and_collision_avoidance() {
     \use { SidenoteEntry, Sidenote, Book } from std:document/Book
 
     \Book(
+        x: 0,
+        y: 0,
         title: "Sidenote Test",
         two_sided: false,
         page_width: 8.5in,
@@ -736,6 +738,8 @@ fn test_book_and_article_stdlib_end_to_end() {
         \use {{ Footnote, Sidenote }} from std:document/Book;
 
         \Article(
+            x: 0,
+            y: 0,
             title: "Reactive Multi-Page Typesetting",
             author: "DirectedType Team",
             date: "2026",

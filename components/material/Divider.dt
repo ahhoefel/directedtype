@@ -12,8 +12,8 @@
 }
 
 \export \Component HDivider(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     variant: DividerVariant = DividerVariant.FullWidth,
     text_align: Align = Align.Center,
     light: Boolean = false,
@@ -75,8 +75,8 @@
 }
 
 \export \Component VDivider(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     variant: DividerVariant = DividerVariant.FullWidth,
     light: Boolean = false,
     color: Color = #0000001f,

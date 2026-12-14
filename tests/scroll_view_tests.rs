@@ -73,7 +73,7 @@ fn test_link_default_view_is_window() {
         \use std:text/Link;
         \use { font, link_default } from /theme/default;
 
-        \VStack(width: 800px, gap: 20px) {
+        \VStack(x: 0, y: 0, width: 800px, gap: 20px) {
             \Link(url: "#target_header", link_style: link_default) {
                 Jump to Target
             }
@@ -130,7 +130,7 @@ fn test_link_custom_view_is_scroll_view() {
         \use std:text/Link;
         \use { font, link_default } from /theme/default;
 
-        \let pane = \ScrollView(width: 400px, height: 250px) {
+        \let pane = \ScrollView(x: 0, y: 0, width: 400px, height: 250px) {
             \Anchor("inside_pane") {
                 \Rect(width: 100px, height: 40px, color: #10b981)
             }
@@ -187,7 +187,7 @@ fn test_scroll_view_hardware_clip_boundary() {
     let source = r##"
         \use std:layout/ScrollView;
 
-        \ScrollView(width: 300px, height: 200px, radius: 12px) {
+        \ScrollView(x: 0, y: 0, width: 300px, height: 200px, radius: 12px) {
             \Rect(width: 400px, height: 500px, color: #3b82f6)
         }
     "##;
@@ -217,7 +217,7 @@ fn test_scroll_view_on_scroll_event() {
     let source = r##"
         \use std:layout/ScrollView;
 
-        \ScrollView(width: 300px, height: 200px) {
+        \ScrollView(x: 0, y: 0, width: 300px, height: 200px) {
             \Rect(width: 200px, height: 600px, color: #3b82f6)
         }
     "##;
@@ -277,7 +277,7 @@ fn test_scroll_view_scroll_container_to_node() {
     let source = r##"
         \use std:layout/ScrollView;
 
-        \ScrollView(width: 300px, height: 200px) {
+        \ScrollView(x: 0, y: 0, width: 300px, height: 200px) {
             \Rect(width: 200px, height: 100px, color: #ef4444)
             \Anchor("middle") {
                 \Rect(width: 200px, height: 100px, color: #3b82f6)
@@ -331,7 +331,7 @@ fn test_end_to_end_link_scrolls_scroll_view() {
         \use std:text/Link;
         \use { font, link_default } from /theme/default;
 
-        \let my_scroll = \ScrollView(width: 300px, height: 150px) {
+        \let my_scroll = \ScrollView(x: 0, y: 0, width: 300px, height: 150px) {
             \Rect(width: 200px, height: 120px, color: #ef4444)
             \Anchor("deep_section") {
                 \Rect(width: 200px, height: 100px, color: #3b82f6)
@@ -403,7 +403,7 @@ fn test_scroll_event_coalescing_queue_and_flush() {
     let source = r#"
         \use std:layout/ScrollView;
 
-        \ScrollView(width: 400px, height: 200px, padding: 0) {
+        \ScrollView(x: 0, y: 0, width: 400px, height: 200px, padding: 0) {
             \Rect(width: 400px, height: 100px, color: #ff0000)
             \Rect(width: 400px, height: 100px, color: #00ff00)
             \Rect(width: 400px, height: 100px, color: #0000ff)
@@ -459,7 +459,7 @@ fn test_scroll_event_coalescing_2d() {
     let source = r#"
         \use std:layout/ScrollView;
 
-        \ScrollView(width: 200px, height: 200px, padding: 0) {
+        \ScrollView(x: 0, y: 0, width: 200px, height: 200px, padding: 0) {
             \Rect(width: 500px, height: 500px, color: #ff0000)
         }
     "#;

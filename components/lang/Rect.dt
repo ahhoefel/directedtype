@@ -38,6 +38,4 @@
     on_scroll: Handler = unset,
     on_focus: Handler = unset,
     on_blur: Handler = unset
-) {
-    \Children
-}
+) {}

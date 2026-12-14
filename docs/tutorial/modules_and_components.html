@@ -947,8 +947,8 @@ material = { path = &quot;../material&quot; }</code></pre>
 
 <span class="tok-comment">// Component that reads NoteStyle from env (still overridable per instance)</span>
 <span class="tok-keyword">\Component</span> NoteCard(
-    <span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left,
-    <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top,
+    <span class="tok-prop">x</span>: <span class="tok-type">Distance</span>,
+    <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>,
     <span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">196px</span>,
     <span class="tok-prop">title</span>: <span class="tok-type">String</span>,
     <span class="tok-keyword">env</span> <span class="tok-prop">note_style</span>: NoteStyle
@@ -969,7 +969,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 
 <span class="tok-keyword">\env</span> note_style = light_note;
 
-<span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
     <span class="tok-component">\NoteCard</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Light Theme&quot;</span>) {
         Uses the ambient <span class="tok-keyword">env</span> note_style automatically.
     }
@@ -988,7 +988,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 <span class="tok-keyword">\use</span> /examples/components/Card
 <span class="tok-keyword">\use</span> { card_light, card_dark } from /theme/default;
 
-<span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
     <span class="tok-component">\Card</span>(<span class="tok-prop">style</span>: card_light, <span class="tok-prop">width</span>: <span class="tok-number">204px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
         <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) { card_light }
         <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#475569"></span>#475569</span>)) { Imported directly from /theme/default. }
@@ -1025,7 +1025,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
 }
 
-<span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">24px</span>) {
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">24px</span>) {
     <span class="tok-component">\VStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">6px</span>, <span class="tok-prop">align</span>: Align.Center) {
         <span class="tok-component">\Text</span> { VStack (Center) }
         <span class="tok-component">\Chip</span>(<span class="tok-prop">width</span>: <span class="tok-number">60px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#3b82f6"></span>#3b82f6</span>)
@@ -1061,19 +1061,19 @@ material = { path = &quot;../material&quot; }</code></pre>
 <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
 
 <span class="tok-comment">// Helper frame that outlines whatever size its single child resolves to</span>
-<span class="tok-keyword">\Component</span> Frame(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top) {
+<span class="tok-keyword">\Component</span> Frame(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>) {
     <span class="tok-keyword">\alias</span> width = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.width);
     <span class="tok-keyword">\alias</span> height = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.height);
     <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#94a3b8"></span>#94a3b8</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
     <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y)
 }
 
-<span class="tok-keyword">\Component</span> LabeledBox(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+<span class="tok-keyword">\Component</span> LabeledBox(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
     <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
     <span class="tok-component">\Center</span>(x, y, width, height) { <span class="tok-component">\Text</span> { \(label) } }
 }
 
-<span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">14px</span>) {
     <span class="tok-comment">// 1. Pad: width flows down (126px -&gt; 102px text), height flows up</span>
     <span class="tok-component">\Frame</span> {
         <span class="tok-component">\Pad</span>(<span class="tok-prop">width</span>: <span class="tok-number">126px</span>, <span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
@@ -1110,9 +1110,9 @@ material = { path = &quot;../material&quot; }</code></pre>
 <p><code>VStack</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>, <code>HStack</code> uses <code>Top</code>/<code>Center</code>/<code>Bottom</code>, and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
 <p>For centering a child inside available space, <code>std:layout</code> provides three containers:</p>
 <ul>
-  <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically. If the child is larger than the parent, <code>Center</code> grows to fit it instead of overflowing negatively.</li>
-  <li><strong><code>HCenter</code></strong> centers a single child horizontally. By default it shrinks its height to fit the child (ideal inside vertical stacks); when given an explicit or parent-pushed <code>height</code> (e.g., inside <code>PadIn</code> or <code>HStackStretch</code>), it uses that fixed height.</li>
-  <li><strong><code>VCenter</code></strong> centers a single child vertically. By default it shrinks its width to fit the child (ideal inside <code>HStackStretch</code>); when given an explicit or parent-pushed <code>width</code> (e.g., inside <code>PadIn</code> or <code>Paper</code>), it uses that fixed width.</li>
+  <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically within its given <code>(x, y, width, height)</code> bounds, asserting that the child fits inside.</li>
+  <li><strong><code>HCenter</code></strong> centers a single child horizontally within its given <code>(x, y, width)</code> bounds (asserting <code>only(children.width) &lt;= width</code>). By default it shrinks its height to fit the child (ideal inside <code>VStackStretch</code>); when given an explicit or parent-pushed <code>height</code> (e.g., inside <code>PadIn</code> or <code>HStackStretch</code>), it uses and forwards that height.</li>
+  <li><strong><code>VCenter</code></strong> centers a single child vertically within its given <code>(x, y, height)</code> bounds (asserting <code>only(children.height) &lt;= height</code>). By default it shrinks its width to fit the child (ideal inside <code>HStackStretch</code>); when given an explicit or parent-pushed <code>width</code> (e.g., inside <code>PadIn</code> or <code>Paper</code>), it uses and forwards that width.</li>
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1125,7 +1125,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 
 <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
 
-<span class="tok-keyword">\Component</span> Pill(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.left, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-keyword">parent</span>.top, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
+<span class="tok-keyword">\Component</span> Pill(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
     <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
     <span class="tok-keyword">\alias</span> width = lbl.width + <span class="tok-number">14px</span>;
     <span class="tok-keyword">\alias</span> height = <span class="tok-number">20px</span>;
@@ -1158,8 +1158,8 @@ material = { path = &quot;../material&quot; }</code></pre>
 <p>When a uniform <code>gap</code> isn't enough—for extra breathing room or a dividing line—use <code>Spacer</code>, <code>HDivider</code>, and <code>VDivider</code>:</p>
 <ul>
   <li><strong><code>Spacer</code></strong> inserts empty space: <code>\Spacer(height: 16px)</code> in a vertical stack, <code>\Spacer(width: 24px)</code> in a horizontal stack, or <code>\Spacer(width: 16px, height: 16px)</code> for both axes.</li>
-  <li><strong><code>HDivider</code></strong> draws a horizontal line (<code>thickness</code>, <code>color</code>). Either stretches to <code>parent.width</code> automatically or takes an explicit <code>width</code>.</li>
-  <li><strong><code>VDivider</code></strong> draws a vertical line (<code>thickness</code>, <code>color</code>). Either stretches to <code>parent.height</code> automatically or takes an explicit <code>height</code>.</li>
+  <li><strong><code>HDivider</code></strong> draws a horizontal line (<code>thickness</code>, <code>color</code>) across its given <code>width</code>—received automatically from <code>VStackStretch</code> or passed explicitly.</li>
+  <li><strong><code>VDivider</code></strong> draws a vertical line (<code>thickness</code>, <code>color</code>) across its given <code>height</code>—received automatically from <code>HStackStretch</code> or passed explicitly.</li>
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1208,12 +1208,12 @@ material = { path = &quot;../material&quot; }</code></pre>
 <tr><td style="text-align:left"><strong><code>Center</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering a label or overlay inside a box</td></tr>
 <tr><td style="text-align:left"><strong><code>HCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>height</code>)</em></td><td style="text-align:left">Centering headings/figures in a <code>VStackStretch</code> or fixed box</td></tr>
 <tr><td style="text-align:left"><strong><code>VCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>width</code>)</em></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering badges/text in an <code>HStackStretch</code> or fixed box</td></tr>
-<tr><td style="text-align:left"><strong><code>HDivider</code></strong> / <strong><code>VDivider</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Fluid or explicit</td><td style="text-align:left">Fluid or explicit</td><td style="text-align:left">Hairline rules between stack items</td></tr>
+<tr><td style="text-align:left"><strong><code>HDivider</code></strong> / <strong><code>VDivider</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Top-down (pushed or explicit)</td><td style="text-align:left">Top-down (pushed or explicit)</td><td style="text-align:left">Hairline rules between stack items</td></tr>
 <tr><td style="text-align:left"><strong><code>Spacer</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Extra space inside stacks</td></tr>
 </tbody>
 </table></div>
 <blockquote>
-<p><strong>Rule of thumb:</strong> In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), use <strong><code>Pad</code></strong>, <strong><code>HCenter</code></strong>, and fluid <strong><code>HDivider</code></strong>. Inside a <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), avoid fluid children that read <code>parent.width</code> or <code>parent.height</code>—use <strong><code>PadOut</code></strong>, <strong><code>VCenter</code></strong>, and fixed-size dividers (<code>\HDivider(width: ...)</code> / <code>\VDivider(height: ...)</code>) instead.</p>
+<p><strong>Rule of thumb:</strong> All <code>std:layout</code> containers require <code>x</code> and <code>y</code>—injected automatically by enclosing layout containers, and passed explicitly (e.g. <code>x: 0, y: 0</code>) on the root element. In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), use <strong><code>Pad</code></strong>, <strong><code>HCenter</code></strong>, and <strong><code>HDivider</code></strong>. Inside a <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), pass explicit sizes to top-down children (<code>\HDivider(width: ...)</code>, <code>\VDivider(height: ...)</code>, <code>\HCenter(width: ...)</code>) or use <strong><code>PadOut</code></strong> / <strong><code>VCenter</code></strong>.</p>
 </blockquote>
 <hr>
 <p>With packages, modules, overloading, style bundles, and <code>std:layout</code> in hand, you have the building blocks for structured, reusable layouts. Next, we'll look at DirectedType's visual primitives—<code>\Window</code>, painter's order (<code>z</code>), <code>\Rect</code>, <code>\Line</code>, <code>\Image</code>, <code>\Shadow</code>, <code>\Clip</code>, and <code>ScrollView</code>.</p>

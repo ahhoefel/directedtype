@@ -6,8 +6,8 @@
 \export \Component HStackStretch(
     width: Distance,
     height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     gap: Distance = 0
 ) {
     \Children(
@@ -20,8 +20,8 @@
 // 2. Intrinsic Width & Fixed Height HStackStretch
 \export \Component HStackStretch(
     height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     gap: Distance = 0
 ) {
     \alias width = sum(children.width) + max(0, children.len - 1) * gap;

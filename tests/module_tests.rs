@@ -992,7 +992,7 @@ fn test_standalone_std_import_requires_no_manifest() {
     \use std:layout/VStack
     \use std:Align
 
-    \VStack(gap: 10px, align: Align.Center) {
+    \VStack(x: 0, y: 0, gap: 10px, align: Align.Center) {
         \Rect(width: 60px, height: 20px, color: #2563eb)
         \Rect(width: 100px, height: 30px, color: #7c3aed)
     }

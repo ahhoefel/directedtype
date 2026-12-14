@@ -82,10 +82,10 @@ fn test_horizontal_spacer_in_hstack() {
 #[test]
 fn test_divider_in_vstack() {
     let input = r#"
-    \use std:layout/VStack
+    \use std:layout/VStackStretch
     \use std:layout/HDivider
 
-    \VStack(x: 0, y: 0, width: 300px, gap: 8px) {
+    \VStackStretch(x: 0, y: 0, width: 300px, gap: 8px) {
         \Rect(width: 100px, height: 20px, color: #3b82f6)
         \HDivider()
         \Rect(width: 100px, height: 20px, color: #10b981)
@@ -130,10 +130,10 @@ fn test_divider_in_vstack() {
 #[test]
 fn test_vdivider_in_hstack() {
     let input = r#"
-    \use std:layout/HStack
+    \use std:layout/HStackStretch
     \use std:layout/VDivider
 
-    \HStack(x: 0, y: 0, height: 100px, gap: 8px) {
+    \HStackStretch(x: 0, y: 0, height: 100px, gap: 8px) {
         \Rect(width: 20px, height: 60px, color: #3b82f6)
         \VDivider()
         \Rect(width: 20px, height: 60px, color: #10b981)

@@ -385,7 +385,7 @@ fn test_event_propagation_stops_by_default() {
 
     let input = r#"
     \Component Parent {
-        \Rect(x: 0, y: 0, width: 200px, height: 200px, color: #1e293b, on_click: on_outer) {
+        \Box(x: 0, y: 0, width: 200px, height: 200px, on_click: on_outer) {
             \Rect(x: 10px, y: 10px, width: 50px, height: 50px, color: #3b82f6, on_click: on_inner)
         }
     }
@@ -671,7 +671,7 @@ fn test_click_propagation_stops_by_default() {
 
     let input = r#"
     \Component Parent {
-        \Rect(x: 0, y: 0, width: 200px, height: 200px, color: #1e293b, on_click: parent_click) {
+        \Box(x: 0, y: 0, width: 200px, height: 200px, on_click: parent_click) {
             \Child
         }
     }
@@ -744,7 +744,7 @@ fn test_click_propagation_continue_propagation() {
 
     let input = r#"
     \Component Parent {
-        \Rect(x: 0, y: 0, width: 200px, height: 200px, color: #1e293b, on_click: parent_click) {
+        \Box(x: 0, y: 0, width: 200px, height: 200px, on_click: parent_click) {
             \Child
         }
     }

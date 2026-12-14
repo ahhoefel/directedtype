@@ -32,8 +32,8 @@
     style: ButtonStyle,
     width: Distance,
     label: String,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     disabled: Boolean = false,
     on_click: Handler = click
 ) {
@@ -56,12 +56,11 @@
         radius: style.radius,
         border_color: border_color,
         border_width: style.border_width
-    ) {
-        \Center {
-            \Text(
-                font: \Font(size: style.size, weight: style.weight, color: text_color)
-            ) { \(label) }
-        }
+    )
+    \Center(x: x, y: y, width: width, height: style.height) {
+        \Text(
+            font: \Font(size: style.size, weight: style.weight, color: text_color)
+        ) { \(label) }
     }
 }
 
@@ -69,8 +68,8 @@
 \Component Button(
     style: ButtonStyle,
     label: String,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     disabled: Boolean = false,
     on_click: Handler = click
 ) {
@@ -97,12 +96,11 @@
         radius: style.radius,
         border_color: border_color,
         border_width: style.border_width
-    ) {
-        \Center {
-            \Text(
-                font: \Font(size: style.size, weight: style.weight, color: text_color)
-            ) { \(label) }
-        }
+    )
+    \Center(x: x, y: y, width: resolved_width, height: style.height) {
+        \Text(
+            font: \Font(size: style.size, weight: style.weight, color: text_color)
+        ) { \(label) }
     }
 }
 
@@ -111,8 +109,8 @@
     variant: ButtonVariant = ButtonVariant.Primary,
     width: Distance,
     label: String,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     disabled: Boolean = false,
     on_click: Handler = click
 ) {
@@ -166,12 +164,11 @@
         radius: 8px,
         border_color: border_color,
         border_width: default_border_w
-    ) {
-        \Center {
-            \Text(
-                font: \Font(size: 14px, weight: 600, color: text_color)
-            ) { \(label) }
-        }
+    )
+    \Center(x: x, y: y, width: width, height: 38px) {
+        \Text(
+            font: \Font(size: 14px, weight: 600, color: text_color)
+        ) { \(label) }
     }
 }
 
@@ -179,8 +176,8 @@
 \Component Button(
     variant: ButtonVariant = ButtonVariant.Primary,
     label: String,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     disabled: Boolean = false,
     on_click: Handler = click
 ) {
@@ -238,11 +235,10 @@
         radius: 8px,
         border_color: border_color,
         border_width: default_border_w
-    ) {
-        \Center {
-            \Text(
-                font: \Font(size: 14px, weight: 600, color: text_color)
-            ) { \(label) }
-        }
+    )
+    \Center(x: x, y: y, width: resolved_width, height: 38px) {
+        \Text(
+            font: \Font(size: 14px, weight: 600, color: text_color)
+        ) { \(label) }
     }
 }

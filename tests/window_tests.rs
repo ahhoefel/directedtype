@@ -185,7 +185,7 @@ fn test_window_disallows_nesting_in_component() {
 #[test]
 fn test_window_disallows_nesting_in_element() {
     let input = r#"
-    \Rect(width: 100, height: 100, color: #000) {
+    \Box(width: 100, height: 100) {
         \Window(vscroll: false)
     }
     "#;

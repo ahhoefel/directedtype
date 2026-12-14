@@ -22,8 +22,8 @@
     color: Color = #ffffff,
     border_color: Color = #00000000,
     border_width: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_circular = variant == AvatarVariant.Circular;
     \let is_square = variant == AvatarVariant.Square;
@@ -71,8 +71,8 @@
     color: Color = #ffffff,
     border_color: Color = #00000000,
     border_width: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_circular = variant == AvatarVariant.Circular;
     \let is_square = variant == AvatarVariant.Square;

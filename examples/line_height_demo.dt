@@ -3,12 +3,14 @@
 \use std:layout/PadOut
 
 
+\Window(min_width: 1000px, min_height: 1010px)
+
 \Component Box(x: Distance, y: Distance, width: Distance, height: Distance, env font: Font) {
     \env text_bounds = \TextBounds(start_at: TextStart.EmTop, end_at: TextEnd.GapBottom);
     // Background card (drawn first so it stays behind text and guides)
     \Rect(x: left, y: top, width: width, height: height, color: #0f172a)
     // Centered text
-    \Center {
+    \Center(x: left, y: top, width: width, height: height) {
         \let t = \Text(
             font: \Font(font: font, color: #f8fafc)
         ) {
@@ -67,7 +69,7 @@
     \Rect(x, y: y - thickness/2, width: length, height: thickness, color)
 }
 
-\Center {
+\Center(x: 0, y: 0, width: window.width, height: window.height) {
     \PadOut(padding_y: 30px) {
         \VStack(gap: 50px) {
             \Box(width: 1000px, height: 200px, font: \Font(family: "Arial", size: 120px, line_height: 180px, weight: 700))

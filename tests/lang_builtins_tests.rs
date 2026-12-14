@@ -1104,15 +1104,14 @@ fn test_components_lang_defaults_match_evaluated_runtime_values() {
         \let clip_box = \Box(x: 15px, y: 25px, width: 80px, height: 40px);
         \let cl = \Clip(box: clip_box);
 
-        \Rect(x: 40px, y: 60px, width: 300px, height: 200px, color: #ffffff) {
-            \Box(width: 50px, height: 30px)
-            \Anchor(name: "a1")
-            \AnchorScope(name: "s1")
-            \Bookmark(title: "Ch 1")
-            \Line(x1: 10px, y1: 20px, x2: 50px, y2: 60px)
-            \Image(src: "tests/goldens/demo.png", x: 0, y: 0)
-            \Text(x: 0, y: 0) { Hello }
-        }
+        \Rect(x: 40px, y: 60px, width: 300px, height: 200px, color: #ffffff)
+        \Box(width: 50px, height: 30px)
+        \Anchor(name: "a1")
+        \AnchorScope(name: "s1")
+        \Bookmark(title: "Ch 1")
+        \Line(x1: 10px, y1: 20px, x2: 50px, y2: 60px)
+        \Image(src: "tests/goldens/demo.png", x: 0, y: 0)
+        \Text(x: 0, y: 0) { Hello }
     "#;
 
     let doc = parse_document(src).expect("Parse ok");
@@ -1276,7 +1275,7 @@ fn test_components_lang_defaults_match_evaluated_runtime_values() {
         \Component MyPage(x: Distance = 0px, y: Distance = 0px, width: Distance = 320px, height: Distance = 480px) {
             \FlowBody(width: 280px, height: 400px)
         }
-        \Rect(x: 40px, y: 60px, width: 500px, height: 500px, color: #ffffff) {
+        \Box(x: 40px, y: 60px, width: 500px, height: 500px) {
             \PagedFlow(page: \MyPage()) {
                 \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #000000)
             }

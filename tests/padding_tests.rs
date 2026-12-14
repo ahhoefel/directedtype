@@ -41,7 +41,7 @@ fn test_padin_uniform_insetting_child() {
     let input = r#"
     \use std:layout/PadIn
 
-    \PadIn(padding: 20px, x: 10px, y: 15px) {
+    \PadIn(padding: 20px, x: 10px, y: 15px, width: 780px, height: 570px) {
         \Rect(color: #3b82f6)
     }
     "#;
@@ -125,7 +125,7 @@ fn test_padin_asymmetric_insetting_vstack() {
     \use std:layout/PadIn
     \use std:layout/VStackStretch
 
-    \PadIn(padding_x: 20px, padding_y: 24px, x: 10px, y: 20px) {
+    \PadIn(padding_x: 20px, padding_y: 24px, x: 10px, y: 20px, width: 780px, height: 560px) {
         \VStackStretch(gap: 16px) {
             \Rect(height: 40px, color: #3b82f6)
             \Rect(height: 50px, color: #10b981)
@@ -171,7 +171,7 @@ fn test_padout_assertion_rejects_multiple_children() {
     let input = r#"
     \use std:layout/PadOut
 
-    \PadOut(padding: 20px) {
+    \PadOut(padding: 20px, x: 0, y: 0) {
         \Rect(width: 100px, height: 50px, color: #ff0000)
         \Rect(width: 100px, height: 50px, color: #00ff00)
     }
@@ -204,7 +204,7 @@ fn test_padin_assertion_rejects_multiple_children() {
     let input = r#"
     \use std:layout/PadIn
 
-    \PadIn(padding: 20px) {
+    \PadIn(padding: 20px, x: 0, y: 0, width: window.width, height: window.height) {
         \Rect(width: 100px, height: 50px, color: #ff0000)
         \Rect(width: 100px, height: 50px, color: #00ff00)
     }
@@ -277,7 +277,7 @@ fn test_padin_nested_inside_padin() {
     let input = r#"
     \use std:layout/PadIn
 
-    \PadIn(padding: 20px) {
+    \PadIn(padding: 20px, x: 0, y: 0, width: window.width, height: window.height) {
         \PadIn(padding: 10px) {
             \Rect(color: #3b82f6)
         }
@@ -310,7 +310,7 @@ fn test_padin_explicit_width_inside_padout_no_cycle() {
     \use std:layout/PadOut
     \env font = \Font(family: "Arial", size: 12pt);
 
-    \PadOut(padding: 16px) {
+    \PadOut(padding: 16px, x: 0, y: 0) {
         \PadIn(padding_x: 20px, width: 240px) {
             \Text {
                 Hello world!
@@ -384,7 +384,7 @@ fn test_padin_horizontal_composing_with_padout_vertical() {
     \use std:layout/PadOut
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
 
-    \PadIn(padding_x: 20px) {
+    \PadIn(padding_x: 20px, x: 0, y: 0, width: window.width) {
         \PadOut(padding_y: 16px) {
             \Text {
                 DirectedType lays out documents in a single pass over a directed acyclic graph.
@@ -424,7 +424,7 @@ fn test_padout_horizontal_passthrough_inside_hstack_stretch() {
     \use std:layout/HStackStretch
     \use std:layout/PadOut
 
-    \HStackStretch(height: 120px) {
+    \HStackStretch(x: 0, y: 0, height: 120px) {
         \PadOut(padding_x: 16px) {
             \Rect(width: 80px, color: #3b82f6)
         }
@@ -461,7 +461,7 @@ fn test_pad_uniform_and_partial_overrides() {
     \use std:layout/Pad
     \env font = \Font(family: "Arial", size: 14pt, line_height: 18pt);
 
-    \Pad(padding: 20px) {
+    \Pad(x: 0, y: 0, width: window.width, padding: 20px) {
         \Text {
             DirectedType lays out documents in a single pass over a directed acyclic graph.
         }
@@ -497,13 +497,13 @@ fn test_pad_single_axis_and_asymmetric_defaults() {
     let input = r#"
     \use std:layout/Pad
 
-    \Pad(padding_x: 24px, y: 0px) {
+    \Pad(x: 0, y: 0px, width: window.width, padding_x: 24px) {
         \Rect(height: 50px, color: #3b82f6)
     }
-    \Pad(padding_y: 16px, y: 100px) {
+    \Pad(x: 0, y: 100px, width: window.width, padding_y: 16px) {
         \Rect(height: 50px, color: #10b981)
     }
-    \Pad(padding: 12px, padding_x: 30px, y: 200px) {
+    \Pad(x: 0, y: 200px, width: window.width, padding: 12px, padding_x: 30px) {
         \Rect(height: 50px, color: #f59e0b)
     }
     "#;

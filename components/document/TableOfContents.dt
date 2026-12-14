@@ -11,9 +11,9 @@
     title: String,
     level: Integer = 1,
     target: Anchor,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
-    width: Distance = parent.width,
+    x: Distance,
+    y: Distance,
+    width: Distance,
     pagination: Pagination = \Pagination(breakable: false),
     env font: Font
 ) {
@@ -61,9 +61,9 @@
 \export \Component TableOfContents(
     title: String = "Table of Contents",
     max_depth: Integer = 2,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
-    width: Distance = parent.width,
+    x: Distance,
+    y: Distance,
+    width: Distance,
     pagination: Pagination = \Pagination(breakable: true),
     env font: Font
 ) {

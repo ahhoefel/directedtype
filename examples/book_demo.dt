@@ -7,6 +7,8 @@
 \env paragraph_style = \ParagraphStyle(align: Align.Justify);
 
 \Book(
+    x: 0,
+    y: 0,
     title: "Elements of Reactive Typography",
     two_sided: true,
     page_width: 8.5in,

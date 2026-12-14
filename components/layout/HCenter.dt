@@ -1,34 +1,35 @@
 // DirectedType Standard Component Library: HCenter
-// Centers a single child horizontally within its available width.
-// Anchors the child to the left when available width is smaller than the child,
-// and caps width on the lower end by the child's width.
+// Centers a single child horizontally within the width given to it.
 
 // 1. Intrinsic Height (bottom-up): shrinks height to fit the child (ideal inside VStackStretch)
 \export \Component HCenter(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
-    width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width))
+    x: Distance,
+    y: Distance,
+    width: Distance
 ) {
     \assert children.len == 1 as "Should have only one child.";
+    \assert only(children.width) <= width as "HCenter child width exceeds container width.";
     \alias height = only(children.height);
 
     \Children(
-        x: x + max(0, (width - self.width) / 2),
+        x: x + (width - self.width) / 2,
         y: y
     )
 }
 
-// 2. Explicit Height (top-down): accepts a fixed or parent-pushed height (e.g. inside PadIn or HStackStretch)
+// 2. Explicit Height (top-down): accepts a fixed or parent-pushed height and forwards it to the child
 \export \Component HCenter(
-    height: Distance,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
-    width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width))
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance
 ) {
     \assert children.len == 1 as "Should have only one child.";
+    \assert only(children.width) <= width as "HCenter child width exceeds container width.";
 
     \Children(
-        x: x + max(0, (width - self.width) / 2),
-        y: y
+        x: x + (width - self.width) / 2,
+        y: y,
+        height: height
     )
 }

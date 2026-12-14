@@ -648,11 +648,22 @@ pub(super) fn expr_vars_in_env_for_node(
     }
 }
 
-/// Evaluates sibling existence conditions (`prev`, `next`, `!prev`, `!next`, `&&`, `||`) at expansion time.
+/// Populates `const_env` with statically resolvable ports on `cond_ctx.current_node`
+/// referenced by `expr`.
 pub(super) fn populate_const_env_for_cond(
     expr: &Expr,
     cond_ctx: &ScopeContext<'_>,
     const_env: &mut HashMap<crate::compiler::graph::VarId, crate::compiler::value::Value>,
+) {
+    let mut visiting = std::collections::HashSet::new();
+    populate_const_env_for_cond_inner(expr, cond_ctx, const_env, &mut visiting);
+}
+
+fn populate_const_env_for_cond_inner(
+    expr: &Expr,
+    cond_ctx: &ScopeContext<'_>,
+    const_env: &mut HashMap<crate::compiler::graph::VarId, crate::compiler::value::Value>,
+    visiting: &mut std::collections::HashSet<Symbol>,
 ) {
     let Some(comp_ports) = cond_ctx.comp_ports else {
         return;
@@ -661,10 +672,7 @@ pub(super) fn populate_const_env_for_cond(
         Expr::MemberAccess(m) => {
             if let Expr::Ident(target_id) = m.target.as_ref() {
                 if let Some(nid) = target_id.node_id() {
-                    if nid == cond_ctx.current_node
-                        || Some(nid) == cond_ctx.parent_node
-                        || nid.is_template_self()
-                    {
+                    if nid == cond_ctx.current_node || nid.is_template_self() {
                         let port_name = m.member.as_str();
                         let var_id = crate::compiler::graph::VarId::from_symbol(
                             cond_ctx.current_node,
@@ -674,9 +682,12 @@ pub(super) fn populate_const_env_for_cond(
                             && !cond_ctx
                                 .declared_state_names
                                 .is_some_and(|s| s.contains(port_name))
+                            && visiting.insert(m.member.name)
                         {
                             if let Some(port_expr) = comp_ports.get(port_name) {
-                                populate_const_env_for_cond(port_expr, cond_ctx, const_env);
+                                populate_const_env_for_cond_inner(
+                                    port_expr, cond_ctx, const_env, visiting,
+                                );
                                 let resolved_val = if let Some(lit) =
                                     resolve_ident_or_member_to_literal(port_expr, cond_ctx)
                                 {
@@ -744,44 +755,38 @@ pub(super) fn populate_const_env_for_cond(
                                     None
                                 };
                                 if let Some(val) = resolved_val {
-                                    const_env.insert(var_id, val.clone());
-                                    if let Some(parent) = cond_ctx.parent_node {
-                                        const_env.insert(
-                                            crate::compiler::graph::VarId::from_symbol(
-                                                parent,
-                                                m.member.name,
-                                            ),
-                                            val,
-                                        );
-                                    }
+                                    const_env.insert(var_id, val);
                                 }
                             }
+                            visiting.remove(&m.member.name);
                         }
                     }
                 }
             }
-            populate_const_env_for_cond(&m.target, cond_ctx, const_env);
+            populate_const_env_for_cond_inner(&m.target, cond_ctx, const_env, visiting);
         }
         Expr::Binary(b) => {
-            populate_const_env_for_cond(&b.left, cond_ctx, const_env);
-            populate_const_env_for_cond(&b.right, cond_ctx, const_env);
+            populate_const_env_for_cond_inner(&b.left, cond_ctx, const_env, visiting);
+            populate_const_env_for_cond_inner(&b.right, cond_ctx, const_env, visiting);
         }
-        Expr::Unary(u) => populate_const_env_for_cond(&u.operand, cond_ctx, const_env),
-        Expr::Paren(inner, _) => populate_const_env_for_cond(inner, cond_ctx, const_env),
+        Expr::Unary(u) => populate_const_env_for_cond_inner(&u.operand, cond_ctx, const_env, visiting),
+        Expr::Paren(inner, _) => {
+            populate_const_env_for_cond_inner(inner, cond_ctx, const_env, visiting)
+        }
         Expr::Ternary(t) => {
-            populate_const_env_for_cond(&t.condition, cond_ctx, const_env);
-            populate_const_env_for_cond(&t.then_expr, cond_ctx, const_env);
-            populate_const_env_for_cond(&t.else_expr, cond_ctx, const_env);
+            populate_const_env_for_cond_inner(&t.condition, cond_ctx, const_env, visiting);
+            populate_const_env_for_cond_inner(&t.then_expr, cond_ctx, const_env, visiting);
+            populate_const_env_for_cond_inner(&t.else_expr, cond_ctx, const_env, visiting);
         }
         Expr::Call(c) => {
             for arg in &c.args {
-                populate_const_env_for_cond(arg, cond_ctx, const_env);
+                populate_const_env_for_cond_inner(arg, cond_ctx, const_env, visiting);
             }
         }
         Expr::MethodCall(m) => {
-            populate_const_env_for_cond(&m.target, cond_ctx, const_env);
+            populate_const_env_for_cond_inner(&m.target, cond_ctx, const_env, visiting);
             for arg in &m.args {
-                populate_const_env_for_cond(arg, cond_ctx, const_env);
+                populate_const_env_for_cond_inner(arg, cond_ctx, const_env, visiting);
             }
         }
         _ => {}

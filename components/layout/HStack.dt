@@ -3,8 +3,8 @@
 \use /Align
 
 \export \Component HStack(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     min_width: Distance = 0,
     min_height: Distance = 0,
     gap: Distance = 0,

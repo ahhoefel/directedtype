@@ -1,14 +1,14 @@
 // DirectedType Standard Component Library: Pad
-// Flow padding container: pushes width top-down from parent to single child,
+// Flow padding container: insets its given width for its single child,
 // and derives height bottom-up by adding vertical padding to the child's height.
 
 \export \Component Pad(
+    x: Distance,
+    y: Distance,
+    width: Distance,
     padding: Distance = 0px,
     padding_x: Distance = padding,
-    padding_y: Distance = padding,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
-    width: Distance = parent.width - (2 * (x - parent.left))
+    padding_y: Distance = padding
 ) {
     \assert children.len == 1 as "Should have only one child.";
     \alias height = only(children.height) + (2 * padding_y);

@@ -45,8 +45,8 @@
     padding_x: Distance = 0px,
     padding_y: Distance = 0px,
     gap: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_outlined = variant == AppBarVariant.Outlined;
     \let eff_elev = is_outlined ? 0 : min(24, max(0, elevation));
@@ -131,8 +131,8 @@
     padding_x: Distance = 0px,
     padding_y: Distance = 0px,
     gap: Distance = 0px,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_outlined = variant == AppBarVariant.Outlined;
     \let eff_elev = is_outlined ? 0 : min(24, max(0, elevation));
@@ -232,8 +232,8 @@
     gap: Distance = 12px,
     title_gap: Distance = 16px,
     bg: Color = #00000000,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_dense = dense || (variant == ToolbarVariant.Dense);
     \let default_min_h: Distance = is_dense ? 48px : 64px;
@@ -388,8 +388,8 @@
     gap: Distance = 12px,
     title_gap: Distance = 16px,
     bg: Color = #00000000,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_dense = dense || (variant == ToolbarVariant.Dense);
     \let default_min_h: Distance = is_dense ? 48px : 64px;
@@ -536,8 +536,8 @@
     padding_y: Distance = 0px,
     gap: Distance = 16px,
     bg: Color = #00000000,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_dense = dense || (variant == ToolbarVariant.Dense);
     \let default_min_h: Distance = is_dense ? 48px : 64px;
@@ -597,8 +597,8 @@
     padding_y: Distance = 0px,
     gap: Distance = 16px,
     bg: Color = #00000000,
-    x: Distance = parent.left,
-    y: Distance = parent.top
+    x: Distance,
+    y: Distance
 ) {
     \let is_dense = dense || (variant == ToolbarVariant.Dense);
     \let default_min_h: Distance = is_dense ? 48px : 64px;

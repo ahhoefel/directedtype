@@ -10,7 +10,7 @@ fn test_block_anchor_geometry_passthrough_in_vstack() {
     let source = r##"
         \use std:layout/VStack;
 
-        \VStack(width: 800px, gap: 16px) {
+        \VStack(x: 0, y: 0, width: 800px, gap: 16px) {
             \Anchor("first") {
                 \Rect(width: 200px, height: 50px, color: #112233)
             }
@@ -88,7 +88,7 @@ fn test_hierarchical_scopes_and_path_resolution() {
     let source = r##"
         \use std:layout/HStack;
 
-        \HStack(gap: 20px) {
+        \HStack(x: 0, y: 0, gap: 20px) {
             \AnchorScope("pane-left") {
                 \Anchor("intro") {
                     \Rect(width: 100px, height: 40px, color: #111111)
@@ -233,7 +233,7 @@ fn test_viewer_window_scrolling_to_anchors() {
     let source = r##"
         \use std:layout/VStack;
 
-        \VStack(width: 800px, gap: 50px) {
+        \VStack(x: 0, y: 0, width: 800px, gap: 50px) {
             \Anchor("top") {
                 \Rect(width: 400px, height: 100px, color: #111111)
             }
@@ -297,7 +297,7 @@ fn test_headless_render_with_scroll_offset() {
     let source = r##"
         \use std:layout/VStack;
 
-        \VStack(width: 200px) {
+        \VStack(x: 0, y: 0, width: 200px) {
             \Rect(width: 200px, height: 100px, color: #ff0000)
             \Rect(width: 200px, height: 100px, color: #0000ff)
         }
@@ -352,7 +352,7 @@ fn test_scrolled_coordinate_hit_testing() {
     let source = r##"
         \use std:layout/VStack;
 
-        \VStack(width: 800px) {
+        \VStack(x: 0, y: 0, width: 800px) {
             \Rect(width: 300px, height: 500px, color: #111111)
             \Anchor("target") {
                 \Rect(width: 300px, height: 200px, color: #222222)
@@ -498,7 +498,7 @@ fn test_keyboard_focus_traversal_reading_order() {
 
         \env link_style = link_default;
 
-        \VStack(width: 800px, gap: 20px) {
+        \VStack(x: 0, y: 0, width: 800px, gap: 20px) {
             \Link(url: "#sec1") { Link 1 }
             \HStack(gap: 10px) {
                 \Link(url: "#sec2") { Link 2 }
@@ -565,7 +565,7 @@ fn test_keyboard_focus_scrolls_into_view() {
 
         \env link_style = link_default;
 
-        \VStack(width: 800px, gap: 40px) {
+        \VStack(x: 0, y: 0, width: 800px, gap: 40px) {
             \Link(url: "#top") { Top Link }
             \Rect(width: 300px, height: 1200px, color: #111111)
             \Link(url: "#bottom") { Bottom Link }
@@ -611,7 +611,7 @@ fn test_keyboard_activation_triggers_anchor_navigation() {
 
         \env link_style = link_default;
 
-        \VStack(width: 800px, gap: 30px) {
+        \VStack(x: 0, y: 0, width: 800px, gap: 30px) {
             \Link(url: "#deep") { Jump to Deep Anchor }
             \Rect(width: 300px, height: 1000px, color: #222222)
             \Anchor("deep") {
@@ -777,7 +777,7 @@ fn test_link_component_click_handler_and_action_queue() {
 
         \env link_style = link_default;
 
-        \VStack(width: 800px, gap: 20px) {
+        \VStack(x: 0, y: 0, width: 800px, gap: 20px) {
             \Link(url: "#dest") { Go to Destination }
             \Link(url: "#nonexistent") { Broken Link }
             \Link(url: "https://example.com") { External Web }
@@ -1196,7 +1196,7 @@ fn test_link_component_focus_and_blur_transitions() {
             focused_bg: #fef3c7
         );
 
-        \VStack(width: 400px) {
+        \VStack(x: 0, y: 0, width: 400px) {
             \Link(url: "https://example.com", link_style: custom_style) {
                 Visit Example
             }

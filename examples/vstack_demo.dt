@@ -32,7 +32,7 @@
 )
 
 // Main Page Layout using declarative PadIn and VStack
-\PadIn(padding_x: 40px, padding_y: 36px, x: 0, y: 0) {
+\PadIn(padding_x: 40px, padding_y: 36px, x: 0, y: 0, width: window.width, height: window.height) {
     \VStack(gap: 14px) {
     // Header Section
     \Text(

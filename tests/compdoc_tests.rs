@@ -139,7 +139,7 @@ fn test_extract_all_components_catalog_and_scoped_xrefs() {
     let center_mod = find_mod("components/layout/Center.dt");
     assert_eq!(
         format_overload_signature("Center", &center_mod.components[0].overloads[0]),
-        "\\Component Center(...) { . }"
+        "\\Component Center(x, y, width, height) { . }"
     );
     let mat_div_mod = find_mod("components/material/Divider.dt");
     let mat_hdiv = mat_div_mod.components.iter().find(|c| c.name == "HDivider").unwrap();
@@ -257,7 +257,7 @@ fn test_extract_all_components_catalog_and_scoped_xrefs() {
     assert_eq!(badge_mod.components[0].kind, ComponentKind::InlineBox);
     assert_eq!(
         format_overload_signature("Badge", &badge_mod.components[0].overloads[0]),
-        "\\InlineBox Badge(...) { ... }"
+        "\\InlineBox Badge(x, y, ...) { ... }"
     );
 
     let ex_btn_mod = find_combined("examples/components/Button.dt");

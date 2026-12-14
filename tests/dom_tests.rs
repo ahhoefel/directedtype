@@ -23,13 +23,12 @@ fn test_dom_create_and_append() {
     let mut dom = Dom::new();
 
     let root = dom.create_element(
-        "Rect",
+        "Box",
         vec![
             ("x".to_string(), Expr::distance_px(10.0)),
             ("y".to_string(), Expr::distance_px(20.0)),
             ("width".to_string(), Expr::distance_px(200.0)),
             ("height".to_string(), Expr::distance_px(100.0)),
-            ("color".to_string(), Expr::color("#ff0000")),
         ],
     );
 
@@ -72,13 +71,12 @@ fn test_dom_insert_before_staged() {
     let mut dom = Dom::new();
 
     let container = dom.create_element(
-        "Rect",
+        "Box",
         vec![
             ("x".to_string(), Expr::distance_px(0.0)),
             ("y".to_string(), Expr::distance_px(0.0)),
             ("width".to_string(), Expr::distance_px(500.0)),
             ("height".to_string(), Expr::distance_px(500.0)),
-            ("color".to_string(), Expr::color("#222222")),
         ],
     );
     dom.append_root(container).unwrap();
@@ -145,13 +143,12 @@ fn test_dom_replace_child() {
     let mut dom = Dom::new();
 
     let parent = dom.create_element(
-        "Rect",
+        "Box",
         vec![
             ("x".to_string(), Expr::distance_px(0.0)),
             ("y".to_string(), Expr::distance_px(0.0)),
             ("width".to_string(), Expr::distance_px(100.0)),
             ("height".to_string(), Expr::distance_px(100.0)),
-            ("color".to_string(), Expr::color("#000000")),
         ],
     );
     dom.append_root(parent).unwrap();
@@ -195,13 +192,12 @@ fn test_dom_remove_child() {
     let mut dom = Dom::new();
 
     let parent = dom.create_element(
-        "Rect",
+        "Box",
         vec![
             ("x".to_string(), Expr::distance_px(0.0)),
             ("y".to_string(), Expr::distance_px(0.0)),
             ("width".to_string(), Expr::distance_px(100.0)),
             ("height".to_string(), Expr::distance_px(100.0)),
-            ("color".to_string(), Expr::color("#000000")),
         ],
     );
     dom.append_root(parent).unwrap();

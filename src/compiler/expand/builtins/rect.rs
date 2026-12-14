@@ -85,7 +85,7 @@ impl BuiltinPrimitive for RectPrimitive {
     }
 
     fn children_cardinality(&self) -> BuiltinChildren {
-        BuiltinChildren::Multiple
+        BuiltinChildren::None
     }
 
     fn register_types(

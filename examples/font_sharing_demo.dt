@@ -50,12 +50,18 @@
     // Card 1: Typographic badge centered using badge_font.cap_height
     \Card(style: font_card_style_1) {
         // Badge background sized to precisely fit cap_height + padding
-        \Rect(
+        \Box(
             width: 180px,
-            height: badge_font.cap_height + (2 * badge_pad) + 4px,
-            color: #dbeafe,
-            radius: 6px
+            height: badge_font.cap_height + (2 * badge_pad) + 4px
         ) {
+            \Rect(
+                x: parent.left,
+                y: parent.top,
+                width: parent.width,
+                height: parent.height,
+                color: #dbeafe,
+                radius: 6px
+            )
             // Text mathematically centered on the cap_height optical baseline
             \Text(
                 font: badge_font,

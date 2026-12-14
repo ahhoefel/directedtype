@@ -763,7 +763,7 @@
 <p>Here <code>\Text</code> is a built-in component for displaying text. It takes a list of properties as parameters: <code>x</code>, <code>y</code>, and <code>font</code>. It also has another input which is its block. In this case, its block contains the text &quot;Hello world!&quot;.</p>
 <p>Every time you want to make a component, you start with a slash before the component name. Component names typically start with a capital letter. In the example above <code>\Font</code> is another component. Some components won't have parameters and the parentheses can be omitted. Some don't have a block, like the <code>\Font</code> component.</p>
 <p>The expression for creating a component is called a &quot;component literal&quot;. It places the component into the DOM -- the component tree of the document. This first example only has one component literal and it lives in the DOM below the window which is the ambient root of the DOM. Here's our first DOM tree:</p>
-<figure class="dt-figure"><img src="images/intro/example_2.png" alt="Example 2" width="107" height="129"></figure>
+<figure class="dt-figure"><img src="images/intro/example_2.png" alt="Example 2" width="232" height="129"></figure>
 <p>Let's build a custom component to help us position our <code>\Text</code> components. Components are defined with the <code>\Component &lt;name&gt;(&lt;parameters&gt;) { &lt;body&gt; }</code> command. Below we define the <code>\LeftMargin</code> component which takes a <code>margin</code> parameter of type <code>Distance</code>. What it does is places its children into the DOM and passes <code>margin</code> to their <code>x</code> value.</p>
 <p>Below the definition of <code>\LeftMargin</code> we create a component literal of <code>\LeftMargin</code> and place two <code>\Text</code> components in its block.</p>
 <div class="dt-code-block">
@@ -790,7 +790,7 @@
 <figure class="dt-figure"><img src="images/intro/example_4.png" alt="Example 4" width="173" height="193"></figure>
 <p>Notice how we've removed the <code>x</code> parameter from the <code>\Text</code> components in the example above. This is because <code>\LeftMargin</code> passes an <code>x</code> value to its children. Parameters in DirectedType that don't have a default value are required, but they can be provided implicitly by the surrounding component.</p>
 <p>This example also shows us a DAG with two edges:</p>
-<figure class="dt-figure"><img src="images/intro/example_5.png" alt="Example 5" width="245" height="125"></figure>
+<figure class="dt-figure"><img src="images/intro/example_5.png" alt="Example 5" width="352" height="125"></figure>
 <p>The vertices in our DAG are the properties on our various component instances and there is an edge for every property definition in terms of another property.</p>
 <h2 id="properties">Properties<a class="dt-anchor" href="#properties" aria-label="Link to section">#</a></h2>
 <h3 id="types">Types<a class="dt-anchor" href="#types" aria-label="Link to section">#</a></h3>
@@ -984,10 +984,15 @@
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/intro/example_10.png" alt="Example 10" width="116" height="116"></figure>
-<p>When <code>parent</code> keyword appears in a component, it refers to the component above it in the DOM. If we use <code>parent</code> in a component definition, it refers to the enclosing component wherever that component is instantiated. In the next example, when we define <code>resolved_x</code>, the expression <code>parent.x</code> refers to the <code>x</code> property on the enclosing red <code>\Rect</code>. Let's examine the definition of the green <code>\Rect</code>'s <code>width</code> as <code>parent.parent.width</code>. Since that definition occurs in the green <code>\Rect</code> in the <code>\Foo</code> component definition, <code>parent</code> refers to <code>\Foo</code> and <code>parent.parent</code> refers to the enclosing component -- again the red <code>\Rect</code>.</p>
+<p>When <code>parent</code> keyword appears in a component, it refers to the component above it in the DOM. If we use <code>parent</code> in a component definition, it refers to the enclosing component wherever that component is instantiated. In the next example, when we define <code>resolved_x</code>, the expression <code>parent.x</code> refers to the <code>x</code> property on the enclosing <code>\RedBox</code>. Let's examine the definition of the green <code>\Rect</code>'s <code>width</code> as <code>parent.parent.width</code>. Since that definition occurs in the green <code>\Rect</code> in the <code>\Foo</code> component definition, <code>parent</code> refers to <code>\Foo</code> and <code>parent.parent</code> refers to the enclosing component -- again <code>\RedBox</code>.</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> Foo() {
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> RedBox(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#A00000"></span>#A00000</span>)
+    <span class="tok-keyword">\Children</span>
+}
+
+<span class="tok-keyword">\Component</span> Foo() {
     <span class="tok-keyword">\let</span> resolved_x = <span class="tok-keyword">parent</span>.x + <span class="tok-number">16px</span>;
     <span class="tok-component">\Rect</span>(
         <span class="tok-prop">x</span>: resolved_x, 
@@ -998,7 +1003,7 @@
     )
 }
 
-<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">64px</span>, <span class="tok-prop">height</span>: <span class="tok-number">64px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#A00000"></span>#A00000</span>) {
+<span class="tok-component">\RedBox</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">64px</span>, <span class="tok-prop">height</span>: <span class="tok-number">64px</span>) {
     <span class="tok-component">\Foo</span>
 }</code></pre>
 </div>
@@ -1172,14 +1177,14 @@ Cyclic dependency detected in layout graph:
 </ul>
 <p>These are just guidelines. DirectedType allows for arbitrary flows of properties as long as they remain acyclic. Let's talk about how to pick the right library component to match your indended property flow.</p>
 <p>The next two examples use a box with padding that contains text. We'll focus just on the flow of widths and hardcode the heights. And use three built-in padding components: PadIn, PadOut and Pad.</p>
-<p>In this first example, we'll push width top down. The box at the top has fixed width (200px). We need need to use the \PadIn component for padding because it computes its width from its parent: width = parent.width - 2 * padding_x. It also sets the width on its child using \Children(width: width). That sets the width on the child \Text component.</p>
+<p>In this first example, we'll push width top down. The box at the top has fixed width (200px) and passes its position and width to its child via <code>\Children(x: x, y: y, width: width)</code>. We use the <code>\PadIn</code> component for padding because it takes that width and pushes an inset width (<code>width - 2 * padding_x</code>) down to the child <code>\Text</code> component.</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt">
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/PadIn
 <span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = (<span class="tok-number">2</span> * <span class="tok-number">8px</span>) + (<span class="tok-number">16</span> * <span class="tok-number">3px</span>)) {
     <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
-    <span class="tok-keyword">\Children</span>
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: width)
 }
 
 <span class="tok-component">\Box</span>(<span class="tok-prop">width</span>: <span class="tok-number">200px</span>) {
@@ -1200,7 +1205,7 @@ Cyclic dependency detected in layout graph:
 <span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>,  <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = (<span class="tok-number">2</span> * <span class="tok-number">8px</span>) + (<span class="tok-number">16</span> * <span class="tok-number">3px</span>)) {
     <span class="tok-keyword">\alias</span> width = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.width)
     <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
-    <span class="tok-keyword">\Children</span>
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y)
 }
 
 <span class="tok-component">\Box</span> {
@@ -1220,7 +1225,7 @@ Cyclic dependency detected in layout graph:
 <span class="tok-keyword">\Component</span> Box(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
     <span class="tok-keyword">\alias</span> height = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.height)
     <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
-    <span class="tok-keyword">\Children</span>(<span class="tok-prop">width</span>: width)
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: width)
 }
 
 <span class="tok-component">\Box</span>(<span class="tok-prop">width</span>: <span class="tok-number">200px</span>) {

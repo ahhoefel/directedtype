@@ -222,12 +222,12 @@ fn test_vstack_standalone_without_width_shrink_wraps_and_supports_min_width() {
     let input = r#"
     \use std:layout/VStack
 
-    \VStack("natural"; gap: 12px) {
+    \VStack("natural"; x: 0, y: 0, gap: 12px) {
         \Rect(width: 80px, height: 30px, color: #3b82f6)
         \Rect(width: 90px, height: 40px, color: #10b981)
     }
 
-    \VStack("clamped"; min_width: 240px, gap: 12px) {
+    \VStack("clamped"; x: 0, y: 0, min_width: 240px, gap: 12px) {
         \Rect(width: 80px, height: 30px, color: #3b82f6)
         \Rect(width: 90px, height: 40px, color: #10b981)
     }
@@ -332,7 +332,9 @@ fn test_vstack_inside_center_shrink_wrap_no_cycle() {
     \use std:layout/Center
     \use std:layout/VStack
 
-    \Center {
+    \Window(min_width: 200px, min_height: 120px)
+
+    \Center(x: 0, y: 0, width: window.width, height: window.height) {
         \VStack(gap: 10px) {
             \Rect(width: 200px, height: 50px, color: #ef4444)
             \Rect(width: 150px, height: 60px, color: #22c55e)
@@ -377,7 +379,9 @@ fn test_vstack_inside_center_explicit_width_no_cycle() {
     \use std:layout/Center
     \use std:layout/VStack
 
-    \Center {
+    \Window(min_width: 400px, min_height: 90px)
+
+    \Center(x: 0, y: 0, width: window.width, height: window.height) {
         \VStack(width: 400px, gap: 20px) {
             \Rect(width: 100px, height: 30px, color: #ef4444)
             \Rect(width: 120px, height: 40px, color: #22c55e)
@@ -413,12 +417,12 @@ fn test_vstack_min_height_and_explicit_height_with_intrinsic_width() {
     let input = r#"
     \use std:layout/VStack
 
-    \VStack("clamped_height"; min_height: 150px, gap: 10px) {
+    \VStack("clamped_height"; x: 0, y: 0, min_height: 150px, gap: 10px) {
         \Rect(width: 120px, height: 40px, color: #3b82f6)
         \Rect(width: 90px, height: 30px, color: #10b981)
     }
 
-    \VStack("fixed_height_only"; height: 220px, gap: 10px) {
+    \VStack("fixed_height_only"; x: 0, y: 0, height: 220px, gap: 10px) {
         \Rect(width: 160px, height: 40px, color: #ef4444)
     }
     "#;

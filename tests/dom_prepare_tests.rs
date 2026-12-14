@@ -88,7 +88,7 @@ fn test_lossless_mixed_content_inline_replace_and_directives() {
         \alias current_color = #1d4ed8;
     }
 
-    \VStack(width: 400pt) {
+    \VStack(x: 0, y: 0, width: 400pt) {
         \let prose_color = #0f172a;
         \Text(id: "para", font: \Font(color: prose_color), width: 400pt) {
             See \InlineCite(key: "knuth84") and \Bold { TeX } for details.
@@ -175,6 +175,8 @@ fn test_book_toc_autonumbering_multipage_convergence_and_pdf_links() {
     \use {{ TocEntry, TableOfContents }} from std:document/TableOfContents
 
     \Book(
+        x: 0,
+        y: 0,
         title: "Automated Book Typography",
         two_sided: true,
         reset_footnotes_per_chapter: true,
@@ -361,6 +363,8 @@ fn test_bibliography_and_cite_citation_and_alpha_sort_virtual_resolver() {
     \use std:text/Link
 
     \Article(
+        x: 0,
+        y: 0,
         title: "Citation Order Paper",
         page_width: 8.5in,
         page_height: 11in,

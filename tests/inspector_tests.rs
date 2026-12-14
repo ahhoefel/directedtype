@@ -138,14 +138,13 @@ fn test_dom_tree_item_building() {
     let mut dom = Dom::new();
 
     let root_box = dom.create_element(
-        "Rect",
+        "Box",
         vec![
             ("id".to_string(), Expr::string("main_container")),
             ("x".to_string(), Expr::distance_px(0.0)),
             ("y".to_string(), Expr::distance_px(0.0)),
             ("width".to_string(), Expr::distance_px(500.0)),
             ("height".to_string(), Expr::distance_px(500.0)),
-            ("color".to_string(), Expr::color("#000000")),
         ],
     );
     let card1 = dom.create_element(
@@ -184,7 +183,7 @@ fn test_dom_tree_item_building() {
     assert_eq!(tree_items.len(), 3);
 
     // Root container
-    assert_eq!(tree_items[0].tag, "Rect");
+    assert_eq!(tree_items[0].tag, "Box");
     assert_eq!(tree_items[0].depth, 0);
     assert_eq!(tree_items[0].id_name, Some("main_container".to_string()));
     assert!(tree_items[0].has_children);
@@ -302,9 +301,8 @@ fn test_overlay_render_to_scene_dpi_scaling() {
 fn test_build_tree_items_from_layout_and_ancestor_expansion() {
     let source = r#"
         \Component Card(id: String = "c1") {
-            \Rect(id: id, x: 0, y: 0, width: 200px, height: 100px, color: #38bdf8) {
-                \Text(x: 0, y: 0, font: \Font(size: 14px)) { "Card Title" }
-            }
+            \Rect(id: id, x: 0, y: 0, width: 200px, height: 100px, color: #38bdf8)
+            \Text(x: 0, y: 0, font: \Font(size: 14px)) { "Card Title" }
         }
         \Card(id: "main_card")
     "#;
@@ -345,7 +343,8 @@ fn test_build_tree_items_from_layout_and_ancestor_expansion() {
 #[test]
 fn test_inspect_panel_component_rendering_and_hit_testing() {
     let source = r#"
-        \Rect(id: "hero_box", x: 0, y: 0, width: 400px, height: 200px, color: #0284c7) {
+        \Box(id: "hero_box", x: 0, y: 0, width: 400px, height: 200px) {
+            \Rect(x: 0, y: 0, width: 400px, height: 200px, color: #0284c7)
             \Text(x: 0, y: 0, font: \Font(size: 24px)) { "Hero Headline" }
         }
     "#;
@@ -520,9 +519,8 @@ fn test_inspect_cursor_toggle_and_selection_gating() {
 fn test_inspector_bottom_panel_dimensions_and_formulas() {
     let source = r#"
         \Component Card(id: String = "card1") {
-            \Rect(id: id, x: 20px + 5px, y: 10px * 2, width: min(400px, 300px), height: 180px, color: #6366f1) {
-                \Text(x: 0, y: 0, font: \Font(size: 14px)) { "Card Content" }
-            }
+            \Rect(id: id, x: 20px + 5px, y: 10px * 2, width: min(400px, 300px), height: 180px, color: #6366f1)
+            \Text(x: 0, y: 0, font: \Font(size: 14px)) { "Card Content" }
         }
         \Card(id: "my_card")
     "#;
@@ -1679,12 +1677,12 @@ fn test_component_overload_signature_in_resolved_node() {
 \use std:layout/VStack
 \use material:Paper
 
-\Paper("top_down"; width: 300px) {
+\Paper("top_down"; x: 0, y: 0, width: 300px) {
     \VStack("stack_a"; width: 260px, height: 200px) {
         \Rect(width: 100px, height: 40px, color: #3b82f6)
     }
 }
-\Paper("bottom_up"; y: 240px) {
+\Paper("bottom_up"; x: 0, y: 240px) {
     \VStack("stack_b";) {
         \Rect(width: 100px, height: 40px, color: #f59e0b)
     }
@@ -1695,13 +1693,13 @@ fn test_component_overload_signature_in_resolved_node() {
 
     let papers: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Paper").collect();
     assert_eq!(papers.len(), 2);
-    assert_eq!(papers[0].overload_signature(), r#"\Paper(width)"#);
-    assert_eq!(papers[1].overload_signature(), r#"\Paper()"#);
+    assert_eq!(papers[0].overload_signature(), r#"\Paper(width, x, y)"#);
+    assert_eq!(papers[1].overload_signature(), r#"\Paper(x, y)"#);
 
     let vstacks: Vec<_> = layout.nodes.iter().filter(|n| n.name == "VStack").collect();
     assert_eq!(vstacks.len(), 2);
-    assert_eq!(vstacks[0].overload_signature(), r#"\VStack()"#);
-    assert_eq!(vstacks[1].overload_signature(), r#"\VStack()"#);
+    assert_eq!(vstacks[0].overload_signature(), r#"\VStack(x, y)"#);
+    assert_eq!(vstacks[1].overload_signature(), r#"\VStack(x, y)"#);
 }
 
 #[test]
@@ -1803,7 +1801,7 @@ fn test_inspector_skipped_upstream_and_strikethrough_spans() {
 
 \env font = \Font(size: 14px)
 
-\VStack("stack"; min_width: 260px) {
+\VStack("stack"; x: 0, y: 0, min_width: 260px) {
     \Text("label";) { "Intrinsic Label" }
     \HDivider("div_center";) { "CENTER" }
     \HDivider("div_left"; text_align: Align.Left) { "LEFT" }

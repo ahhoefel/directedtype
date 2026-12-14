@@ -3,8 +3,8 @@
 
 \InlineBox Badge(
     env font: Font,
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     pad_x: Distance = 7px,
     pad_y: Distance = 3px,
     bg: Color = #dbeafe,

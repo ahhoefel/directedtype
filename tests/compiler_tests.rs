@@ -3526,7 +3526,7 @@ fn test_font_line_height_forwarded_from_text() {
 #[test]
 fn test_missing_dimensions_on_child_rect_yields_compile_error() {
     let input = r#"
-    \Rect(x: 0, y: 0, width: 400px, height: 300px, color: #ffffff) {
+    \Box(x: 0, y: 0, width: 400px, height: 300px) {
         \Rect(x: 0, y: 0, color: #ff0000)
     }
     "#;
@@ -3539,6 +3539,21 @@ fn test_missing_dimensions_on_child_rect_yields_compile_error() {
         }
         other => panic!("Expected MissingPort on Rect width/height, got: {:?}", other),
     }
+}
+
+#[test]
+fn test_rect_rejects_children_block() {
+    let input = r#"
+    \Rect(x: 0, y: 0, width: 400px, height: 300px, color: #ffffff) {
+        \Rect(x: 0, y: 0, width: 10px, height: 10px, color: #ff0000)
+    }
+    "#;
+    let doc = parse(input).expect("parse ok");
+    let err = compile_to_graph(&doc).unwrap_err();
+    assert!(
+        err.to_string().contains("does not accept a { ... } content slot"),
+        "Expected child-rejection error on Rect, got: {err:?}"
+    );
 }
 
 #[test]

@@ -232,8 +232,8 @@ Custom `\Component` definitions do **not** need spatial properties (`x`, `y`, `w
 
 // Component that reads NoteStyle from env (still overridable per instance)
 \Component NoteCard(
-    x: Distance = parent.left,
-    y: Distance = parent.top,
+    x: Distance,
+    y: Distance,
     width: Distance = 196px,
     title: String,
     env note_style: NoteStyle
@@ -254,7 +254,7 @@ Custom `\Component` definitions do **not** need spatial properties (`x`, `y`, `w
 
 \env note_style = light_note;
 
-\HStack(gap: 14px) {
+\HStack(x: 0, y: 0, gap: 14px) {
     \NoteCard(title: "Light Theme") {
         Uses the ambient env note_style automatically.
     }
@@ -275,7 +275,7 @@ In a larger project, collect your shared style presets in a theme module (like `
 \use /examples/components/Card
 \use { card_light, card_dark } from /theme/default;
 
-\HStack(gap: 14px) {
+\HStack(x: 0, y: 0, gap: 14px) {
     \Card(style: card_light, width: 204px, gap: 6px) {
         \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) { card_light }
         \Text(font: \Font(family: "Arial", size: 10pt, color: #475569)) { Imported directly from /theme/default. }
@@ -315,7 +315,7 @@ Here is `VStack(align: Align.Center)` next to `VStackStretch(width: 140px)`:
     \Rect(x, y, width, height, color, radius: 4px)
 }
 
-\HStack(gap: 24px) {
+\HStack(x: 0, y: 0, gap: 24px) {
     \VStack(gap: 6px, align: Align.Center) {
         \Text { VStack (Center) }
         \Chip(width: 60px, color: #3b82f6)
@@ -352,19 +352,19 @@ All three padding containers wrap a single child and differ only in which way si
 \env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
 
 // Helper frame that outlines whatever size its single child resolves to
-\Component Frame(x: Distance = parent.left, y: Distance = parent.top) {
+\Component Frame(x: Distance, y: Distance) {
     \alias width = only(children.width);
     \alias height = only(children.height);
     \Rect(x, y, width, height, color: #f8fafc, border_color: #94a3b8, border_width: 1px, radius: 6px)
     \Children(x: x, y: y)
 }
 
-\Component LabeledBox(x: Distance = parent.left, y: Distance = parent.top, width: Distance, height: Distance, color: Color, label: String, env font: Font) {
+\Component LabeledBox(x: Distance, y: Distance, width: Distance, height: Distance, color: Color, label: String, env font: Font) {
     \Rect(x, y, width, height, color, radius: 4px)
     \Center(x, y, width, height) { \Text { \(label) } }
 }
 
-\HStack(gap: 14px) {
+\HStack(x: 0, y: 0, gap: 14px) {
     // 1. Pad: width flows down (126px -> 102px text), height flows up
     \Frame {
         \Pad(width: 126px, padding: 12px) {
@@ -404,9 +404,9 @@ Alignment values live in `std:Align`:
 
 For centering a child inside available space, `std:layout` provides three containers:
 
-* **`Center`** centers a single child both horizontally and vertically. If the child is larger than the parent, `Center` grows to fit it instead of overflowing negatively.
-* **`HCenter`** centers a single child horizontally. By default it shrinks its height to fit the child (ideal inside vertical stacks); when given an explicit or parent-pushed `height` (e.g., inside `PadIn` or `HStackStretch`), it uses that fixed height.
-* **`VCenter`** centers a single child vertically. By default it shrinks its width to fit the child (ideal inside `HStackStretch`); when given an explicit or parent-pushed `width` (e.g., inside `PadIn` or `Paper`), it uses that fixed width.
+* **`Center`** centers a single child both horizontally and vertically within its given `(x, y, width, height)` bounds, asserting that the child fits inside.
+* **`HCenter`** centers a single child horizontally within its given `(x, y, width)` bounds (asserting `only(children.width) <= width`). By default it shrinks its height to fit the child (ideal inside `VStackStretch`); when given an explicit or parent-pushed `height` (e.g., inside `PadIn` or `HStackStretch`), it uses and forwards that height.
+* **`VCenter`** centers a single child vertically within its given `(x, y, height)` bounds (asserting `only(children.height) <= height`). By default it shrinks its width to fit the child (ideal inside `HStackStretch`); when given an explicit or parent-pushed `width` (e.g., inside `PadIn` or `Paper`), it uses and forwards that width.
 
 ```dt render
 \use std:layout/VStackStretch
@@ -418,7 +418,7 @@ For centering a child inside available space, `std:layout` provides three contai
 
 \env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
 
-\Component Pill(x: Distance = parent.left, y: Distance = parent.top, label: String, color: Color) {
+\Component Pill(x: Distance, y: Distance, label: String, color: Color) {
     \env font = \Font(family: "Arial", size: 9pt, weight: 700, color: #ffffff);
     \alias width = lbl.width + 14px;
     \alias height = 20px;
@@ -452,8 +452,8 @@ For centering a child inside available space, `std:layout` provides three contai
 When a uniform `gap` isn't enough—for extra breathing room or a dividing line—use `Spacer`, `HDivider`, and `VDivider`:
 
 * **`Spacer`** inserts empty space: `\Spacer(height: 16px)` in a vertical stack, `\Spacer(width: 24px)` in a horizontal stack, or `\Spacer(width: 16px, height: 16px)` for both axes.
-* **`HDivider`** draws a horizontal line (`thickness`, `color`). Either stretches to `parent.width` automatically or takes an explicit `width`.
-* **`VDivider`** draws a vertical line (`thickness`, `color`). Either stretches to `parent.height` automatically or takes an explicit `height`.
+* **`HDivider`** draws a horizontal line (`thickness`, `color`) across its given `width`—received automatically from `VStackStretch` or passed explicitly.
+* **`VDivider`** draws a vertical line (`thickness`, `color`) across its given `height`—received automatically from `HStackStretch` or passed explicitly.
 
 ```dt render
 \use std:layout/VStackStretch
@@ -500,10 +500,10 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`Center`** | `1` | **Top-down** | **Top-down** | Centering a label or overlay inside a box |
 | **`HCenter`** | `1` | **Top-down** | **Bottom-up** *(or explicit `height`)* | Centering headings/figures in a `VStackStretch` or fixed box |
 | **`VCenter`** | `1` | **Bottom-up** *(or explicit `width`)* | **Top-down** | Centering badges/text in an `HStackStretch` or fixed box |
-| **`HDivider`** / **`VDivider`** | `0` | Fluid or explicit | Fluid or explicit | Hairline rules between stack items |
+| **`HDivider`** / **`VDivider`** | `0` | Top-down (pushed or explicit) | Top-down (pushed or explicit) | Hairline rules between stack items |
 | **`Spacer`** | `0` | Explicit (or `0px`) | Explicit (or `0px`) | Extra space inside stacks |
 
-> **Rule of thumb:** In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`HCenter`**, and fluid **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), avoid fluid children that read `parent.width` or `parent.height`—use **`PadOut`**, **`VCenter`**, and fixed-size dividers (`\HDivider(width: ...)` / `\VDivider(height: ...)`) instead.
+> **Rule of thumb:** All `std:layout` containers require `x` and `y`—injected automatically by enclosing layout containers, and passed explicitly (e.g. `x: 0, y: 0`) on the root element. In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`HCenter`**, and **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), pass explicit sizes to top-down children (`\HDivider(width: ...)`, `\VDivider(height: ...)`, `\HCenter(width: ...)`) or use **`PadOut`** / **`VCenter`**.
 
 ---
 
