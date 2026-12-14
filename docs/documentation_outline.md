@@ -33,6 +33,7 @@ Each chapter can be authored as a `.dt.md` file compiled with `docgen` so every 
 - **Standard Layout Library Tour (`std:layout`):**
   - Stacks: `VStack`, `HStack`, `VStackStretch`, `HStackStretch`
   - Spreading Space: `HSpread`, `VSpread`, `Spread` (`Between`, `Evenly`, `Around`)
+  - Three-Slot Bars: `HThreeSlots`, `VThreeSlots`
   - Padding: `Pad`, `PadIn`, `PadOut` (uniform, per-axis, and per-side padding)
   - Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
   - Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`

@@ -710,6 +710,7 @@
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-stdlayout" data-target="standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" data-target="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spreading-space-hspread-vspread-spread" data-target="spreading-space-hspread-vspread-spread">Spreading Space: HSpread, VSpread, Spread</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#three-slot-bars-hthreeslots-vthreeslots" data-target="three-slot-bars-hthreeslots-vthreeslots">Three-Slot Bars: HThreeSlots, VThreeSlots</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-hcenter-vcenter-align" data-target="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spacing--dividers-spacer-hdivider-vdivider" data-target="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
@@ -735,6 +736,7 @@
     <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#spreading-space-hspread-vspread-spread">Spreading Space: HSpread, VSpread, Spread</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#three-slot-bars-hthreeslots-vthreeslots">Three-Slot Bars: HThreeSlots, VThreeSlots</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
@@ -1134,6 +1136,74 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_6.png" alt="Example 6" width="356" height="250"></figure>
+<h3 id="three-slot-bars-hthreeslots-vthreeslots">Three-Slot Bars: <code>HThreeSlots</code>, <code>VThreeSlots</code><a class="dt-anchor" href="#three-slot-bars-hthreeslots-vthreeslots" aria-label="Link to section">#</a></h3>
+<p>With three items of unequal width—like an app bar with <code>[Back]</code>, <code>[Title]</code>, and <code>[Cancel, Save]</code>, or a book running header with <code>[Chapter]</code>, <code>[Book Title]</code>, and <code>[Page]</code>—<code>HSpread</code> makes the <em>gaps</em> equal, which pulls the middle item off center whenever the left and right sides differ in size.</p>
+<p><strong><code>HThreeSlots</code></strong> and <strong><code>VThreeSlots</code></strong> solve that exact pattern:</p>
+<ul>
+  <li>Both assert <code>children.len == 3</code> and require their major-axis length (<code>width</code> on <code>HThreeSlots</code>, <code>height</code> on <code>VThreeSlots</code>).</li>
+  <li>Child 1 is pinned flush start, child 2 is <strong>dead-center</strong> along the container, and child 3 is pinned flush end.</li>
+  <li>An optional <strong><code>min_gap</code></strong> (default <code>0</code>) is asserted on <em>both</em> gaps around the middle child so the outer slots never collide with the center slot.</li>
+  <li>On the cross axis, both match <code>HSpread</code>/<code>VSpread</code>: <code>align</code>, shrink-wrapping by default (<code>min_height</code> / <code>min_width</code>), or explicit <code>height</code> / <code>width</code> with an off-axis overflow assertion.</li>
+</ul>
+<p>Below, the same three items are placed in <code>HSpread</code> and <code>HThreeSlots</code> over a faint centerline:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HSpread
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HThreeSlots
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Center
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
+
+<span class="tok-keyword">\Component</span> Pill(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
+    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">22px</span>;
+    <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">4px</span>)
+    <span class="tok-component">\Center</span>(x, y, width, height) { <span class="tok-component">\Text</span> { \(label) } }
+}
+
+<span class="tok-keyword">\Component</span> Bar(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>) {
+    <span class="tok-keyword">\alias</span> height = <span class="tok-fn">only</span>(<span class="tok-keyword">children</span>.height);
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f1f5f9"></span>#f1f5f9</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+    <span class="tok-comment">// Vertical centerline guide to show true geometric center</span>
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: x + width / <span class="tok-number">2</span>, <span class="tok-prop">y</span>: y + <span class="tok-number">1px</span>, <span class="tok-prop">width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">height</span>: height - <span class="tok-number">2px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#fb7185"></span>#fb7185</span>)
+    <span class="tok-keyword">\Children</span>(<span class="tok-prop">x</span>: x, <span class="tok-prop">y</span>: y, <span class="tok-prop">width</span>: width)
+}
+
+<span class="tok-component">\VStackStretch</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">360px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">8px</span>) {
+    <span class="tok-component">\Text</span> { HSpread (equal gaps — Title shifts left) }
+    <span class="tok-component">\Bar</span> {
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding_x</span>: <span class="tok-number">10px</span>, <span class="tok-prop">padding_y</span>: <span class="tok-number">8px</span>) {
+            <span class="tok-component">\HSpread</span>(<span class="tok-prop">align</span>: Align.Center, <span class="tok-prop">min_gap</span>: <span class="tok-number">12px</span>) {
+                <span class="tok-component">\Pill</span>(<span class="tok-prop">width</span>: <span class="tok-number">44px</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Back&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)
+                <span class="tok-component">\Pill</span>(<span class="tok-prop">width</span>: <span class="tok-number">76px</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Title&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)
+                <span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
+                    <span class="tok-component">\Pill</span>(<span class="tok-prop">width</span>: <span class="tok-number">54px</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Cancel&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)
+                    <span class="tok-component">\Pill</span>(<span class="tok-prop">width</span>: <span class="tok-number">44px</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Save&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>)
+                }
+            }
+        }
+    }
+
+    <span class="tok-component">\Text</span> { HThreeSlots (dead-center Title) }
+    <span class="tok-component">\Bar</span> {
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding_x</span>: <span class="tok-number">10px</span>, <span class="tok-prop">padding_y</span>: <span class="tok-number">8px</span>) {
+            <span class="tok-component">\HThreeSlots</span>(<span class="tok-prop">align</span>: Align.Center, <span class="tok-prop">min_gap</span>: <span class="tok-number">12px</span>) {
+                <span class="tok-component">\Pill</span>(<span class="tok-prop">width</span>: <span class="tok-number">44px</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Back&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)
+                <span class="tok-component">\Pill</span>(<span class="tok-prop">width</span>: <span class="tok-number">76px</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Title&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)
+                <span class="tok-component">\HStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
+                    <span class="tok-component">\Pill</span>(<span class="tok-prop">width</span>: <span class="tok-number">54px</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Cancel&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)
+                    <span class="tok-component">\Pill</span>(<span class="tok-prop">width</span>: <span class="tok-number">44px</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Save&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>)
+                }
+            }
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_7.png" alt="Example 7" width="396" height="154"></figure>
 <h3 id="padding-pad-padin-padout">Padding: <code>Pad</code>, <code>PadIn</code>, <code>PadOut</code><a class="dt-anchor" href="#padding-pad-padin-padout" aria-label="Link to section">#</a></h3>
 <p>All three padding containers wrap a single child, accept cascading uniform (<code>padding</code>), per-axis (<code>padding_x</code>, <code>padding_y</code>), and per-side (<code>padding_left</code>, <code>padding_right</code>, <code>padding_top</code>, <code>padding_bottom</code>) padding with partial overrides (e.g. <code>padding: 12px, padding_top: 24px</code>), and differ only in which way size flows (<code>Pad</code> and <code>PadIn</code> also assert that padding does not exceed their given bounds):</p>
 <ul>
@@ -1187,7 +1257,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_7.png" alt="Example 7" width="402" height="100"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_8.png" alt="Example 8" width="402" height="100"></figure>
 <h3 id="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: <code>Center</code>, <code>HCenter</code>, <code>VCenter</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-hcenter-vcenter-align" aria-label="Link to section">#</a></h3>
 <p>Alignment values live in <code>std:Align</code>:</p>
 <div class="dt-code-block">
@@ -1198,7 +1268,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     Top, Bottom, Stretch,
 }</code></pre>
 </div>
-<p><code>VStack</code> and <code>VSpread</code> use <code>Left</code>/<code>Center</code>/<code>Right</code>, <code>HStack</code> and <code>HSpread</code> use <code>Top</code>/<code>Center</code>/<code>Bottom</code>, and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
+<p><code>VStack</code>, <code>VSpread</code>, and <code>VThreeSlots</code> use <code>Left</code>/<code>Center</code>/<code>Right</code>; <code>HStack</code>, <code>HSpread</code>, and <code>HThreeSlots</code> use <code>Top</code>/<code>Center</code>/<code>Bottom</code>; and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
 <p>For centering a child inside available space, <code>std:layout</code> provides three containers:</p>
 <ul>
   <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically within its given <code>(x, y, width, height)</code> bounds, asserting that the child fits inside.</li>
@@ -1244,7 +1314,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 }
 <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: card.x, <span class="tok-prop">y</span>: card.y, <span class="tok-prop">width</span>: card.width, <span class="tok-prop">height</span>: card.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>, <span class="tok-prop">z</span>: -<span class="tok-number">1</span>)</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_8.png" alt="Example 8" width="316" height="113"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_9.png" alt="Example 9" width="316" height="113"></figure>
 <h3 id="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: <code>Spacer</code>, <code>HDivider</code>, <code>VDivider</code><a class="dt-anchor" href="#spacing--dividers-spacer-hdivider-vdivider" aria-label="Link to section">#</a></h3>
 <p>When a uniform <code>gap</code> isn't enough—for extra breathing room or a dividing line—use <code>Spacer</code>, <code>HDivider</code>, and <code>VDivider</code>:</p>
 <ul>
@@ -1281,7 +1351,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 }
 <span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: panel.x, <span class="tok-prop">y</span>: panel.y, <span class="tok-prop">width</span>: panel.width, <span class="tok-prop">height</span>: panel.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>, <span class="tok-prop">z</span>: -<span class="tok-number">1</span>)</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_9.png" alt="Example 9" width="296" height="144"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_10.png" alt="Example 10" width="296" height="144"></figure>
 <h3 id="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction<a class="dt-anchor" href="#quick-reference-choosing-by-size-direction" aria-label="Link to section">#</a></h3>
 <p>Layout cycles happen when a container tries to size itself from a child while that child tries to size itself from the container along the same axis. Use this cheat sheet to match a container with its parent and children:</p>
 <div class="dt-table-wrap"><table>
@@ -1295,6 +1365,8 @@ material = { path = &quot;../material&quot; }</code></pre>
 <tr><td style="text-align:left"><strong><code>HStackStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(or fixed)</em></td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Toolbars, metadata rows with <code>VDivider</code></td></tr>
 <tr><td style="text-align:left"><strong><code>HSpread</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Bottom-up <em>(<code>min_height</code>)</em> or explicit</td><td style="text-align:left">Navbars, card headers/footers, evenly spaced toolbars</td></tr>
 <tr><td style="text-align:left"><strong><code>VSpread</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(<code>min_width</code>)</em> or explicit</td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Sidebars with top nav + bottom footer, pinned card sections</td></tr>
+<tr><td style="text-align:left"><strong><code>HThreeSlots</code></strong></td><td style="text-align:center"><code>3</code></td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Bottom-up <em>(<code>min_height</code>)</em> or explicit</td><td style="text-align:left">App bars and running headers with a dead-center title</td></tr>
+<tr><td style="text-align:left"><strong><code>VThreeSlots</code></strong></td><td style="text-align:center"><code>3</code></td><td style="text-align:left">Bottom-up <em>(<code>min_width</code>)</em> or explicit</td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Vertical panels with pinned top, dead-center middle, and bottom</td></tr>
 <tr><td style="text-align:left"><strong><code>Pad</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset)</td><td style="text-align:left"><strong>Bottom-up</strong> (+ padding)</td><td style="text-align:left">Standard width-down, height-up page/card padding</td></tr>
 <tr><td style="text-align:left"><strong><code>PadIn</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left">Padding inside a fixed-size box or margins</td></tr>
 <tr><td style="text-align:left"><strong><code>PadOut</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left">Padding around intrinsic badges, pills, or fixed boxes</td></tr>

@@ -11,6 +11,7 @@
 - [Standard Layout Library (std:layout)](#standard-layout-library-stdlayout)
   - [Stacks: VStack, HStack, VStackStretch, HStackStretch](#stacks-vstack-hstack-vstackstretch-hstackstretch)
   - [Spreading Space: HSpread, VSpread, Spread](#spreading-space-hspread-vspread-spread)
+  - [Three-Slot Bars: HThreeSlots, VThreeSlots](#three-slot-bars-hthreeslots-vthreeslots)
   - [Padding: Pad, PadIn, PadOut](#padding-pad-padin-padout)
   - [Alignment & Centering: Center, HCenter, VCenter, Align](#alignment--centering-center-hcenter-vcenter-align)
   - [Spacing & Dividers: Spacer, HDivider, VDivider](#spacing--dividers-spacer-hdivider-vdivider)
@@ -455,6 +456,78 @@ On the cross axis, `HSpread` and `VSpread` mirror `HStack` and `VStack`: they al
 
 <img src="images/modules_and_components/example_6.png" alt="Example 6" width="356" height="250">
 
+### Three-Slot Bars: `HThreeSlots`, `VThreeSlots`
+
+With three items of unequal width—like an app bar with `[Back]`, `[Title]`, and `[Cancel, Save]`, or a book running header with `[Chapter]`, `[Book Title]`, and `[Page]`—`HSpread` makes the *gaps* equal, which pulls the middle item off center whenever the left and right sides differ in size.
+
+**`HThreeSlots`** and **`VThreeSlots`** solve that exact pattern:
+
+* Both assert `children.len == 3` and require their major-axis length (`width` on `HThreeSlots`, `height` on `VThreeSlots`).
+* Child 1 is pinned flush start, child 2 is **dead-center** along the container, and child 3 is pinned flush end.
+* An optional **`min_gap`** (default `0`) is asserted on *both* gaps around the middle child so the outer slots never collide with the center slot.
+* On the cross axis, both match `HSpread`/`VSpread`: `align`, shrink-wrapping by default (`min_height` / `min_width`), or explicit `height` / `width` with an off-axis overflow assertion.
+
+Below, the same three items are placed in `HSpread` and `HThreeSlots` over a faint centerline:
+
+```dt
+\use std:Align
+\use std:layout/VStackStretch
+\use std:layout/HStack
+\use std:layout/HSpread
+\use std:layout/HThreeSlots
+\use std:layout/Center
+\use std:layout/Pad
+
+\env font = \Font(family: "Arial", size: 9pt, color: #334155);
+
+\Component Pill(x: Distance, y: Distance, width: Distance, label: String, color: Color) {
+    \env font = \Font(family: "Arial", size: 9pt, weight: 700, color: #ffffff);
+    \alias height = 22px;
+    \Rect(x, y, width, height, color, radius: 4px)
+    \Center(x, y, width, height) { \Text { \(label) } }
+}
+
+\Component Bar(x: Distance, y: Distance, width: Distance) {
+    \alias height = only(children.height);
+    \Rect(x, y, width, height, color: #f1f5f9, border_color: #cbd5e1, border_width: 1px, radius: 6px)
+    // Vertical centerline guide to show true geometric center
+    \Rect(x: x + width / 2, y: y + 1px, width: 1px, height: height - 2px, color: #fb7185)
+    \Children(x: x, y: y, width: width)
+}
+
+\VStackStretch(x: 0, y: 0, width: 360px, gap: 8px) {
+    \Text { HSpread (equal gaps — Title shifts left) }
+    \Bar {
+        \Pad(padding_x: 10px, padding_y: 8px) {
+            \HSpread(align: Align.Center, min_gap: 12px) {
+                \Pill(width: 44px, label: "Back", color: #64748b)
+                \Pill(width: 76px, label: "Title", color: #0f172a)
+                \HStack(gap: 6px) {
+                    \Pill(width: 54px, label: "Cancel", color: #64748b)
+                    \Pill(width: 44px, label: "Save", color: #2563eb)
+                }
+            }
+        }
+    }
+
+    \Text { HThreeSlots (dead-center Title) }
+    \Bar {
+        \Pad(padding_x: 10px, padding_y: 8px) {
+            \HThreeSlots(align: Align.Center, min_gap: 12px) {
+                \Pill(width: 44px, label: "Back", color: #64748b)
+                \Pill(width: 76px, label: "Title", color: #0f172a)
+                \HStack(gap: 6px) {
+                    \Pill(width: 54px, label: "Cancel", color: #64748b)
+                    \Pill(width: 44px, label: "Save", color: #2563eb)
+                }
+            }
+        }
+    }
+}
+```
+
+<img src="images/modules_and_components/example_7.png" alt="Example 7" width="396" height="154">
+
 ### Padding: `Pad`, `PadIn`, `PadOut`
 
 All three padding containers wrap a single child, accept cascading uniform (`padding`), per-axis (`padding_x`, `padding_y`), and per-side (`padding_left`, `padding_right`, `padding_top`, `padding_bottom`) padding with partial overrides (e.g. `padding: 12px, padding_top: 24px`), and differ only in which way size flows (`Pad` and `PadIn` also assert that padding does not exceed their given bounds):
@@ -509,7 +582,7 @@ All three padding containers wrap a single child, accept cascading uniform (`pad
 }
 ```
 
-<img src="images/modules_and_components/example_7.png" alt="Example 7" width="402" height="100">
+<img src="images/modules_and_components/example_8.png" alt="Example 8" width="402" height="100">
 
 ### Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
 
@@ -523,7 +596,7 @@ Alignment values live in `std:Align`:
 }
 ```
 
-`VStack` and `VSpread` use `Left`/`Center`/`Right`, `HStack` and `HSpread` use `Top`/`Center`/`Bottom`, and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
+`VStack`, `VSpread`, and `VThreeSlots` use `Left`/`Center`/`Right`; `HStack`, `HSpread`, and `HThreeSlots` use `Top`/`Center`/`Bottom`; and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
 
 For centering a child inside available space, `std:layout` provides three containers:
 
@@ -570,7 +643,7 @@ For centering a child inside available space, `std:layout` provides three contai
 \Rect(x: card.x, y: card.y, width: card.width, height: card.height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px, radius: 8px, z: -1)
 ```
 
-<img src="images/modules_and_components/example_8.png" alt="Example 8" width="316" height="113">
+<img src="images/modules_and_components/example_9.png" alt="Example 9" width="316" height="113">
 
 ### Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`
 
@@ -609,7 +682,7 @@ When a uniform `gap` isn't enough—for extra breathing room or a dividing line�
 \Rect(x: panel.x, y: panel.y, width: panel.width, height: panel.height, color: #ffffff, border_color: #cbd5e1, border_width: 1px, radius: 8px, z: -1)
 ```
 
-<img src="images/modules_and_components/example_9.png" alt="Example 9" width="296" height="144">
+<img src="images/modules_and_components/example_10.png" alt="Example 10" width="296" height="144">
 
 ### Quick Reference: Choosing by Size Direction
 
@@ -623,6 +696,8 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`HStackStretch`** | Any | Bottom-up *(or fixed)* | **Top-down** (pushed to children) | Toolbars, metadata rows with `VDivider` |
 | **`HSpread`** | Any | **Top-down** (required) | Bottom-up *(`min_height`)* or explicit | Navbars, card headers/footers, evenly spaced toolbars |
 | **`VSpread`** | Any | Bottom-up *(`min_width`)* or explicit | **Top-down** (required) | Sidebars with top nav + bottom footer, pinned card sections |
+| **`HThreeSlots`** | `3` | **Top-down** (required) | Bottom-up *(`min_height`)* or explicit | App bars and running headers with a dead-center title |
+| **`VThreeSlots`** | `3` | Bottom-up *(`min_width`)* or explicit | **Top-down** (required) | Vertical panels with pinned top, dead-center middle, and bottom |
 | **`Pad`** | `1` | **Top-down** (inset) | **Bottom-up** (+ padding) | Standard width-down, height-up page/card padding |
 | **`PadIn`** | `1` | **Top-down** (on padded axes) | **Top-down** (on padded axes) | Padding inside a fixed-size box or margins |
 | **`PadOut`** | `1` | **Bottom-up** (on padded axes) | **Bottom-up** (on padded axes) | Padding around intrinsic badges, pills, or fixed boxes |
