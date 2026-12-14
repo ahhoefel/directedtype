@@ -1,0 +1,78 @@
+// DirectedType Standard Component Library: HSpread
+// Horizontally distributes children across an explicit width with a guaranteed minimum gap.
+\use /Align
+\use /layout/Spread
+
+// 1. Intrinsic Height (bottom-up): shrink-wraps height to tallest child (or at least `min_height`)
+\export \Component HSpread(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    min_height: Distance = 0,
+    min_gap: Distance = 0,
+    align: Align = Align.Top,
+    mode: Spread = Spread.Between
+) {
+    \alias height = max(min_height, max(children.height));
+
+    \let gap_count = mode == Spread.Evenly ? (children.len > 0 ? children.len + 1 : 0) : (
+        mode == Spread.Around ? children.len : max(0, children.len - 1)
+    );
+    \assert sum(children.width) + gap_count * min_gap <= width as "HSpread children width exceeds container width.";
+
+    \let free_space = width - sum(children.width);
+    \let step_gap = mode == Spread.Evenly ? (free_space / (children.len + 1)) : (
+        mode == Spread.Around ? (free_space / max(1, children.len)) : (
+            children.len > 1 ? (free_space / max(1, children.len - 1)) : 0px
+        )
+    );
+    \let start_offset = mode == Spread.Evenly ? step_gap : (
+        mode == Spread.Around ? (step_gap / 2) : 0px
+    );
+
+    \Children(
+        x: prev ? prev.right + step_gap : x + start_offset,
+        y: align == Align.Center ? (y + (height - self.height) / 2) : (
+            align == Align.Bottom ? (y + height - self.height) : (
+                y
+            )
+        )
+    )
+}
+
+// 2. Explicit Height (top-down): aligns children within the given height
+\export \Component HSpread(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    min_gap: Distance = 0,
+    align: Align = Align.Top,
+    mode: Spread = Spread.Between
+) {
+    \assert max(children.height) <= height as "HSpread child height exceeds container height.";
+
+    \let gap_count = mode == Spread.Evenly ? (children.len > 0 ? children.len + 1 : 0) : (
+        mode == Spread.Around ? children.len : max(0, children.len - 1)
+    );
+    \assert sum(children.width) + gap_count * min_gap <= width as "HSpread children width exceeds container width.";
+
+    \let free_space = width - sum(children.width);
+    \let step_gap = mode == Spread.Evenly ? (free_space / (children.len + 1)) : (
+        mode == Spread.Around ? (free_space / max(1, children.len)) : (
+            children.len > 1 ? (free_space / max(1, children.len - 1)) : 0px
+        )
+    );
+    \let start_offset = mode == Spread.Evenly ? step_gap : (
+        mode == Spread.Around ? (step_gap / 2) : 0px
+    );
+
+    \Children(
+        x: prev ? prev.right + step_gap : x + start_offset,
+        y: align == Align.Center ? (y + (height - self.height) / 2) : (
+            align == Align.Bottom ? (y + height - self.height) : (
+                y
+            )
+        )
+    )
+}

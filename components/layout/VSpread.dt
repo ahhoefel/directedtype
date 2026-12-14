@@ -1,0 +1,78 @@
+// DirectedType Standard Component Library: VSpread
+// Vertically distributes children across an explicit height with a guaranteed minimum gap.
+\use /Align
+\use /layout/Spread
+
+// 1. Intrinsic Width (bottom-up): shrink-wraps width to widest child (or at least `min_width`)
+\export \Component VSpread(
+    x: Distance,
+    y: Distance,
+    height: Distance,
+    min_width: Distance = 0,
+    min_gap: Distance = 0,
+    align: Align = Align.Left,
+    mode: Spread = Spread.Between
+) {
+    \alias width = max(min_width, max(children.width));
+
+    \let gap_count = mode == Spread.Evenly ? (children.len > 0 ? children.len + 1 : 0) : (
+        mode == Spread.Around ? children.len : max(0, children.len - 1)
+    );
+    \assert sum(children.height) + gap_count * min_gap <= height as "VSpread children height exceeds container height.";
+
+    \let free_space = height - sum(children.height);
+    \let step_gap = mode == Spread.Evenly ? (free_space / (children.len + 1)) : (
+        mode == Spread.Around ? (free_space / max(1, children.len)) : (
+            children.len > 1 ? (free_space / max(1, children.len - 1)) : 0px
+        )
+    );
+    \let start_offset = mode == Spread.Evenly ? step_gap : (
+        mode == Spread.Around ? (step_gap / 2) : 0px
+    );
+
+    \Children(
+        x: align == Align.Center ? (x + (width - self.width) / 2) : (
+            align == Align.Right ? (x + width - self.width) : (
+                x
+            )
+        ),
+        y: prev ? prev.bottom + step_gap : y + start_offset
+    )
+}
+
+// 2. Explicit Width (top-down): aligns children within the given width
+\export \Component VSpread(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    min_gap: Distance = 0,
+    align: Align = Align.Left,
+    mode: Spread = Spread.Between
+) {
+    \assert max(children.width) <= width as "VSpread child width exceeds container width.";
+
+    \let gap_count = mode == Spread.Evenly ? (children.len > 0 ? children.len + 1 : 0) : (
+        mode == Spread.Around ? children.len : max(0, children.len - 1)
+    );
+    \assert sum(children.height) + gap_count * min_gap <= height as "VSpread children height exceeds container height.";
+
+    \let free_space = height - sum(children.height);
+    \let step_gap = mode == Spread.Evenly ? (free_space / (children.len + 1)) : (
+        mode == Spread.Around ? (free_space / max(1, children.len)) : (
+            children.len > 1 ? (free_space / max(1, children.len - 1)) : 0px
+        )
+    );
+    \let start_offset = mode == Spread.Evenly ? step_gap : (
+        mode == Spread.Around ? (step_gap / 2) : 0px
+    );
+
+    \Children(
+        x: align == Align.Center ? (x + (width - self.width) / 2) : (
+            align == Align.Right ? (x + width - self.width) : (
+                x
+            )
+        ),
+        y: prev ? prev.bottom + step_gap : y + start_offset
+    )
+}

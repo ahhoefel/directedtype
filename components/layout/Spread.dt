@@ -1,0 +1,7 @@
+// DirectedType Standard Component Library: Spread
+// Main-axis space-distribution mode for HSpread and VSpread containers.
+\export \Enum Spread {
+    Between,
+    Evenly,
+    Around,
+}
