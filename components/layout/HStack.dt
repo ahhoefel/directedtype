@@ -2,16 +2,40 @@
 // Horizontally stacked flow container with cross-axis alignment and child spacing (gap).
 \use /Align
 
+// 1. Intrinsic Height (bottom-up): shrink-wraps height to tallest child (or at least `min_height`)
 \export \Component HStack(
     x: Distance,
     y: Distance,
-    min_width: Distance = 0,
     min_height: Distance = 0,
     gap: Distance = 0,
     align: Align = Align.Top,
-    width: Distance = max(min_width, sum(children.width) + max(0, children.len - 1) * gap),
-    height: Distance = max(min_height, max(children.height))
+    width: Distance = sum(children.width) + max(0, children.len - 1) * gap
 ) {
+    \alias height = max(min_height, max(children.height));
+    \assert sum(children.width) + max(0, children.len - 1) * gap <= width as "HStack children width exceeds container width.";
+
+    \Children(
+        x: prev ? prev.right + gap : x,
+        y: align == Align.Center ? (y + (height - self.height) / 2) : (
+            align == Align.Bottom ? (y + height - self.height) : (
+                y
+            )
+        )
+    )
+}
+
+// 2. Explicit Height (top-down): aligns children within the given height (does not push height to children)
+\export \Component HStack(
+    x: Distance,
+    y: Distance,
+    height: Distance,
+    gap: Distance = 0,
+    align: Align = Align.Top,
+    width: Distance = sum(children.width) + max(0, children.len - 1) * gap
+) {
+    \assert max(children.height) <= height as "HStack child height exceeds container height.";
+    \assert sum(children.width) + max(0, children.len - 1) * gap <= width as "HStack children width exceeds container width.";
+
     \Children(
         x: prev ? prev.right + gap : x,
         y: align == Align.Center ? (y + (height - self.height) / 2) : (

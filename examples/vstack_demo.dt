@@ -13,7 +13,7 @@
 \use std:layout/Spacer
 \use { font, button_primary, button_secondary, button_outline, button_danger, button_success } from /theme/default
 
-\Window(title: "VStack Flow Demo", min_width: 80px, min_height: 72px)
+\Window(title: "VStack Flow Demo")
 
 \let col_card_style = \CardStyle(
     bg: #1e293b,
@@ -28,13 +28,13 @@
 \Rect(
     x: 0,
     y: 0,
-    width: window.width,
-    height: window.height,
+    width: max(window.width, content.right),
+    height: max(window.height, content.bottom),
     color: #0f172a
 )
 
-// Main Page Layout using declarative PadIn and VStack
-\PadIn(padding_x: 40px, padding_y: 36px, x: 0, y: 0, width: window.width, height: window.height) {
+// Main Page Layout using declarative PadOut and VStack
+\let content = \PadOut(padding_x: 40px, padding_y: 36px, x: 0, y: 0) {
     \VStack(gap: 14px) {
     // Header Section
     \Text(

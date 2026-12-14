@@ -413,14 +413,9 @@ fn test_vstack_inside_center_explicit_width_no_cycle() {
 }
 
 #[test]
-fn test_vstack_min_height_and_explicit_height_with_intrinsic_width() {
+fn test_vstack_explicit_height_with_intrinsic_width_and_overload_guards() {
     let input = r#"
     \use std:layout/VStack
-
-    \VStack("clamped_height"; x: 0, y: 0, min_height: 150px, gap: 10px) {
-        \Rect(width: 120px, height: 40px, color: #3b82f6)
-        \Rect(width: 90px, height: 30px, color: #10b981)
-    }
 
     \VStack("fixed_height_only"; x: 0, y: 0, height: 220px, gap: 10px) {
         \Rect(width: 160px, height: 40px, color: #ef4444)
@@ -440,11 +435,151 @@ fn test_vstack_min_height_and_explicit_height_with_intrinsic_width() {
     .expect("compile ok");
 
     let vstacks: Vec<_> = compiled.layout.nodes.iter().filter(|n| n.name == "VStack").collect();
-    assert_eq!(vstacks.len(), 2);
-    assert_eq!(vstacks[0].rect.width, 120.0);
-    assert_eq!(vstacks[0].rect.height, 150.0);
-    assert_eq!(vstacks[1].rect.width, 160.0);
-    assert_eq!(vstacks[1].rect.height, 220.0);
+    assert_eq!(vstacks.len(), 1);
+    assert_eq!(vstacks[0].rect.width, 160.0);
+    assert_eq!(vstacks[0].rect.height, 220.0);
+
+    // Passing both width and min_width is rejected at compile time
+    let both = r#"
+    \use std:layout/VStack
+    \VStack(x: 0, y: 0, width: 200px, min_width: 100px) {
+        \Rect(width: 80px, height: 20px, color: #000000)
+    }
+    "#;
+    assert!(CompiledDocument::compile_with_registry(
+        &parse(both).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .is_err());
+
+    // Passing min_height is rejected at compile time
+    let main_axis_min = r#"
+    \use std:layout/VStack
+    \VStack(x: 0, y: 0, min_height: 150px) {
+        \Rect(width: 80px, height: 20px, color: #000000)
+    }
+    "#;
+    assert!(CompiledDocument::compile_with_registry(
+        &parse(main_axis_min).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .is_err());
+
+    // Child exceeding explicit VStack width triggers layout assertion
+    let oversized = r#"
+    \use std:layout/VStack
+    \VStack(x: 0, y: 0, width: 100px) {
+        \Rect(width: 150px, height: 20px, color: #000000)
+    }
+    "#;
+    let err = CompiledDocument::compile_with_registry(
+        &parse(oversized).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    );
+    assert!(
+        matches!(
+            err,
+            Err(directedtype::compiler::error::CompileError::LayoutAssertionViolated { .. })
+                | Err(directedtype::compiler::error::CompileError::AssertionFailed { .. })
+        ),
+        "Expected assertion error when child exceeds explicit VStack width, got {:?}",
+        err
+    );
+}
+
+#[test]
+fn test_vstack_and_vstack_stretch_overflow_assertions() {
+    let registry = ComponentRegistry::standard();
+    let assert_overflow = |label: &str, input: &str| {
+        let err = CompiledDocument::compile_with_registry(
+            &parse(input).unwrap(),
+            800.0,
+            600.0,
+            Path::new("."),
+            &directedtype::compiler::FsResolver,
+            &registry,
+        );
+        assert!(
+            matches!(
+                err,
+                Err(directedtype::compiler::error::CompileError::LayoutAssertionViolated { .. })
+                    | Err(directedtype::compiler::error::CompileError::AssertionFailed { .. })
+            ),
+            "Expected assertion error for {}, got {:?}",
+            label,
+            err
+        );
+    };
+
+    // VStack (intrinsic width, explicit height): major-axis overflow
+    assert_overflow(
+        "VStack intrinsic width major-axis overflow",
+        r#"
+        \use std:layout/VStack
+        \VStack(x: 0, y: 0, height: 100px, gap: 10px) {
+            \Rect(width: 40px, height: 60px, color: #000000)
+            \Rect(width: 40px, height: 50px, color: #000000)
+        }
+        "#,
+    );
+
+    // VStack (explicit width, explicit height): major-axis overflow
+    assert_overflow(
+        "VStack explicit width major-axis overflow",
+        r#"
+        \use std:layout/VStack
+        \VStack(x: 0, y: 0, width: 100px, height: 100px, gap: 10px) {
+            \Rect(width: 40px, height: 60px, color: #000000)
+            \Rect(width: 40px, height: 50px, color: #000000)
+        }
+        "#,
+    );
+
+    // VStackStretch (explicit width, explicit height): major-axis overflow
+    assert_overflow(
+        "VStackStretch explicit height major-axis overflow",
+        r#"
+        \use std:layout/VStackStretch
+        \VStackStretch(x: 0, y: 0, width: 100px, height: 100px, gap: 10px) {
+            \Rect(height: 60px, color: #000000)
+            \Rect(height: 50px, color: #000000)
+        }
+        "#,
+    );
+
+    // VStackStretch (intrinsic height): child overriding width wider than container width
+    assert_overflow(
+        "VStackStretch intrinsic height off-axis overflow",
+        r#"
+        \use std:layout/VStackStretch
+        \VStackStretch(x: 0, y: 0, width: 100px) {
+            \Rect(width: 150px, height: 40px, color: #000000)
+        }
+        "#,
+    );
+
+    // VStackStretch (explicit height): child overriding width wider than container width
+    assert_overflow(
+        "VStackStretch explicit height off-axis overflow",
+        r#"
+        \use std:layout/VStackStretch
+        \VStackStretch(x: 0, y: 0, width: 100px, height: 200px) {
+            \Rect(width: 150px, height: 40px, color: #000000)
+        }
+        "#,
+    );
 }
 
 

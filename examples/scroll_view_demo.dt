@@ -13,6 +13,8 @@
 \use std:layout/ScrollView
 \use { font, link_default } from /theme/default
 
+\Window(title: "ScrollView & Targeted Pane Navigation", min_width: 480px)
+
 \env link_style = link_default;
 
 \let sidebar_card_style = \CardStyle(
@@ -55,7 +57,7 @@
 );
 
 // Header section
-\VStack(
+\VStackStretch(
     x: 40px,
     y: 36px,
     width: min(window.width - 80px, 880px),

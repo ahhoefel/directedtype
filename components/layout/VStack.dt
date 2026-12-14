@@ -2,17 +2,41 @@
 // Vertically stacked flow container with cross-axis alignment and child spacing (gap).
 \use /Align
 
+// 1. Intrinsic Width (bottom-up): shrink-wraps width to widest child (or at least `min_width`)
 \export \Component VStack(
     x: Distance,
     y: Distance,
     min_width: Distance = 0,
-    min_height: Distance = 0,
     gap: Distance = 0,
     align: Align = Align.Left,
-    width: Distance = max(min_width, max(children.width)),
-    height: Distance = max(min_height, sum(children.height) + max(0, children.len - 1) * gap)
+    height: Distance = sum(children.height) + max(0, children.len - 1) * gap
 ) {
     \let pagination = \Pagination(breakable: true);
+    \alias width = max(min_width, max(children.width));
+    \assert sum(children.height) + max(0, children.len - 1) * gap <= height as "VStack children height exceeds container height.";
+
+    \Children(
+        x: align == Align.Center ? (x + (width - self.width) / 2) : (
+            align == Align.Right ? (x + width - self.width) : (
+                x
+            )
+        ),
+        y: prev ? prev.bottom + gap : y
+    )
+}
+
+// 2. Explicit Width (top-down): aligns children within the given width (does not push width to children)
+\export \Component VStack(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    gap: Distance = 0,
+    align: Align = Align.Left,
+    height: Distance = sum(children.height) + max(0, children.len - 1) * gap
+) {
+    \let pagination = \Pagination(breakable: true);
+    \assert max(children.width) <= width as "VStack child width exceeds container width.";
+    \assert sum(children.height) + max(0, children.len - 1) * gap <= height as "VStack children height exceeds container height.";
 
     \Children(
         x: align == Align.Center ? (x + (width - self.width) / 2) : (

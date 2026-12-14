@@ -135,6 +135,8 @@ fn test_hstack_with_button_and_card_composition() {
     \use /examples/components/Button
     \use { card_dark, button_primary, button_secondary, button_outline } from /theme/default
 
+    \Window(min_width: 400px)
+
     \Card(style: card_dark, x: 0, y: 0) {
         \HStack(gap: 12px) {
             \Button(style: button_primary, label: "First")
@@ -323,12 +325,12 @@ fn test_hstack_inside_center_no_cycle() {
 }
 
 #[test]
-fn test_hstack_min_dimensions_and_explicit_overrides() {
+fn test_hstack_min_height_explicit_height_and_overload_guards() {
     let input = r#"
     \use std:layout/HStack
     \use std:Align
 
-    \HStack("clamped"; x: 0, y: 0, min_width: 300px, min_height: 80px, gap: 10px, align: Align.Center) {
+    \HStack("clamped"; x: 0, y: 0, min_height: 80px, gap: 10px, align: Align.Center) {
         \Rect(width: 60px, height: 30px, color: #3b82f6)
         \Rect(width: 80px, height: 40px, color: #10b981)
     }
@@ -353,10 +355,153 @@ fn test_hstack_min_dimensions_and_explicit_overrides() {
 
     let hstacks: Vec<_> = compiled.layout.nodes.iter().filter(|n| n.name == "HStack").collect();
     assert_eq!(hstacks.len(), 2);
-    assert_eq!(hstacks[0].rect.width, 300.0);
+    assert_eq!(hstacks[0].rect.width, 150.0);
     assert_eq!(hstacks[0].rect.height, 80.0);
     assert_eq!(hstacks[1].rect.width, 130.0);
     assert_eq!(hstacks[1].rect.height, 100.0);
+
+    // Passing both height and min_height is rejected at compile time
+    let both = r#"
+    \use std:layout/HStack
+    \HStack(x: 0, y: 0, height: 100px, min_height: 50px) {
+        \Rect(width: 40px, height: 20px, color: #000000)
+    }
+    "#;
+    assert!(CompiledDocument::compile_with_registry(
+        &parse(both).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .is_err());
+
+    // Passing min_width is rejected at compile time
+    let main_axis_min = r#"
+    \use std:layout/HStack
+    \HStack(x: 0, y: 0, min_width: 200px) {
+        \Rect(width: 40px, height: 20px, color: #000000)
+    }
+    "#;
+    assert!(CompiledDocument::compile_with_registry(
+        &parse(main_axis_min).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .is_err());
+
+    // Child exceeding explicit HStack height triggers layout assertion
+    let oversized = r#"
+    \use std:layout/HStack
+    \HStack(x: 0, y: 0, height: 30px) {
+        \Rect(width: 40px, height: 60px, color: #000000)
+    }
+    "#;
+    let err = CompiledDocument::compile_with_registry(
+        &parse(oversized).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    );
+    assert!(
+        matches!(
+            err,
+            Err(directedtype::compiler::error::CompileError::LayoutAssertionViolated { .. })
+                | Err(directedtype::compiler::error::CompileError::AssertionFailed { .. })
+        ),
+        "Expected assertion error when child exceeds explicit HStack height, got {:?}",
+        err
+    );
 }
+
+#[test]
+fn test_hstack_and_hstack_stretch_overflow_assertions() {
+    let registry = ComponentRegistry::standard();
+    let assert_overflow = |label: &str, input: &str| {
+        let err = CompiledDocument::compile_with_registry(
+            &parse(input).unwrap(),
+            800.0,
+            600.0,
+            Path::new("."),
+            &directedtype::compiler::FsResolver,
+            &registry,
+        );
+        assert!(
+            matches!(
+                err,
+                Err(directedtype::compiler::error::CompileError::LayoutAssertionViolated { .. })
+                    | Err(directedtype::compiler::error::CompileError::AssertionFailed { .. })
+            ),
+            "Expected assertion error for {}, got {:?}",
+            label,
+            err
+        );
+    };
+
+    // HStack (intrinsic height, explicit width): major-axis overflow
+    assert_overflow(
+        "HStack intrinsic height major-axis overflow",
+        r#"
+        \use std:layout/HStack
+        \HStack(x: 0, y: 0, width: 100px, gap: 10px) {
+            \Rect(width: 60px, height: 30px, color: #000000)
+            \Rect(width: 50px, height: 30px, color: #000000)
+        }
+        "#,
+    );
+
+    // HStack (explicit height, explicit width): major-axis overflow
+    assert_overflow(
+        "HStack explicit height major-axis overflow",
+        r#"
+        \use std:layout/HStack
+        \HStack(x: 0, y: 0, width: 100px, height: 50px, gap: 10px) {
+            \Rect(width: 60px, height: 30px, color: #000000)
+            \Rect(width: 50px, height: 30px, color: #000000)
+        }
+        "#,
+    );
+
+    // HStackStretch (explicit width, explicit height): major-axis overflow
+    assert_overflow(
+        "HStackStretch explicit width major-axis overflow",
+        r#"
+        \use std:layout/HStackStretch
+        \HStackStretch(x: 0, y: 0, width: 100px, height: 50px, gap: 10px) {
+            \Rect(width: 60px, color: #000000)
+            \Rect(width: 50px, color: #000000)
+        }
+        "#,
+    );
+
+    // HStackStretch (intrinsic width): child overriding height wider than container height
+    assert_overflow(
+        "HStackStretch intrinsic width off-axis overflow",
+        r#"
+        \use std:layout/HStackStretch
+        \HStackStretch(x: 0, y: 0, height: 50px) {
+            \Rect(width: 60px, height: 80px, color: #000000)
+        }
+        "#,
+    );
+
+    // HStackStretch (explicit width): child overriding height wider than container height
+    assert_overflow(
+        "HStackStretch explicit width off-axis overflow",
+        r#"
+        \use std:layout/HStackStretch
+        \HStackStretch(x: 0, y: 0, width: 200px, height: 50px) {
+            \Rect(width: 60px, height: 80px, color: #000000)
+        }
+        "#,
+    );
+}
+
 
 

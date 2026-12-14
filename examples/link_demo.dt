@@ -99,7 +99,7 @@
         \Anchor("top")
 
         // Title & Header
-        \VStack(gap: 8px) {
+        \VStackStretch(gap: 8px) {
             \Text(font: \Font(size: 32px, weight: 700, color: #0f172a)) {
                 Hypertext Links & In-Page Navigation
             }

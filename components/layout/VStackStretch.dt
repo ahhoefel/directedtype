@@ -4,13 +4,15 @@
 
 // 1. Explicit Fixed Width & Fixed Height VStackStretch
 \export \Component VStackStretch(
-    width: Distance,
-    height: Distance,
     x: Distance,
     y: Distance,
+    width: Distance,
+    height: Distance,
     gap: Distance = 0
 ) {
     \let pagination = \Pagination(breakable: true);
+    \assert max(children.width) <= width as "VStackStretch child width exceeds container width.";
+    \assert sum(children.height) + max(0, children.len - 1) * gap <= height as "VStackStretch children height exceeds container height.";
 
     \Children(
         x: x,
@@ -21,12 +23,13 @@
 
 // 2. Explicit Fixed Width & Intrinsic Height VStackStretch
 \export \Component VStackStretch(
-    width: Distance,
     x: Distance,
     y: Distance,
+    width: Distance,
     gap: Distance = 0
 ) {
     \let pagination = \Pagination(breakable: true);
+    \assert max(children.width) <= width as "VStackStretch child width exceeds container width.";
     \alias height = sum(children.height) + max(0, children.len - 1) * gap;
 
     \Children(

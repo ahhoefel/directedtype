@@ -4,12 +4,15 @@
 
 // 1. Explicit Fixed Width & Fixed Height HStackStretch
 \export \Component HStackStretch(
-    width: Distance,
-    height: Distance,
     x: Distance,
     y: Distance,
+    width: Distance,
+    height: Distance,
     gap: Distance = 0
 ) {
+    \assert max(children.height) <= height as "HStackStretch child height exceeds container height.";
+    \assert sum(children.width) + max(0, children.len - 1) * gap <= width as "HStackStretch children width exceeds container width.";
+
     \Children(
         x: prev ? prev.right + gap : x,
         y: y,
@@ -19,11 +22,12 @@
 
 // 2. Intrinsic Width & Fixed Height HStackStretch
 \export \Component HStackStretch(
-    height: Distance,
     x: Distance,
     y: Distance,
+    height: Distance,
     gap: Distance = 0
 ) {
+    \assert max(children.height) <= height as "HStackStretch child height exceeds container height.";
     \alias width = sum(children.width) + max(0, children.len - 1) * gap;
 
     \Children(

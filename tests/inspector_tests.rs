@@ -1698,7 +1698,7 @@ fn test_component_overload_signature_in_resolved_node() {
 
     let vstacks: Vec<_> = layout.nodes.iter().filter(|n| n.name == "VStack").collect();
     assert_eq!(vstacks.len(), 2);
-    assert_eq!(vstacks[0].overload_signature(), r#"\VStack(x, y)"#);
+    assert_eq!(vstacks[0].overload_signature(), r#"\VStack(x, y, width)"#);
     assert_eq!(vstacks[1].overload_signature(), r#"\VStack(x, y)"#);
 }
 

@@ -10,6 +10,8 @@
 \use std:layout/Spacer
 \use { font, card_dark, button_primary, button_secondary, button_outline } from /theme/default
 
+\Window(title: "DirectedType Component Library", min_width: 800px)
+
 // Background Canvas
 \Rect(
     x: 0,
