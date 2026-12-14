@@ -1,14 +1,29 @@
 // DirectedType Standard Component Library: HCenter
-// Declarative container that centers its single child horizontally within its available width,
-// taking its off-axis (vertical) height top-down from its parent.
-// Anchors the child with minimum left alignment when available width is smaller than the child.
-// Caps width on the lower end by the width of its contents.
+// Centers a single child horizontally within its available width.
+// Anchors the child to the left when available width is smaller than the child,
+// and caps width on the lower end by the child's width.
 
+// 1. Intrinsic Height (bottom-up): shrinks height to fit the child (ideal inside VStackStretch)
 \export \Component HCenter(
     x: Distance = parent.left,
     y: Distance = parent.top,
-    width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width)),
-    height: Distance = parent.bottom - y
+    width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width))
+) {
+    \assert children.len == 1 as "Should have only one child.";
+    \alias height = only(children.height);
+
+    \Children(
+        x: x + max(0, (width - self.width) / 2),
+        y: y
+    )
+}
+
+// 2. Explicit Height (top-down): accepts a fixed or parent-pushed height (e.g. inside PadIn or HStackStretch)
+\export \Component HCenter(
+    height: Distance,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
+    width: Distance = max(parent.width - (2 * (x - parent.left)), only(children.width))
 ) {
     \assert children.len == 1 as "Should have only one child.";
 

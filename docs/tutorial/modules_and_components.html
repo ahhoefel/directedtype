@@ -710,7 +710,7 @@
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-stdlayout" data-target="standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" data-target="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align" data-target="alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-align" data-target="alignment--centering-center-centernoclamp-hcenter-vcenter-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, Align</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spacing--dividers-spacer-hdivider-vdivider" data-target="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#quick-reference-choosing-by-size-direction" data-target="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
     </ul>
@@ -734,7 +734,7 @@
     <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-centernoclamp-hcenter-vcenter-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, Align</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
   </ul>
@@ -1097,7 +1097,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_6.png" alt="Example 6" width="402" height="100"></figure>
-<h3 id="alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align">Alignment &amp; Centering: <code>Center</code>, <code>CenterNoClamp</code>, <code>HCenter</code>, <code>VCenter</code>, <code>HCenterUp</code>, <code>VCenterUp</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align" aria-label="Link to section">#</a></h3>
+<h3 id="alignment--centering-center-centernoclamp-hcenter-vcenter-align">Alignment &amp; Centering: <code>Center</code>, <code>CenterNoClamp</code>, <code>HCenter</code>, <code>VCenter</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-align" aria-label="Link to section">#</a></h3>
 <p>Alignment values live in <code>std:Align</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1108,20 +1108,20 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <p><code>VStack</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>, <code>HStack</code> uses <code>Top</code>/<code>Center</code>/<code>Bottom</code>, and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
-<p>For centering a child inside available space, <code>std:layout</code> provides six containers:</p>
+<p>For centering a child inside available space, <code>std:layout</code> provides four containers:</p>
 <ul>
   <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically. If the child is larger than the parent, <code>Center</code> grows to fit it instead of overflowing negatively.</li>
   <li><strong><code>CenterNoClamp</code></strong> centers one or more children strictly within the parent's bounds without clamping (oversized children overflow evenly on both sides).</li>
-  <li><strong><code>HCenter</code></strong> and <strong><code>HCenterUp</code></strong> center a single child horizontally. <code>HCenter</code> fills its parent's height, while <code>HCenterUp</code> shrinks its height to fit the child—use <code>HCenterUp</code> inside vertical stacks.</li>
-  <li><strong><code>VCenter</code></strong> and <strong><code>VCenterUp</code></strong> center a single child vertically. <code>VCenter</code> fills its parent's width, while <code>VCenterUp</code> shrinks its width to fit the child—use <code>VCenterUp</code> inside horizontal rows (<code>HStackStretch</code>).</li>
+  <li><strong><code>HCenter</code></strong> centers a single child horizontally. By default it shrinks its height to fit the child (ideal inside vertical stacks); when given an explicit or parent-pushed <code>height</code> (e.g., inside <code>PadIn</code> or <code>HStackStretch</code>), it uses that fixed height.</li>
+  <li><strong><code>VCenter</code></strong> centers a single child vertically. By default it shrinks its width to fit the child (ideal inside <code>HStackStretch</code>); when given an explicit or parent-pushed <code>width</code> (e.g., inside <code>PadIn</code> or <code>Paper</code>), it uses that fixed width.</li>
 </ul>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStackStretch
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Center
-<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HCenterUp
-<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VCenterUp
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HCenter
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VCenter
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
 
 <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
@@ -1138,17 +1138,17 @@ material = { path = &quot;../material&quot; }</code></pre>
 
 <span class="tok-keyword">\let</span> card = <span class="tok-component">\Pad</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">280px</span>, <span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
     <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
-        <span class="tok-comment">// HCenterUp centers horizontally while shrinking height to its text</span>
-        <span class="tok-component">\HCenterUp</span> {
+        <span class="tok-comment">// HCenter centers horizontally while shrinking height to its text</span>
+        <span class="tok-component">\HCenter</span> {
             <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) {
-                Centered Header (HCenterUp)
+                Centered Header (HCenter)
             }
         }
 
-        <span class="tok-comment">// HStackStretch pushes height: 32px down; VCenterUp centers vertically &amp; keeps intrinsic width</span>
+        <span class="tok-comment">// HStackStretch pushes height: 32px down; VCenter centers vertically &amp; keeps intrinsic width</span>
         <span class="tok-component">\HStackStretch</span>(<span class="tok-prop">height</span>: <span class="tok-number">32px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">8px</span>) {
-            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Pill</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;NEW&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>) }
-            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Text</span> { Aligned on midline (VCenterUp) } }
+            <span class="tok-component">\VCenter</span> { <span class="tok-component">\Pill</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;NEW&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>) }
+            <span class="tok-component">\VCenter</span> { <span class="tok-component">\Text</span> { Aligned on midline (VCenter) } }
         }
     }
 }
@@ -1166,7 +1166,7 @@ material = { path = &quot;../material&quot; }</code></pre>
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStackStretch
-<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VCenterUp
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VCenter
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Spacer
 <span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HDivider
@@ -1181,11 +1181,11 @@ material = { path = &quot;../material&quot; }</code></pre>
         <span class="tok-component">\Text</span> { All checks passed across <span class="tok-number">3</span> regions. }
         <span class="tok-component">\Spacer</span>(<span class="tok-prop">height</span>: <span class="tok-number">4px</span>)
         <span class="tok-component">\HStackStretch</span>(<span class="tok-prop">height</span>: <span class="tok-number">22px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
-            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>)) { US-<span class="tok-prop">East</span>: OK } }
+            <span class="tok-component">\VCenter</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>)) { US-<span class="tok-prop">East</span>: OK } }
             <span class="tok-component">\VDivider</span>(<span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>)
-            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>)) { EU-<span class="tok-prop">West</span>: OK } }
+            <span class="tok-component">\VCenter</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>)) { EU-<span class="tok-prop">West</span>: OK } }
             <span class="tok-component">\Spacer</span>(<span class="tok-prop">width</span>: <span class="tok-number">8px</span>)
-            <span class="tok-component">\VCenterUp</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)) { <span class="tok-number">42ms</span> } }
+            <span class="tok-component">\VCenter</span> { <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)) { <span class="tok-number">42ms</span> } }
         }
     }
 }
@@ -1207,14 +1207,14 @@ material = { path = &quot;../material&quot; }</code></pre>
 <tr><td style="text-align:left"><strong><code>PadIn</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left">Padding inside a fixed-size box or margins</td></tr>
 <tr><td style="text-align:left"><strong><code>PadOut</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left">Padding around intrinsic badges, pills, or fixed boxes</td></tr>
 <tr><td style="text-align:left"><strong><code>Center</code></strong> / <strong><code>CenterNoClamp</code></strong></td><td style="text-align:center"><code>1</code> / Any</td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering a label or overlay inside a box</td></tr>
-<tr><td style="text-align:left"><strong><code>HCenter</code></strong> / <strong><code>HCenterUp</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Top-down / <strong>Bottom-up</strong></td><td style="text-align:left">Centering headings/figures in a <code>VStackStretch</code> (<code>HCenterUp</code>)</td></tr>
-<tr><td style="text-align:left"><strong><code>VCenter</code></strong> / <strong><code>VCenterUp</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left">Top-down / <strong>Bottom-up</strong></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering badges/text in an <code>HStackStretch</code> (<code>VCenterUp</code>)</td></tr>
+<tr><td style="text-align:left"><strong><code>HCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>height</code>)</em></td><td style="text-align:left">Centering headings/figures in a <code>VStackStretch</code> or fixed box</td></tr>
+<tr><td style="text-align:left"><strong><code>VCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>width</code>)</em></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering badges/text in an <code>HStackStretch</code> or fixed box</td></tr>
 <tr><td style="text-align:left"><strong><code>HDivider</code></strong> / <strong><code>VDivider</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Fluid or explicit</td><td style="text-align:left">Fluid or explicit</td><td style="text-align:left">Hairline rules between stack items</td></tr>
 <tr><td style="text-align:left"><strong><code>Spacer</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Extra space inside stacks</td></tr>
 </tbody>
 </table></div>
 <blockquote>
-<p><strong>Rule of thumb:</strong> In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), use <strong><code>Pad</code></strong>, <strong><code>HCenterUp</code></strong>, and fluid <strong><code>HDivider</code></strong>. Inside a <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), avoid fluid children that read <code>parent.width</code> or <code>parent.height</code>—use <strong><code>PadOut</code></strong>, <strong><code>VCenterUp</code></strong>, and fixed-size dividers (<code>\HDivider(width: ...)</code> / <code>\VDivider(height: ...)</code>) instead.</p>
+<p><strong>Rule of thumb:</strong> In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), use <strong><code>Pad</code></strong>, <strong><code>HCenter</code></strong>, and fluid <strong><code>HDivider</code></strong>. Inside a <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), avoid fluid children that read <code>parent.width</code> or <code>parent.height</code>—use <strong><code>PadOut</code></strong>, <strong><code>VCenter</code></strong>, and fixed-size dividers (<code>\HDivider(width: ...)</code> / <code>\VDivider(height: ...)</code>) instead.</p>
 </blockquote>
 <hr>
 <p>With packages, modules, overloading, style bundles, and <code>std:layout</code> in hand, you have the building blocks for structured, reusable layouts. Next, we'll look at DirectedType's visual primitives—<code>\Window</code>, painter's order (<code>z</code>), <code>\Rect</code>, <code>\Line</code>, <code>\Image</code>, <code>\Shadow</code>, <code>\Clip</code>, and <code>ScrollView</code>.</p>

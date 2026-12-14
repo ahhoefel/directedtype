@@ -37,7 +37,7 @@ Some don't have a block, like the `\Font` component.
 The expression for creating a component is called a "component literal". It places the component into the DOM -- the component tree of the document. This first example only has one component literal and it lives in the DOM below the window which is the ambient root of the DOM. Here's our first DOM tree:
 
 ```dt render hide-code no-crop-marks padding=16px
-\use std:layout/HCenterUp
+\use std:layout/HCenter
 \use { CardStyle, CardFit } from /examples/components/Card
 \use std:graphics/Arrow
 \env font = \Font(family: "Arial", size: 12pt, color: #000000);
@@ -51,7 +51,7 @@ The expression for creating a component is called a "component literal". It plac
     padding_y: 20px
 );
 
-\let start = \HCenterUp(y: 0px) {
+\let start = \HCenter(y: 0px) {
     \CardFit(style: card_style, gap: 10px) {
         \Text { 
             window
@@ -59,7 +59,7 @@ The expression for creating a component is called a "component literal". It plac
     }
 }
 
-\let end = \HCenterUp(y: 64px) {
+\let end = \HCenter(y: 64px) {
     \CardFit(style: card_style, gap: 10px) {
         \Text { 
             \\Text
@@ -101,7 +101,7 @@ Below the definition of `\LeftMargin` we create a component literal of `\LeftMar
 This gives us the following DOM:
 
 ```dt render hide-code no-crop-marks padding=16px
-\use std:layout/HCenterUp
+\use std:layout/HCenter
 \use std:layout/HStack
 \use { CardStyle, CardFit } from /examples/components/Card
 \use std:graphics/Arrow
@@ -116,7 +116,7 @@ This gives us the following DOM:
     padding_y: 20px
 );
 
-\let start = \HCenterUp(y: 0px) {
+\let start = \HCenter(y: 0px) {
     \CardFit(style: card_style, gap: 10px) {
         \Text { 
             window
@@ -124,7 +124,7 @@ This gives us the following DOM:
     }
 }
 
-\HCenterUp(y: 64px) {
+\HCenter(y: 64px) {
     \let lmargin = \CardFit(style: card_style, gap: 10px) {
         \Text { 
             \\LeftMargin
@@ -132,7 +132,7 @@ This gives us the following DOM:
     }
 }
 
-\HCenterUp(y: 128px) {
+\HCenter(y: 128px) {
     \HStack(gap: 32px) {
     \let textLeft = \CardFit(style: card_style, gap: 10px) {
         \Text { 
@@ -174,20 +174,20 @@ Notice how we've removed the `x` parameter from the `\Text` components in the ex
 This example also shows us a DAG with two edges:
 
 ```dt render hide-code no-crop-marks padding=16px
-\use std:layout/HCenterUp
+\use std:layout/HCenter
 \use std:layout/HStack
 \use { ComponentPill, Part } from /docs/tutorial/ComponentPill
 \use std:graphics/Arrow
 \env font = \Font(family: "Arial", size: 12pt);
 
-\HCenterUp(y: 0px) {
+\HCenter(y: 0px) {
     \let lmargin = \ComponentPill {
         \Part{ \\LeftMargin }
         \let margin = \Part(color: #dbeafe) { margin }
     }
 }
 
-\HCenterUp(y: 64px) {
+\HCenter(y: 64px) {
     \HStack(gap: 32px) {
         \ComponentPill {
             \Part { \\Text }
@@ -466,7 +466,7 @@ component wherever that component is instantiated. In the next example, when we 
 
 
 ```dt render hide-code no-crop-marks padding=16px
-\use std:layout/HCenterUp
+\use std:layout/HCenter
 \use std:layout/HStack
 \use { ComponentPill, Part } from /docs/tutorial/ComponentPill
 \use std:graphics/Arrow

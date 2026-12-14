@@ -237,10 +237,10 @@ fn test_vcenter_assertion_rejects_zero_children() {
 fn test_nesting_vcenter_and_hcenter() {
     let input_v_then_h = r#"
     \use std:layout/VCenter
-    \use std:layout/HCenterUp
+    \use std:layout/HCenter
 
-    \VCenter {
-        \HCenterUp {
+    \VCenter(width: window.width) {
+        \HCenter {
             \Rect(width: 300px, height: 200px, color: #a855f7)
         }
     }
@@ -256,7 +256,7 @@ fn test_nesting_vcenter_and_hcenter() {
         &directedtype::compiler::FsResolver,
         &registry,
     )
-    .expect("compile ok for VCenter { HCenterUp }");
+    .expect("compile ok for VCenter(width) { HCenter }");
 
     let rect = compiled
         .layout
@@ -275,10 +275,10 @@ fn test_nesting_vcenter_and_hcenter() {
 
     let input_h_then_v = r#"
     \use std:layout/HCenter
-    \use std:layout/VCenterUp
+    \use std:layout/VCenter
 
-    \HCenter {
-        \VCenterUp {
+    \HCenter(height: window.height) {
+        \VCenter {
             \Rect(width: 300px, height: 200px, color: #a855f7)
         }
     }
@@ -293,7 +293,7 @@ fn test_nesting_vcenter_and_hcenter() {
         &directedtype::compiler::FsResolver,
         &registry,
     )
-    .expect("compile ok for HCenter { VCenterUp }");
+    .expect("compile ok for HCenter(height) { VCenter }");
 
     let rect2 = compiled2
         .layout
@@ -521,7 +521,8 @@ fn test_hcenter_and_vcenter_inside_2d_padin() {
 }
 
 #[test]
-fn test_hcenter_y_offset_and_vcenter_x_offset_off_axis_defaults() {
+fn test_hcenter_and_vcenter_intrinsic_and_explicit_off_axis_overloads() {
+    // 1. Default overload: off-axis shrinks bottom-up to child
     let input_h = r#"
     \use std:layout/HCenter
 
@@ -542,11 +543,42 @@ fn test_hcenter_y_offset_and_vcenter_x_offset_off_axis_defaults() {
     )
     .expect("compile ok");
 
-    let hcenter = compiled_h.layout.nodes.iter().find(|n| n.name == "HCenter").expect("HCenter found");
-    // height defaults to parent.bottom - y = 600 - 100 = 500
+    let hcenter = compiled_h
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "HCenter")
+        .expect("HCenter found");
     assert_eq!(hcenter.rect.y, 100.0);
-    assert_eq!(hcenter.rect.height, 500.0);
+    assert_eq!(hcenter.rect.height, 50.0);
 
+    // 2. Explicit height overload on HCenter
+    let input_h_fixed = r#"
+    \use std:layout/HCenter
+
+    \HCenter(y: 100px, height: 500px) {
+        \Rect(width: 200px, height: 50px, color: #3b82f6)
+    }
+    "#;
+    let compiled_h_fixed = CompiledDocument::compile_with_registry(
+        &parse(input_h_fixed).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+    let hcenter_fixed = compiled_h_fixed
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "HCenter")
+        .unwrap();
+    assert_eq!(hcenter_fixed.rect.y, 100.0);
+    assert_eq!(hcenter_fixed.rect.height, 500.0);
+
+    // 3. Default overload on VCenter: off-axis width shrinks bottom-up to child
     let input_v = r#"
     \use std:layout/VCenter
 
@@ -566,10 +598,273 @@ fn test_hcenter_y_offset_and_vcenter_x_offset_off_axis_defaults() {
     )
     .expect("compile ok");
 
-    let vcenter = compiled_v.layout.nodes.iter().find(|n| n.name == "VCenter").expect("VCenter found");
-    // width defaults to parent.right - x = 800 - 100 = 700
+    let vcenter = compiled_v
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "VCenter")
+        .expect("VCenter found");
     assert_eq!(vcenter.rect.x, 100.0);
-    assert_eq!(vcenter.rect.width, 700.0);
+    assert_eq!(vcenter.rect.width, 50.0);
+
+    // 4. Explicit width overload on VCenter
+    let input_v_fixed = r#"
+    \use std:layout/VCenter
+
+    \VCenter(x: 100px, width: 700px) {
+        \Rect(width: 50px, height: 200px, color: #10b981)
+    }
+    "#;
+    let compiled_v_fixed = CompiledDocument::compile_with_registry(
+        &parse(input_v_fixed).unwrap(),
+        800.0,
+        600.0,
+        Path::new("."),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+    let vcenter_fixed = compiled_v_fixed
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "VCenter")
+        .unwrap();
+    assert_eq!(vcenter_fixed.rect.x, 100.0);
+    assert_eq!(vcenter_fixed.rect.width, 700.0);
 }
+
+#[test]
+fn test_tutorial_hcenter_vcenter_layouts() {
+    let registry = ComponentRegistry::standard();
+
+    // 1. Pattern from docs/tutorial/intro.dt.md example_2:
+    // HCenter at top level without explicit height shrinks vertically to CardFit.
+    let intro_ex2 = r#"
+    \use std:layout/HCenter
+    \use { CardStyle, CardFit } from /examples/components/Card
+    \use std:graphics/Arrow
+    \env font = \Font(family: "Arial", size: 12pt, color: #000000);
+
+    \let card_style = \CardStyle(
+        bg: #f8fafc,
+        border_color: #cbd5e1,
+        border_width: 1px,
+        radius: 12px,
+        padding_x: 24px,
+        padding_y: 20px
+    );
+
+    \let start = \HCenter(y: 0px) {
+        \CardFit(style: card_style, gap: 10px) {
+            \Text {
+                window
+            }
+        }
+    }
+
+    \let end = \HCenter(y: 64px) {
+        \CardFit(style: card_style, gap: 10px) {
+            \Text {
+                \\Text
+            }
+        }
+    }
+
+    \Arrow(
+        x1: (start.left + start.right)/2,
+        y1: start.bottom,
+        x2: (start.left + start.right)/2,
+        y2: end.top
+    )
+    "#;
+
+    let compiled2 = CompiledDocument::compile_with_registry(
+        &parse(intro_ex2).unwrap(),
+        800.0,
+        600.0,
+        Path::new("docs/tutorial"),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile intro_ex2 ok");
+
+    let hcenters: Vec<_> = compiled2
+        .layout
+        .nodes
+        .iter()
+        .filter(|n| n.name == "HCenter")
+        .collect();
+    assert_eq!(hcenters.len(), 2);
+    assert!(
+        hcenters[0].rect.height > 20.0 && hcenters[0].rect.height < 64.0,
+        "start HCenter height should fit CardFit (not window height 600), got {}",
+        hcenters[0].rect.height
+    );
+    let arrow = compiled2
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Arrow")
+        .expect("Arrow found");
+    assert!(
+        (arrow.rect.y - hcenters[0].rect.height).abs() < 1e-3,
+        "Arrow should start at start.bottom ({}), got y={}",
+        hcenters[0].rect.height,
+        arrow.rect.y
+    );
+    assert!(
+        (arrow.rect.y + arrow.rect.height - 64.0).abs() < 1e-3,
+        "Arrow should end at end.top (64.0), got {}",
+        arrow.rect.y + arrow.rect.height
+    );
+
+    // 2. Pattern from docs/tutorial/modules_and_components.dt.md example_7:
+    // HCenter inside VStackStretch + VCenter inside HStackStretch
+    let mod_ex7 = r#"
+    \use std:layout/VStackStretch
+    \use std:layout/HStackStretch
+    \use std:layout/Center
+    \use std:layout/HCenter
+    \use std:layout/VCenter
+    \use std:layout/Pad
+
+    \env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
+
+    \Component Pill(x: Distance = parent.left, y: Distance = parent.top, label: String, color: Color) {
+        \env font = \Font(family: "Arial", size: 9pt, weight: 700, color: #ffffff);
+        \alias width = lbl.width + 14px;
+        \alias height = 20px;
+        \Rect(x, y, width, height, color, radius: 10px)
+        \Center(x, y, width, height) {
+            \let lbl = \Text { \(label) }
+        }
+    }
+
+    \let card = \Pad(x: 0, y: 0, width: 280px, padding: 12px) {
+        \VStackStretch(gap: 10px) {
+            \HCenter {
+                \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) {
+                    Centered Header (HCenter)
+                }
+            }
+
+            \HStackStretch(height: 32px, gap: 8px) {
+                \VCenter { \Pill(label: "NEW", color: #16a34a) }
+                \VCenter { \Text { Aligned on midline (VCenter) } }
+            }
+        }
+    }
+    \Rect(x: card.x, y: card.y, width: card.width, height: card.height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px, radius: 8px, z: -1)
+    "#;
+
+    let compiled7 = CompiledDocument::compile_with_registry(
+        &parse(mod_ex7).unwrap(),
+        800.0,
+        600.0,
+        Path::new("docs/tutorial"),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile mod_ex7 ok");
+
+    let pad7 = compiled7
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Pad")
+        .expect("Pad found");
+    let vcenters7: Vec<_> = compiled7
+        .layout
+        .nodes
+        .iter()
+        .filter(|n| n.name == "VCenter")
+        .collect();
+    assert_eq!(vcenters7.len(), 2);
+    assert!(
+        vcenters7[0].rect.width < 100.0,
+        "first VCenter width should shrink to Pill, got {}",
+        vcenters7[0].rect.width
+    );
+    assert!(
+        vcenters7[1].rect.x + vcenters7[1].rect.width <= pad7.rect.width,
+        "second VCenter should stay inside 280px card, right edge = {}",
+        vcenters7[1].rect.x + vcenters7[1].rect.width
+    );
+
+    // 3. Pattern from docs/tutorial/modules_and_components.dt.md example_8:
+    // Multiple VCenter children separated by VDivider and Spacer inside HStackStretch
+    let mod_ex8 = r#"
+    \use std:layout/VStackStretch
+    \use std:layout/HStackStretch
+    \use std:layout/VCenter
+    \use std:layout/Pad
+    \use std:layout/Spacer
+    \use std:layout/HDivider
+    \use std:layout/VDivider
+
+    \env font = \Font(family: "Arial", size: 10pt, color: #334155);
+
+    \let panel = \Pad(x: 0, y: 0, width: 260px, padding: 14px) {
+        \VStackStretch(gap: 8px) {
+            \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) { Deployment Summary }
+            \HDivider(color: #cbd5e1)
+            \Text { All checks passed across 3 regions. }
+            \Spacer(height: 4px)
+            \HStackStretch(height: 22px, gap: 10px) {
+                \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #16a34a)) { US-East: OK } }
+                \VDivider(color: #cbd5e1)
+                \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #2563eb)) { EU-West: OK } }
+                \Spacer(width: 8px)
+                \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, color: #64748b)) { 42ms } }
+            }
+        }
+    }
+    \Rect(x: panel.x, y: panel.y, width: panel.width, height: panel.height, color: #ffffff, border_color: #cbd5e1, border_width: 1px, radius: 8px, z: -1)
+    "#;
+
+    let compiled8 = CompiledDocument::compile_with_registry(
+        &parse(mod_ex8).unwrap(),
+        800.0,
+        600.0,
+        Path::new("docs/tutorial"),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile mod_ex8 ok");
+
+    let panel8 = compiled8
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Pad")
+        .expect("Pad found");
+    let vcenters8: Vec<_> = compiled8
+        .layout
+        .nodes
+        .iter()
+        .filter(|n| n.name == "VCenter")
+        .collect();
+    assert_eq!(vcenters8.len(), 3);
+    assert!(
+        vcenters8[0].rect.width > 0.0 && vcenters8[0].rect.width < 120.0,
+        "first VCenter should shrink to text width, got {}",
+        vcenters8[0].rect.width
+    );
+    assert!(
+        vcenters8[1].rect.x > vcenters8[0].rect.x + vcenters8[0].rect.width,
+        "second VCenter should follow first VCenter and VDivider"
+    );
+    assert!(
+        vcenters8[2].rect.x > vcenters8[1].rect.x + vcenters8[1].rect.width,
+        "third VCenter should not overlap second VCenter"
+    );
+    assert!(
+        vcenters8[2].rect.x + vcenters8[2].rect.width <= panel8.rect.width,
+        "third VCenter should fit inside 260px panel, right edge = {}",
+        vcenters8[2].rect.x + vcenters8[2].rect.width
+    );
+}
+
 
 

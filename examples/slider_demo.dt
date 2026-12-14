@@ -2,7 +2,7 @@
 // Showcases hardware pointer capture, smooth dragging, and strongly-typed callbacks.
 
 \use std:layout/PadOut
-\use std:layout/HCenterUp
+\use std:layout/HCenter
 \use std:layout/VStack
 \use std:layout/HStack
 \use /examples/components/Card
@@ -119,7 +119,7 @@
 }
 
 // Main Page Layout: centered horizontally with outward padding around the card
-\let content = \HCenterUp {
+\let content = \HCenter {
     \PadOut(padding_x: 40px, padding_y: 40px) {
         \AudioMixer(width: 480px)
     }

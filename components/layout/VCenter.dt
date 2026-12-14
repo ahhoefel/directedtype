@@ -1,13 +1,28 @@
 // DirectedType Standard Component Library: VCenter
-// Declarative container that centers its single child vertically within its available height,
-// taking its off-axis (horizontal) width top-down from its parent.
-// Anchors the child with minimum top alignment when available height is smaller than the child.
-// Caps height on the lower end by the height of its contents.
+// Centers a single child vertically within its available height.
+// Anchors the child to the top when available height is smaller than the child,
+// and caps height on the lower end by the child's height.
 
+// 1. Intrinsic Width (bottom-up): shrinks width to fit the child (ideal inside HStackStretch)
 \export \Component VCenter(
     x: Distance = parent.left,
     y: Distance = parent.top,
-    width: Distance = parent.right - x,
+    height: Distance = max(parent.height - (2 * (y - parent.top)), only(children.height))
+) {
+    \assert children.len == 1 as "Should have only one child.";
+    \alias width = only(children.width);
+
+    \Children(
+        x: x,
+        y: y + max(0, (height - self.height) / 2)
+    )
+}
+
+// 2. Explicit Width (top-down): accepts a fixed or parent-pushed width (e.g. inside PadIn or Paper)
+\export \Component VCenter(
+    width: Distance,
+    x: Distance = parent.left,
+    y: Distance = parent.top,
     height: Distance = max(parent.height - (2 * (y - parent.top)), only(children.height))
 ) {
     \assert children.len == 1 as "Should have only one child.";

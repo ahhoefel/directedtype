@@ -11,7 +11,7 @@
 - [Standard Layout Library (std:layout)](#standard-layout-library-stdlayout)
   - [Stacks: VStack, HStack, VStackStretch, HStackStretch](#stacks-vstack-hstack-vstackstretch-hstackstretch)
   - [Padding: Pad, PadIn, PadOut](#padding-pad-padin-padout)
-  - [Alignment & Centering: Center, CenterNoClamp, HCenter, VCenter, HCenterUp, VCenterUp, Align](#alignment--centering-center-centernoclamp-hcenter-vcenter-hcenterup-vcenterup-align)
+  - [Alignment & Centering: Center, CenterNoClamp, HCenter, VCenter, Align](#alignment--centering-center-centernoclamp-hcenter-vcenter-align)
   - [Spacing & Dividers: Spacer, HDivider, VDivider](#spacing--dividers-spacer-hdivider-vdivider)
   - [Quick Reference: Choosing by Size Direction](#quick-reference-choosing-by-size-direction)
 
@@ -417,7 +417,7 @@ All three padding containers wrap a single child and differ only in which way si
 
 <img src="images/modules_and_components/example_6.png" alt="Example 6" width="402" height="100">
 
-### Alignment & Centering: `Center`, `CenterNoClamp`, `HCenter`, `VCenter`, `HCenterUp`, `VCenterUp`, `Align`
+### Alignment & Centering: `Center`, `CenterNoClamp`, `HCenter`, `VCenter`, `Align`
 
 Alignment values live in `std:Align`:
 
@@ -431,19 +431,19 @@ Alignment values live in `std:Align`:
 
 `VStack` uses `Left`/`Center`/`Right`, `HStack` uses `Top`/`Center`/`Bottom`, and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
 
-For centering a child inside available space, `std:layout` provides six containers:
+For centering a child inside available space, `std:layout` provides four containers:
 
 * **`Center`** centers a single child both horizontally and vertically. If the child is larger than the parent, `Center` grows to fit it instead of overflowing negatively.
 * **`CenterNoClamp`** centers one or more children strictly within the parent's bounds without clamping (oversized children overflow evenly on both sides).
-* **`HCenter`** and **`HCenterUp`** center a single child horizontally. `HCenter` fills its parent's height, while `HCenterUp` shrinks its height to fit the child—use `HCenterUp` inside vertical stacks.
-* **`VCenter`** and **`VCenterUp`** center a single child vertically. `VCenter` fills its parent's width, while `VCenterUp` shrinks its width to fit the child—use `VCenterUp` inside horizontal rows (`HStackStretch`).
+* **`HCenter`** centers a single child horizontally. By default it shrinks its height to fit the child (ideal inside vertical stacks); when given an explicit or parent-pushed `height` (e.g., inside `PadIn` or `HStackStretch`), it uses that fixed height.
+* **`VCenter`** centers a single child vertically. By default it shrinks its width to fit the child (ideal inside `HStackStretch`); when given an explicit or parent-pushed `width` (e.g., inside `PadIn` or `Paper`), it uses that fixed width.
 
 ```dt
 \use std:layout/VStackStretch
 \use std:layout/HStackStretch
 \use std:layout/Center
-\use std:layout/HCenterUp
-\use std:layout/VCenterUp
+\use std:layout/HCenter
+\use std:layout/VCenter
 \use std:layout/Pad
 
 \env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
@@ -460,17 +460,17 @@ For centering a child inside available space, `std:layout` provides six containe
 
 \let card = \Pad(x: 0, y: 0, width: 280px, padding: 12px) {
     \VStackStretch(gap: 10px) {
-        // HCenterUp centers horizontally while shrinking height to its text
-        \HCenterUp {
+        // HCenter centers horizontally while shrinking height to its text
+        \HCenter {
             \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) {
-                Centered Header (HCenterUp)
+                Centered Header (HCenter)
             }
         }
 
-        // HStackStretch pushes height: 32px down; VCenterUp centers vertically & keeps intrinsic width
+        // HStackStretch pushes height: 32px down; VCenter centers vertically & keeps intrinsic width
         \HStackStretch(height: 32px, gap: 8px) {
-            \VCenterUp { \Pill(label: "NEW", color: #16a34a) }
-            \VCenterUp { \Text { Aligned on midline (VCenterUp) } }
+            \VCenter { \Pill(label: "NEW", color: #16a34a) }
+            \VCenter { \Text { Aligned on midline (VCenter) } }
         }
     }
 }
@@ -490,7 +490,7 @@ When a uniform `gap` isn't enough—for extra breathing room or a dividing line�
 ```dt
 \use std:layout/VStackStretch
 \use std:layout/HStackStretch
-\use std:layout/VCenterUp
+\use std:layout/VCenter
 \use std:layout/Pad
 \use std:layout/Spacer
 \use std:layout/HDivider
@@ -505,11 +505,11 @@ When a uniform `gap` isn't enough—for extra breathing room or a dividing line�
         \Text { All checks passed across 3 regions. }
         \Spacer(height: 4px)
         \HStackStretch(height: 22px, gap: 10px) {
-            \VCenterUp { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #16a34a)) { US-East: OK } }
+            \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #16a34a)) { US-East: OK } }
             \VDivider(color: #cbd5e1)
-            \VCenterUp { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #2563eb)) { EU-West: OK } }
+            \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #2563eb)) { EU-West: OK } }
             \Spacer(width: 8px)
-            \VCenterUp { \Text(font: \Font(family: "Arial", size: 9pt, color: #64748b)) { 42ms } }
+            \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, color: #64748b)) { 42ms } }
         }
     }
 }
@@ -532,12 +532,12 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`PadIn`** | `1` | **Top-down** (on padded axes) | **Top-down** (on padded axes) | Padding inside a fixed-size box or margins |
 | **`PadOut`** | `1` | **Bottom-up** (on padded axes) | **Bottom-up** (on padded axes) | Padding around intrinsic badges, pills, or fixed boxes |
 | **`Center`** / **`CenterNoClamp`** | `1` / Any | **Top-down** | **Top-down** | Centering a label or overlay inside a box |
-| **`HCenter`** / **`HCenterUp`** | `1` | **Top-down** | Top-down / **Bottom-up** | Centering headings/figures in a `VStackStretch` (`HCenterUp`) |
-| **`VCenter`** / **`VCenterUp`** | `1` | Top-down / **Bottom-up** | **Top-down** | Centering badges/text in an `HStackStretch` (`VCenterUp`) |
+| **`HCenter`** | `1` | **Top-down** | **Bottom-up** *(or explicit `height`)* | Centering headings/figures in a `VStackStretch` or fixed box |
+| **`VCenter`** | `1` | **Bottom-up** *(or explicit `width`)* | **Top-down** | Centering badges/text in an `HStackStretch` or fixed box |
 | **`HDivider`** / **`VDivider`** | `0` | Fluid or explicit | Fluid or explicit | Hairline rules between stack items |
 | **`Spacer`** | `0` | Explicit (or `0px`) | Explicit (or `0px`) | Extra space inside stacks |
 
-> **Rule of thumb:** In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`HCenterUp`**, and fluid **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), avoid fluid children that read `parent.width` or `parent.height`—use **`PadOut`**, **`VCenterUp`**, and fixed-size dividers (`\HDivider(width: ...)` / `\VDivider(height: ...)`) instead.
+> **Rule of thumb:** In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`HCenter`**, and fluid **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), avoid fluid children that read `parent.width` or `parent.height`—use **`PadOut`**, **`VCenter`**, and fixed-size dividers (`\HDivider(width: ...)` / `\VDivider(height: ...)`) instead.
 
 ---
 
