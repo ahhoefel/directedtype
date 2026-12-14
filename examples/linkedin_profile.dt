@@ -20,6 +20,7 @@
 \use std:Align
 \use { ease_out } from std:Easing
 \use std:layout/HStack
+\use std:layout/HSpread
 \use std:layout/VStack
 \use std:layout/VStackStretch
 \use std:layout/ScrollView
@@ -355,81 +356,75 @@
     \Rect(x: x, y: y, width: window.width, height: 52px, color: #ffffff, z: 20)
     \Rect(x: x, y: y + 51px, width: window.width, height: 1px, color: #e0dfdc, z: 21)
 
-    // Left cluster: LinkedIn logo + responsive Search (pill input vs icon button)
-    \let left_nav = \HStack(x: inner_x, y: y + 9px, gap: 10px, align: Align.Center) {
-        \Image(src: "linkedin_assets/logo_linkedin.svg", width: 34px, z: 22)
+    // Left (logo + search) and right (nav icons) clusters spread across inner_w
+    // with a compile-time min_gap guarantee across all 4 viewport tiers
+    \HSpread(x: inner_x, y: y, width: inner_w, height: 52px, min_gap: 8px, align: Align.Center) {
+        \HStack(gap: 10px, align: Align.Center) {
+            \Image(src: "linkedin_assets/logo_linkedin.svg", width: 34px, z: 22)
 
-        \match tier {
-            ViewportTier.Desktop | ViewportTier.CompactDesktop => {
-                \let search_w = match tier {
-                    ViewportTier.Desktop => 280px,
-                    _ => 220px,
-                };
-                \Box(width: search_w, height: 34px, z: 22) {
-                    \Rect(
-                        x: parent.left,
-                        y: parent.top,
-                        width: parent.width,
-                        height: parent.height,
-                        color: #ffffff,
-                        radius: 17px,
-                        border_width: 1px,
-                        border_color: #9e9e9e,
-                        z: 22
-                    )
-                    \HStack(
-                        x: parent.left + 12px,
-                        y: parent.top,
-                        min_height: parent.height,
-                        gap: 8px,
-                        align: Align.Center
-                    ) {
-                        \Image(src: "linkedin_assets/icon_search.svg", width: 16px, z: 23)
-                        \Text(
-                            font: \Font(font: font, size: 13.5px, color: #666666, line_height: 16px),
-                            z: 23
-                        ) { I'm looking for... }
+            \match tier {
+                ViewportTier.Desktop | ViewportTier.CompactDesktop => {
+                    \let search_w = match tier {
+                        ViewportTier.Desktop => 280px,
+                        _ => 220px,
+                    };
+                    \Box(width: search_w, height: 34px, z: 22) {
+                        \Rect(
+                            x: parent.left,
+                            y: parent.top,
+                            width: parent.width,
+                            height: parent.height,
+                            color: #ffffff,
+                            radius: 17px,
+                            border_width: 1px,
+                            border_color: #9e9e9e,
+                            z: 22
+                        )
+                        \HStack(
+                            x: parent.left + 12px,
+                            y: parent.top,
+                            min_height: parent.height,
+                            gap: 8px,
+                            align: Align.Center
+                        ) {
+                            \Image(src: "linkedin_assets/icon_search.svg", width: 16px, z: 23)
+                            \Text(
+                                font: \Font(font: font, size: 13.5px, color: #666666, line_height: 16px),
+                                z: 23
+                            ) { I'm looking for... }
+                        }
                     }
-                }
-            },
-            ViewportTier.Tablet | ViewportTier.Mobile => {
-                \Box(width: 34px, height: 34px, z: 22) {
-                    \Image(
-                        src: "linkedin_assets/icon_search.svg",
-                        x: parent.left + 7px,
-                        y: parent.top + 7px,
-                        width: 20px,
-                        z: 23
-                    )
-                }
-            },
-        }
-    }
-
-    // Right cluster: navigation items (right-aligned inside inner_w)
-    \let right_nav = \HStack(
-        x: inner_x + inner_w - right_nav.width,
-        y: y,
-        gap: 0px,
-        align: Align.Center
-    ) {
-        \NavItem(icon: "linkedin_assets/icon_home.svg", label: "Home", badge_dot: true)
-        \NavItem(icon: "linkedin_assets/icon_network.svg", label: "Network")
-        \NavItem(icon: "linkedin_assets/icon_jobs.svg", label: "Jobs")
-        \NavItem(icon: "linkedin_assets/icon_messaging.svg", label: "Messaging")
-        \NavItem(icon: "linkedin_assets/icon_notifications.svg", label: "Notifications", badge_text: "12")
-        \NavItem(icon: "linkedin_assets/avatar_andrew.svg", label: "Me", is_avatar: true, has_caret: true)
-
-        \Box(width: 13px, height: 52px) {
-            \Rect(x: parent.left + 6px, y: parent.top + 6px, width: 1px, height: 40px, color: #e0dfdc, z: 22)
+                },
+                ViewportTier.Tablet | ViewportTier.Mobile => {
+                    \Box(width: 34px, height: 34px, z: 22) {
+                        \Image(
+                            src: "linkedin_assets/icon_search.svg",
+                            x: parent.left + 7px,
+                            y: parent.top + 7px,
+                            width: 20px,
+                            z: 23
+                        )
+                    }
+                },
+            }
         }
 
-        \NavItem(icon: "linkedin_assets/icon_grid.svg", label: "For Business", has_caret: true)
-        \NavItem(icon: "linkedin_assets/icon_compass.svg", label: "Sales Nav", badge_text: "7")
-    }
+        \HStack(gap: 0px, align: Align.Center) {
+            \NavItem(icon: "linkedin_assets/icon_home.svg", label: "Home", badge_dot: true)
+            \NavItem(icon: "linkedin_assets/icon_network.svg", label: "Network")
+            \NavItem(icon: "linkedin_assets/icon_jobs.svg", label: "Jobs")
+            \NavItem(icon: "linkedin_assets/icon_messaging.svg", label: "Messaging")
+            \NavItem(icon: "linkedin_assets/icon_notifications.svg", label: "Notifications", badge_text: "12")
+            \NavItem(icon: "linkedin_assets/avatar_andrew.svg", label: "Me", is_avatar: true, has_caret: true)
 
-    // Compile-time geometric guarantee across all 4 viewport tiers
-    \assert left_nav.right + 8px <= right_nav.left as "TopNavBar search collides with navigation icons";
+            \Box(width: 13px, height: 52px) {
+                \Rect(x: parent.left + 6px, y: parent.top + 6px, width: 1px, height: 40px, color: #e0dfdc, z: 22)
+            }
+
+            \NavItem(icon: "linkedin_assets/icon_grid.svg", label: "For Business", has_caret: true)
+            \NavItem(icon: "linkedin_assets/icon_compass.svg", label: "Sales Nav", badge_text: "7")
+        }
+    }
 }
 
 // Secondary sticky identity bar: slides out from beneath TopNavBar as the user
@@ -468,57 +463,52 @@
     )
     \Rect(x: x, y: y + 51px, width: window.width, height: 1px, color: #e0dfdc, z: 16)
 
-    // Left cluster: mini avatar + name & headline
-    \HStack(x: inner_x, y: y, min_height: 52px, gap: 10px, align: Align.Center) {
-        \Image(
-            src: "linkedin_assets/avatar_andrew.svg",
-            width: 34px,
-            radius: 17px,
-            z: 16
-        )
-        \VStack(gap: 4px) {
-            \Text(
-                font: \Font(font: font, size: 14px, weight: 700, line_height: 16px, color: #191919),
+    // Left (mini avatar + name) and right (action pills) clusters spread across inner_w
+    \HSpread(x: inner_x, y: y, width: inner_w, height: 52px, min_gap: 12px, align: Align.Center) {
+        \HStack(gap: 10px, align: Align.Center) {
+            \Image(
+                src: "linkedin_assets/avatar_andrew.svg",
+                width: 34px,
+                radius: 17px,
                 z: 16
-            ) { Andrew Hoefel }
-            \Text(
-                font: \Font(font: font, size: 12px, line_height: 14px, color: #666666),
-                z: 16
-            ) { Founder, Software Engineer }
-        }
-    }
-
-    // Right cluster: action pills (Resources, Add section, Open to — condensed on Mobile)
-    \let bar_actions = \HStack(
-        x: inner_x + inner_w - bar_actions.width,
-        y: y,
-        min_height: 52px,
-        gap: 8px,
-        align: Align.Center
-    ) {
-        \match tier {
-            ViewportTier.Mobile => {},
-            ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
-                \PillButton(
-                    label: "Resources",
-                    text_color: #404040,
-                    border_color: #5e5e5e,
-                    height: 30px,
+            )
+            \VStack(gap: 4px) {
+                \Text(
+                    font: \Font(font: font, size: 14px, weight: 700, line_height: 16px, color: #191919),
                     z: 16
-                )
-            },
+                ) { Andrew Hoefel }
+                \Text(
+                    font: \Font(font: font, size: 12px, line_height: 14px, color: #666666),
+                    z: 16
+                ) { Founder, Software Engineer }
+            }
         }
-        \PillButton(label: "Add section", height: 30px, padding_x: 12px, z: 16)
-        \PillButton(
-            label: "Open to",
-            bg: #0a66c2,
-            text_color: #ffffff,
-            border_color: #0a66c2,
-            border_width: 0px,
-            height: 30px,
-            padding_x: 14px,
-            z: 16
-        )
+
+        \HStack(gap: 8px, align: Align.Center) {
+            \match tier {
+                ViewportTier.Mobile => {},
+                ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
+                    \PillButton(
+                        label: "Resources",
+                        text_color: #404040,
+                        border_color: #5e5e5e,
+                        height: 30px,
+                        z: 16
+                    )
+                },
+            }
+            \PillButton(label: "Add section", height: 30px, padding_x: 12px, z: 16)
+            \PillButton(
+                label: "Open to",
+                bg: #0a66c2,
+                text_color: #ffffff,
+                border_color: #0a66c2,
+                border_width: 0px,
+                height: 30px,
+                padding_x: 14px,
+                z: 16
+            )
+        }
     }
 }
 
@@ -870,8 +860,8 @@
     \alias height = card.height;
 
     \let card = \LinkedInCard(x: x, y: y, width: width, padding_x: 24px, padding_y: 20px, gap: 14px) {
-        \Box(height: max(act_hdr.height, act_cta.height)) {
-            \let act_hdr = \VStack(x: parent.left, y: parent.top, gap: 5px) {
+        \HSpread(align: Align.Top, min_gap: 12px) {
+            \VStack(gap: 5px) {
                 \Text(
                     font: \Font(font: font, size: 20px, weight: 700, line_height: 24px, color: #191919)
                 ) { Activity }
@@ -879,12 +869,7 @@
                     font: \Font(font: font, size: 13.5px, weight: 600, line_height: 17px, color: #0a66c2)
                 ) { 474 followers }
             }
-            \let act_cta = \HStack(
-                x: parent.left + parent.width - act_cta.width,
-                y: parent.top + 2px,
-                gap: 14px,
-                align: Align.Center
-            ) {
+            \HStack(gap: 14px, align: Align.Center) {
                 \PillButton(label: "Create a post", height: 30px)
                 \Image(src: "linkedin_assets/icon_pencil.svg", width: 18px, cursor: "Pointer")
             }
