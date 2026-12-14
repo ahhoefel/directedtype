@@ -289,16 +289,21 @@ In a larger project, collect your shared style presets in a theme module (like `
 
 ## Standard Layout Library (`std:layout`)
 
-Instead of rewriting positioning math in every document, `std:layout` provides building blocks for stacks, padding, centering, and spacing. Each component moves width and height in a clear direction—either **top-down** from the parent or **bottom-up** from its children—so you can combine them without creating cycles.
+Instead of rewriting positioning math in every document, `std:layout` provides building blocks for stacks, space distribution, padding, centering, and dividers. Two conventions apply across the whole library:
+
+* **Explicit positioning (`x`, `y`):** Every layout container requires `x` and `y`. Enclosing containers pass them automatically via `\Children`, and you supply them explicitly (e.g. `x: 0, y: 0`) on the root element.
+* **Clear size direction & bounds assertions:** Each component moves width and height in a clear direction—either **top-down** from the parent or **bottom-up** from its children—so you can combine them without cycles. Whenever a container is given an explicit bound, it uses `\assert` to verify that its children fit rather than silently overflowing.
 
 ### Stacks: `VStack`, `HStack`, `VStackStretch`, `HStackStretch`
 
-Stacks line up any number of children along a row or column with an optional `gap`:
+Stacks line up any number of children along a row or column with a fixed `gap`:
 
-* **`VStack`** stacks children top-to-bottom. Both width and height shrink-wrap its children by default, and `align` aligns children horizontally (`Align.Left`, `Align.Center`, or `Align.Right`).
-* **`HStack`** stacks children left-to-right. Both width and height shrink-wrap its children by default, and `align` aligns children vertically (`Align.Top`, `Align.Center`, or `Align.Bottom`).
-* **`VStackStretch`** is the workhorse for columns and cards: it takes a `width` (explicitly or from its parent) and passes that `width` down to every child so text wraps and cards fill the column. Height defaults to bottom-up, or can be fixed by passing `height`.
-* **`HStackStretch`** is the horizontal counterpart: it takes a `height` and passes it down to every child, with width either bottom-up or fixed.
+* **`VStack`** stacks children top-to-bottom and breaks cleanly across pages in paged layouts. Both width and height shrink-wrap its children by default, and `align` aligns children horizontally (`Align.Left`, `Align.Center`, or `Align.Right`). You can set a minimum width floor with `min_width` *or* pass an explicit `width` (mutually exclusive), and optionally fix `height`.
+* **`HStack`** stacks children left-to-right. Both width and height shrink-wrap its children by default, and `align` aligns children vertically (`Align.Top`, `Align.Center`, or `Align.Bottom`). You can set a minimum height floor with `min_height` *or* pass an explicit `height` (mutually exclusive), and optionally fix `width`.
+* **`VStackStretch`** is the workhorse for columns and cards (and is also breakable across pages): it requires a `width` (passed explicitly or inherited from its parent) and pushes that `width` down to every child so text wraps and cards fill the column. Height defaults to bottom-up, or can be fixed by passing `height`.
+* **`HStackStretch`** is the horizontal counterpart: it requires a `height` and pushes it down to every child, with width either bottom-up or fixed.
+
+Whenever a stack has an explicit (or parent-injected) width or height, it asserts that its children fit along both axes—catching children whose total length plus gaps exceed the main axis, or any child whose width/height overrides the container's cross axis.
 
 Here is `VStack(align: Align.Center)` next to `VStackStretch(width: 140px)`:
 
@@ -334,9 +339,95 @@ Here is `VStack(align: Align.Center)` next to `VStackStretch(width: 140px)`:
 
 Inside `\VStackStretch`, the `\Chip` elements don't specify a `width`—they receive `140px` automatically from `\VStackStretch`.
 
+### Spreading Space: `HSpread`, `VSpread`, `Spread`
+
+While stacks pack children tightly with a fixed `gap`, **`HSpread`** and **`VSpread`** distribute leftover space across a **required** major-axis length (`width` for `HSpread`, `height` for `VSpread`—passed explicitly or inherited from a parent like `VStackStretch` or `Card`).
+
+Instead of `gap`, both accept an optional **`min_gap`** (default `0`) enforced by `\assert`, guaranteeing that items never crowd closer than `min_gap`. The `mode` parameter takes a `Spread` enum from `std:layout/Spread`:
+
+* **`Spread.Between`** *(default)*: pins the first child to the start edge and the last child to the end edge with equal gaps between items (a single child is start-aligned).
+* **`Spread.Evenly`**: puts equal space between items and on both outer edges.
+* **`Spread.Around`**: puts equal half-gaps on the outer edges and full gaps between items.
+
+On the cross axis, `HSpread` and `VSpread` mirror `HStack` and `VStack`: they align children with `align`, shrink-wrap by default (with optional `min_height` / `min_width`), or accept an explicit `height` / `width` with an off-axis overflow assertion.
+
+```dt render
+\use std:Align
+\use std:layout/VStackStretch
+\use std:layout/HStack
+\use std:layout/HSpread
+\use std:layout/Spread
+\use std:layout/Center
+\use std:layout/Pad
+
+\env font = \Font(family: "Arial", size: 9pt, color: #334155);
+
+\Component Dot(x: Distance, y: Distance, width: Distance = 48px, label: String, color: Color) {
+    \env font = \Font(family: "Arial", size: 9pt, weight: 700, color: #ffffff);
+    \alias height = 22px;
+    \Rect(x, y, width, height, color, radius: 4px)
+    \Center(x, y, width, height) { \Text { \(label) } }
+}
+
+\Component Track(x: Distance, y: Distance, width: Distance) {
+    \alias height = only(children.height);
+    \Rect(x, y, width, height, color: #f1f5f9, border_color: #cbd5e1, border_width: 1px, radius: 6px)
+    \Children(x: x, y: y, width: width)
+}
+
+\VStackStretch(x: 0, y: 0, width: 320px, gap: 8px) {
+    // Classic header bar: default Spread.Between pins items to opposite edges
+    \Track {
+        \Pad(padding_x: 10px, padding_y: 8px) {
+            \HSpread(align: Align.Center, min_gap: 16px) {
+                \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) { DirectedType }
+                \HStack(gap: 6px) {
+                    \Dot(width: 44px, label: "Docs", color: #64748b)
+                    \Dot(width: 52px, label: "Sign In", color: #2563eb)
+                }
+            }
+        }
+    }
+
+    // Comparing Between, Evenly, and Around across 3 items
+    \Text { Spread.Between }
+    \Track {
+        \Pad(padding_y: 6px) {
+            \HSpread(mode: Spread.Between, min_gap: 8px) {
+                \Dot(label: "A", color: #3b82f6)
+                \Dot(label: "B", color: #6366f1)
+                \Dot(label: "C", color: #8b5cf6)
+            }
+        }
+    }
+
+    \Text { Spread.Evenly }
+    \Track {
+        \Pad(padding_y: 6px) {
+            \HSpread(mode: Spread.Evenly, min_gap: 8px) {
+                \Dot(label: "A", color: #0ea5e9)
+                \Dot(label: "B", color: #14b8a6)
+                \Dot(label: "C", color: #10b981)
+            }
+        }
+    }
+
+    \Text { Spread.Around }
+    \Track {
+        \Pad(padding_y: 6px) {
+            \HSpread(mode: Spread.Around, min_gap: 8px) {
+                \Dot(label: "A", color: #f59e0b)
+                \Dot(label: "B", color: #f97316)
+                \Dot(label: "C", color: #ef4444)
+            }
+        }
+    }
+}
+```
+
 ### Padding: `Pad`, `PadIn`, `PadOut`
 
-All three padding containers wrap a single child, accept uniform (`padding`), per-axis (`padding_x`, `padding_y`), or per-side (`padding_left`, `padding_right`, `padding_top`, `padding_bottom`) padding with partial overrides (e.g. `padding: 12px, padding_top: 24px`), and differ only in which way size flows:
+All three padding containers wrap a single child, accept cascading uniform (`padding`), per-axis (`padding_x`, `padding_y`), and per-side (`padding_left`, `padding_right`, `padding_top`, `padding_bottom`) padding with partial overrides (e.g. `padding: 12px, padding_top: 24px`), and differ only in which way size flows (`Pad` and `PadIn` also assert that padding does not exceed their given bounds):
 
 * **`Pad`** uses standard document flow (**width down, height up**): it insets its given `width` for the child and grows its height around the child.
 * **`PadIn`** pushes dimensions **inward (top-down)** from its given bounds to the child—overloaded for 2D `(width, height)`, 1D horizontal `(width)`, or 1D vertical `(height)`.
@@ -400,7 +491,7 @@ Alignment values live in `std:Align`:
 }
 ```
 
-`VStack` uses `Left`/`Center`/`Right`, `HStack` uses `Top`/`Center`/`Bottom`, and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
+`VStack` and `VSpread` use `Left`/`Center`/`Right`, `HStack` and `HSpread` use `Top`/`Center`/`Bottom`, and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
 
 For centering a child inside available space, `std:layout` provides three containers:
 
@@ -490,10 +581,12 @@ Layout cycles happen when a container tries to size itself from a child while th
 
 | Component | Children | Width Flow | Height Flow | Common Use |
 | :--- | :---: | :--- | :--- | :--- |
-| **`VStack`** | Any | Bottom-up *(or explicit)* | Bottom-up *(or explicit)* | Compact vertical lists, icon+label stacks |
-| **`HStack`** | Any | Bottom-up *(or explicit)* | Bottom-up *(or explicit)* | Button bars, inline badges, side-by-side cards |
+| **`VStack`** | Any | Bottom-up *(`min_width`)* or explicit | Bottom-up *(or explicit)* | Compact vertical lists, icon+label stacks |
+| **`HStack`** | Any | Bottom-up *(or explicit)* | Bottom-up *(`min_height`)* or explicit | Button bars, inline badges, side-by-side cards |
 | **`VStackStretch`** | Any | **Top-down** (pushed to children) | Bottom-up *(or fixed)* | Document columns, cards, form sections |
 | **`HStackStretch`** | Any | Bottom-up *(or fixed)* | **Top-down** (pushed to children) | Toolbars, metadata rows with `VDivider` |
+| **`HSpread`** | Any | **Top-down** (required) | Bottom-up *(`min_height`)* or explicit | Navbars, card headers/footers, evenly spaced toolbars |
+| **`VSpread`** | Any | Bottom-up *(`min_width`)* or explicit | **Top-down** (required) | Sidebars with top nav + bottom footer, pinned card sections |
 | **`Pad`** | `1` | **Top-down** (inset) | **Bottom-up** (+ padding) | Standard width-down, height-up page/card padding |
 | **`PadIn`** | `1` | **Top-down** (on padded axes) | **Top-down** (on padded axes) | Padding inside a fixed-size box or margins |
 | **`PadOut`** | `1` | **Bottom-up** (on padded axes) | **Bottom-up** (on padded axes) | Padding around intrinsic badges, pills, or fixed boxes |
@@ -503,7 +596,7 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`HDivider`** / **`VDivider`** | `0` | Top-down (pushed or explicit) | Top-down (pushed or explicit) | Hairline rules between stack items |
 | **`Spacer`** | `0` | Explicit (or `0px`) | Explicit (or `0px`) | Extra space inside stacks |
 
-> **Rule of thumb:** All `std:layout` containers require `x` and `y`—injected automatically by enclosing layout containers, and passed explicitly (e.g. `x: 0, y: 0`) on the root element. In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`HCenter`**, and **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), pass explicit sizes to top-down children (`\HDivider(width: ...)`, `\VDivider(height: ...)`, `\HCenter(width: ...)`) or use **`PadOut`** / **`VCenter`**.
+> **Rule of thumb:** All `std:layout` containers require `x` and `y`—injected automatically by enclosing layout containers, and passed explicitly (e.g. `x: 0, y: 0`) on the root element. In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`HSpread`**, **`HCenter`**, and **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), pass explicit sizes to top-down children (`\HSpread(width: ...)`, `\HDivider(width: ...)`, `\VDivider(height: ...)`, `\HCenter(width: ...)`) or use **`PadOut`** / **`VCenter`**.
 
 ---
 

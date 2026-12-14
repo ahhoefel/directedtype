@@ -27,12 +27,13 @@ Each chapter can be authored as a `.dt.md` file compiled with `docgen` so every 
 - **Compile-Time Assertions (`\assert`):** validating invariants (child counts, non-negative sizes, layout constraints) with custom messages
 
 ### 3. Modules, Components & Composition Patterns
-- **Module Imports (`\use`):** file resolution, relative/workspace paths, avoiding duplicate definitions
-- **Component Overloading:** defining multiple overloads by distinct required parameter sets (e.g., `PadIn` 1D vs 2D, `Rectangle` by width vs height)
-- **Style & Theme Components:** passing grouped configuration via value components (`\CardStyle`, `\ButtonStyle`, `\LinkStyle`) and shared theme files (`theme/default.dt`)
-- **Standard Layout Library Tour (`components/layout/`):**
+- **Packages, Modules & Imports (`\use`):** `dt.toml` package roots, `/path` and `pkg:path` resolution, `\export` and `\private` visibility
+- **Component Overloading:** defining multiple overloads by distinct required parameter sets (e.g., `PadIn` 1D vs 2D, `AreaBox` by width vs height)
+- **Style & Theme Components:** passing grouped configuration via value components (`\NoteStyle`, `\CardStyle`) and shared theme files (`/theme/default`)
+- **Standard Layout Library Tour (`std:layout`):**
   - Stacks: `VStack`, `HStack`, `VStackStretch`, `HStackStretch`
-  - Padding: `Pad`, `PadIn`, `PadOut`
+  - Spreading Space: `HSpread`, `VSpread`, `Spread` (`Between`, `Evenly`, `Around`)
+  - Padding: `Pad`, `PadIn`, `PadOut` (uniform, per-axis, and per-side padding)
   - Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
   - Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`
   - Choosing the right component for your desired DAG direction (reference table of width/height flow per library component)
