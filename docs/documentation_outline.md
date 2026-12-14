@@ -33,7 +33,7 @@ Each chapter can be authored as a `.dt.md` file compiled with `docgen` so every 
 - **Standard Layout Library Tour (`components/layout/`):**
   - Stacks: `VStack`, `HStack`, `VStackStretch`, `HStackStretch`
   - Padding: `Pad`, `PadIn`, `PadOut`
-  - Alignment & Centering: `Center`, `CenterNoClamp`, `HCenter`, `VCenter`, `Align`
+  - Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
   - Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`
   - Choosing the right component for your desired DAG direction (reference table of width/height flow per library component)
 

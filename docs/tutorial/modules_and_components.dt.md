@@ -388,7 +388,7 @@ All three padding containers wrap a single child and differ only in which way si
 }
 ```
 
-### Alignment & Centering: `Center`, `CenterNoClamp`, `HCenter`, `VCenter`, `Align`
+### Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
 
 Alignment values live in `std:Align`:
 
@@ -402,10 +402,9 @@ Alignment values live in `std:Align`:
 
 `VStack` uses `Left`/`Center`/`Right`, `HStack` uses `Top`/`Center`/`Bottom`, and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
 
-For centering a child inside available space, `std:layout` provides four containers:
+For centering a child inside available space, `std:layout` provides three containers:
 
 * **`Center`** centers a single child both horizontally and vertically. If the child is larger than the parent, `Center` grows to fit it instead of overflowing negatively.
-* **`CenterNoClamp`** centers one or more children strictly within the parent's bounds without clamping (oversized children overflow evenly on both sides).
 * **`HCenter`** centers a single child horizontally. By default it shrinks its height to fit the child (ideal inside vertical stacks); when given an explicit or parent-pushed `height` (e.g., inside `PadIn` or `HStackStretch`), it uses that fixed height.
 * **`VCenter`** centers a single child vertically. By default it shrinks its width to fit the child (ideal inside `HStackStretch`); when given an explicit or parent-pushed `width` (e.g., inside `PadIn` or `Paper`), it uses that fixed width.
 
@@ -498,7 +497,7 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`Pad`** | `1` | **Top-down** (inset) | **Bottom-up** (+ padding) | Standard width-down, height-up page/card padding |
 | **`PadIn`** | `1` | **Top-down** (on padded axes) | **Top-down** (on padded axes) | Padding inside a fixed-size box or margins |
 | **`PadOut`** | `1` | **Bottom-up** (on padded axes) | **Bottom-up** (on padded axes) | Padding around intrinsic badges, pills, or fixed boxes |
-| **`Center`** / **`CenterNoClamp`** | `1` / Any | **Top-down** | **Top-down** | Centering a label or overlay inside a box |
+| **`Center`** | `1` | **Top-down** | **Top-down** | Centering a label or overlay inside a box |
 | **`HCenter`** | `1` | **Top-down** | **Bottom-up** *(or explicit `height`)* | Centering headings/figures in a `VStackStretch` or fixed box |
 | **`VCenter`** | `1` | **Bottom-up** *(or explicit `width`)* | **Top-down** | Centering badges/text in an `HStackStretch` or fixed box |
 | **`HDivider`** / **`VDivider`** | `0` | Fluid or explicit | Fluid or explicit | Hairline rules between stack items |

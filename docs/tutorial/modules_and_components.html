@@ -710,7 +710,7 @@
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-stdlayout" data-target="standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" data-target="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-align" data-target="alignment--centering-center-centernoclamp-hcenter-vcenter-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, Align</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-hcenter-vcenter-align" data-target="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spacing--dividers-spacer-hdivider-vdivider" data-target="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#quick-reference-choosing-by-size-direction" data-target="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
     </ul>
@@ -734,7 +734,7 @@
     <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-centernoclamp-hcenter-vcenter-align">Alignment &amp; Centering: Center, CenterNoClamp, HCenter, VCenter, Align</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
   </ul>
@@ -1097,7 +1097,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_6.png" alt="Example 6" width="402" height="100"></figure>
-<h3 id="alignment--centering-center-centernoclamp-hcenter-vcenter-align">Alignment &amp; Centering: <code>Center</code>, <code>CenterNoClamp</code>, <code>HCenter</code>, <code>VCenter</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-centernoclamp-hcenter-vcenter-align" aria-label="Link to section">#</a></h3>
+<h3 id="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: <code>Center</code>, <code>HCenter</code>, <code>VCenter</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-hcenter-vcenter-align" aria-label="Link to section">#</a></h3>
 <p>Alignment values live in <code>std:Align</code>:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1108,10 +1108,9 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <p><code>VStack</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>, <code>HStack</code> uses <code>Top</code>/<code>Center</code>/<code>Bottom</code>, and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
-<p>For centering a child inside available space, <code>std:layout</code> provides four containers:</p>
+<p>For centering a child inside available space, <code>std:layout</code> provides three containers:</p>
 <ul>
   <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically. If the child is larger than the parent, <code>Center</code> grows to fit it instead of overflowing negatively.</li>
-  <li><strong><code>CenterNoClamp</code></strong> centers one or more children strictly within the parent's bounds without clamping (oversized children overflow evenly on both sides).</li>
   <li><strong><code>HCenter</code></strong> centers a single child horizontally. By default it shrinks its height to fit the child (ideal inside vertical stacks); when given an explicit or parent-pushed <code>height</code> (e.g., inside <code>PadIn</code> or <code>HStackStretch</code>), it uses that fixed height.</li>
   <li><strong><code>VCenter</code></strong> centers a single child vertically. By default it shrinks its width to fit the child (ideal inside <code>HStackStretch</code>); when given an explicit or parent-pushed <code>width</code> (e.g., inside <code>PadIn</code> or <code>Paper</code>), it uses that fixed width.</li>
 </ul>
@@ -1206,7 +1205,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 <tr><td style="text-align:left"><strong><code>Pad</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset)</td><td style="text-align:left"><strong>Bottom-up</strong> (+ padding)</td><td style="text-align:left">Standard width-down, height-up page/card padding</td></tr>
 <tr><td style="text-align:left"><strong><code>PadIn</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left">Padding inside a fixed-size box or margins</td></tr>
 <tr><td style="text-align:left"><strong><code>PadOut</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left">Padding around intrinsic badges, pills, or fixed boxes</td></tr>
-<tr><td style="text-align:left"><strong><code>Center</code></strong> / <strong><code>CenterNoClamp</code></strong></td><td style="text-align:center"><code>1</code> / Any</td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering a label or overlay inside a box</td></tr>
+<tr><td style="text-align:left"><strong><code>Center</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering a label or overlay inside a box</td></tr>
 <tr><td style="text-align:left"><strong><code>HCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>height</code>)</em></td><td style="text-align:left">Centering headings/figures in a <code>VStackStretch</code> or fixed box</td></tr>
 <tr><td style="text-align:left"><strong><code>VCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>width</code>)</em></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering badges/text in an <code>HStackStretch</code> or fixed box</td></tr>
 <tr><td style="text-align:left"><strong><code>HDivider</code></strong> / <strong><code>VDivider</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Fluid or explicit</td><td style="text-align:left">Fluid or explicit</td><td style="text-align:left">Hairline rules between stack items</td></tr>
