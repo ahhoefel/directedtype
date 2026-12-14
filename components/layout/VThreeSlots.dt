@@ -1,0 +1,65 @@
+// DirectedType Standard Component Library: VThreeSlots
+// Places exactly three children vertically: top-aligned, dead-center, and bottom-aligned
+// within an explicit height, asserting at least `min_gap` clearance around the center child.
+\use /Align
+
+// 1. Intrinsic Width (bottom-up): shrink-wraps width to widest child (or at least `min_width`)
+\export \Component VThreeSlots(
+    x: Distance,
+    y: Distance,
+    height: Distance,
+    min_width: Distance = 0,
+    min_gap: Distance = 0,
+    align: Align = Align.Left
+) {
+    \assert children.len == 3 as "VThreeSlots requires exactly three children.";
+    \alias width = max(min_width, max(children.width));
+
+    // Exact non-overlap bounds:
+    //   top.height + min_gap <= (height - center.height) / 2
+    //   bottom.height + min_gap <= (height - center.height) / 2
+    \assert sum(children.bottom) <= 3 * y + 2 * height - min_gap as "VThreeSlots top and center children overlap or violate min_gap.";
+    \assert 3 * y + height + min_gap <= sum(children.top) as "VThreeSlots center and bottom children overlap or violate min_gap.";
+
+    \Children(
+        x: align == Align.Center ? (x + (width - self.width) / 2) : (
+            align == Align.Right ? (x + width - self.width) : (
+                x
+            )
+        ),
+        y: !prev ? y : (
+            !next ? (y + height - self.height) : (
+                y + (height - self.height) / 2
+            )
+        )
+    )
+}
+
+// 2. Explicit Width (top-down): aligns children horizontally within the given width
+\export \Component VThreeSlots(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    min_gap: Distance = 0,
+    align: Align = Align.Left
+) {
+    \assert children.len == 3 as "VThreeSlots requires exactly three children.";
+    \assert max(children.width) <= width as "VThreeSlots child width exceeds container width.";
+
+    \assert sum(children.bottom) <= 3 * y + 2 * height - min_gap as "VThreeSlots top and center children overlap or violate min_gap.";
+    \assert 3 * y + height + min_gap <= sum(children.top) as "VThreeSlots center and bottom children overlap or violate min_gap.";
+
+    \Children(
+        x: align == Align.Center ? (x + (width - self.width) / 2) : (
+            align == Align.Right ? (x + width - self.width) : (
+                x
+            )
+        ),
+        y: !prev ? y : (
+            !next ? (y + height - self.height) : (
+                y + (height - self.height) / 2
+            )
+        )
+    )
+}
