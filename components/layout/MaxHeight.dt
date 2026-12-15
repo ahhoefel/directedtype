@@ -1,0 +1,52 @@
+// DirectedType Standard Component Library: MaxHeight
+// Clamps an incoming height to `min(height, max_height)` and aligns its single child vertically
+// (centered by default), forwarding the clamped height down to the child.
+\use /Align
+
+// 1. Intrinsic Width (bottom-up): clamps height top-down and grows width from child
+\export \Component MaxHeight(
+    x: Distance,
+    y: Distance,
+    height: Distance,
+    max_height: Distance,
+    align: Align = Align.Center
+) {
+    \assert children.len == 1 as "MaxHeight requires exactly one child.";
+    \assert max_height >= 0px as "MaxHeight max_height must be non-negative.";
+    \let inner_height = min(height, max_height);
+    \assert only(children.height) <= inner_height as "MaxHeight child height exceeds clamped height.";
+    \alias width = only(children.width);
+
+    \Children(
+        x: x,
+        y: align == Align.Center ? (y + (height - inner_height) / 2) : (
+            align == Align.Bottom ? (y + height - inner_height) : y
+        ),
+        height: inner_height
+    )
+}
+
+// 2. Explicit Width (top-down pass-through): forwards given width and clamped height to child
+\export \Component MaxHeight(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    max_height: Distance,
+    align: Align = Align.Center
+) {
+    \assert children.len == 1 as "MaxHeight requires exactly one child.";
+    \assert max_height >= 0px as "MaxHeight max_height must be non-negative.";
+    \let inner_height = min(height, max_height);
+    \assert only(children.height) <= inner_height as "MaxHeight child height exceeds clamped height.";
+    \assert only(children.width) <= width as "MaxHeight child width exceeds container width.";
+
+    \Children(
+        x: x,
+        y: align == Align.Center ? (y + (height - inner_height) / 2) : (
+            align == Align.Bottom ? (y + height - inner_height) : y
+        ),
+        width: width,
+        height: inner_height
+    )
+}
