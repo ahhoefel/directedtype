@@ -2,6 +2,7 @@
 // Accompanied by native Rust companion file: Counter.rs
 \use std:layout/VStack
 \use std:layout/HStack
+\use std:layout/ZStack
 \use std:Align
 \use { CardStyle, Card } from /examples/components/Card
 \use { ButtonStyle, Button } from /examples/components/Button
@@ -114,24 +115,14 @@
         }
 
         // Reactive Progress Gauge
-        \let gauge_bg = \Box(width: 312px, height: 8px) {
+        \ZStack(width: 312px, height: 8px) {
+            \Rect(color: #0f172a, radius: 4px)
             \Rect(
-                x: gauge_bg.left,
-                y: gauge_bg.top,
-                width: 312px,
-                height: 8px,
-                color: #0f172a,
-                radius: 4px
-            )
-            \Rect(
-                x: gauge_bg.left,
-                y: gauge_bg.top,
                 width: min(bar_width, 312px),
-                height: 8px,
                 color: is_max ? #ef4444 : #3b82f6,
                 radius: 4px
             )
-        };
+        }
 
         // Interactive Button Row: [-], [+], [Reset] via HStack
         \HStack(gap: 16px) {

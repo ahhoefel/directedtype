@@ -712,8 +712,8 @@
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spreading-space-hspread-vspread-spread" data-target="spreading-space-hspread-vspread-spread">Spreading Space: HSpread, VSpread, Spread</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#three-slot-bars-hthreeslots-vthreeslots" data-target="three-slot-bars-hthreeslots-vthreeslots">Three-Slot Bars: HThreeSlots, VThreeSlots</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-hcenter-vcenter-align" data-target="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#layering-zstack" data-target="layering-zstack">Layering: ZStack</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-hcenter-vcenter-align" data-target="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spacing--dividers-spacer-hdivider-vdivider" data-target="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#quick-reference-choosing-by-size-direction" data-target="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
     </ul>
@@ -739,8 +739,8 @@
     <li class="dt-inline-toc-depth-1"><a href="#spreading-space-hspread-vspread-spread">Spreading Space: HSpread, VSpread, Spread</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#three-slot-bars-hthreeslots-vthreeslots">Three-Slot Bars: HThreeSlots, VThreeSlots</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#layering-zstack">Layering: ZStack</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
   </ul>
@@ -1260,63 +1260,6 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_8.png" alt="Example 8" width="402" height="100"></figure>
-<h3 id="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: <code>Center</code>, <code>HCenter</code>, <code>VCenter</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-hcenter-vcenter-align" aria-label="Link to section">#</a></h3>
-<p>Alignment values live in <code>std:Align</code>:</p>
-<div class="dt-code-block">
-  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-component">\Enum</span> Align {
-    Left, Center, Right,
-    Justify, JustifyAll,
-    Top, Bottom, Stretch,
-}</code></pre>
-</div>
-<p><code>VStack</code>, <code>VSpread</code>, and <code>VThreeSlots</code> use <code>Left</code>/<code>Center</code>/<code>Right</code>; <code>HStack</code>, <code>HSpread</code>, and <code>HThreeSlots</code> use <code>Top</code>/<code>Center</code>/<code>Bottom</code>; and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
-<p>For centering a child inside available space, <code>std:layout</code> provides three containers:</p>
-<ul>
-  <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically within its given <code>(x, y, width, height)</code> bounds, asserting that the child fits inside.</li>
-  <li><strong><code>HCenter</code></strong> centers a single child horizontally within its given <code>(x, y, width)</code> bounds (asserting <code>only(children.width) &lt;= width</code>). By default it shrinks its height to fit the child (ideal inside <code>VStackStretch</code>); when given an explicit or parent-pushed <code>height</code> (e.g., inside <code>PadIn</code> or <code>HStackStretch</code>), it uses and forwards that height.</li>
-  <li><strong><code>VCenter</code></strong> centers a single child vertically within its given <code>(x, y, height)</code> bounds (asserting <code>only(children.height) &lt;= height</code>). By default it shrinks its width to fit the child (ideal inside <code>HStackStretch</code>); when given an explicit or parent-pushed <code>width</code> (e.g., inside <code>PadIn</code> or <code>Paper</code>), it uses and forwards that width.</li>
-</ul>
-<div class="dt-code-block">
-  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
-  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
-<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStackStretch
-<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Center
-<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HCenter
-<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VCenter
-<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
-
-<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
-
-<span class="tok-keyword">\Component</span> Pill(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
-    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
-    <span class="tok-keyword">\alias</span> width = lbl.width + <span class="tok-number">14px</span>;
-    <span class="tok-keyword">\alias</span> height = <span class="tok-number">20px</span>;
-    <span class="tok-component">\Rect</span>(x, y, width, height, color, <span class="tok-prop">radius</span>: <span class="tok-number">10px</span>)
-    <span class="tok-component">\Center</span>(x, y, width, height) {
-        <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span> { \(label) }
-    }
-}
-
-<span class="tok-keyword">\let</span> card = <span class="tok-component">\Pad</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">280px</span>, <span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
-    <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
-        <span class="tok-comment">// HCenter centers horizontally while shrinking height to its text</span>
-        <span class="tok-component">\HCenter</span> {
-            <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) {
-                Centered Header (HCenter)
-            }
-        }
-
-        <span class="tok-comment">// HStackStretch pushes height: 32px down; VCenter centers vertically &amp; keeps intrinsic width</span>
-        <span class="tok-component">\HStackStretch</span>(<span class="tok-prop">height</span>: <span class="tok-number">32px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">8px</span>) {
-            <span class="tok-component">\VCenter</span> { <span class="tok-component">\Pill</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;NEW&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>) }
-            <span class="tok-component">\VCenter</span> { <span class="tok-component">\Text</span> { Aligned on midline (VCenter) } }
-        }
-    }
-}
-<span class="tok-component">\Rect</span>(<span class="tok-prop">x</span>: card.x, <span class="tok-prop">y</span>: card.y, <span class="tok-prop">width</span>: card.width, <span class="tok-prop">height</span>: card.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>, <span class="tok-prop">z</span>: -<span class="tok-number">1</span>)</code></pre>
-</div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_9.png" alt="Example 9" width="316" height="113"></figure>
 <h3 id="layering-zstack">Layering: <code>ZStack</code><a class="dt-anchor" href="#layering-zstack" aria-label="Link to section">#</a></h3>
 <p><strong><code>ZStack</code></strong> stacks children back-to-front in source order (painter's order), without manual <code>z:</code> indices. It has four pass-through overloads covering every combination of top-down and bottom-up sizing:</p>
 <ul>
@@ -1371,7 +1314,67 @@ material = { path = &quot;../material&quot; }</code></pre>
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_10.png" alt="Example 10" width="362" height="116"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_9.png" alt="Example 9" width="362" height="116"></figure>
+<h3 id="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: <code>Center</code>, <code>HCenter</code>, <code>VCenter</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-hcenter-vcenter-align" aria-label="Link to section">#</a></h3>
+<p>Alignment values live in <code>std:Align</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-component">\Enum</span> Align {
+    Left, Center, Right,
+    Justify, JustifyAll,
+    Top, Bottom, Stretch,
+}</code></pre>
+</div>
+<p><code>VStack</code>, <code>VSpread</code>, and <code>VThreeSlots</code> use <code>Left</code>/<code>Center</code>/<code>Right</code>; <code>HStack</code>, <code>HSpread</code>, and <code>HThreeSlots</code> use <code>Top</code>/<code>Center</code>/<code>Bottom</code>; and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
+<p>For centering a child inside available space, <code>std:layout</code> provides three containers:</p>
+<ul>
+  <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically within its given <code>(x, y, width, height)</code> bounds, asserting that the child fits inside.</li>
+  <li><strong><code>HCenter</code></strong> centers a single child horizontally within its given <code>(x, y, width)</code> bounds (asserting <code>only(children.width) &lt;= width</code>). By default it shrinks its height to fit the child (ideal inside <code>VStackStretch</code>); when given an explicit or parent-pushed <code>height</code> (e.g., inside <code>PadIn</code> or <code>HStackStretch</code>), it uses and forwards that height.</li>
+  <li><strong><code>VCenter</code></strong> centers a single child vertically within its given <code>(x, y, height)</code> bounds (asserting <code>only(children.height) &lt;= height</code>). By default it shrinks its width to fit the child (ideal inside <code>HStackStretch</code>); when given an explicit or parent-pushed <code>width</code> (e.g., inside <code>PadIn</code> or <code>Paper</code>), it uses and forwards that width.</li>
+</ul>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Center
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HCenter
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VCenter
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+
+<span class="tok-keyword">\Component</span> Pill(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">color</span>: <span class="tok-type">Color</span>) {
+    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>);
+    <span class="tok-keyword">\alias</span> width = lbl.width + <span class="tok-number">14px</span>;
+    <span class="tok-keyword">\alias</span> height = <span class="tok-number">20px</span>;
+    <span class="tok-component">\ZStack</span>(x, y, width, height) {
+        <span class="tok-component">\Rect</span>(color, <span class="tok-prop">radius</span>: <span class="tok-number">10px</span>)
+        <span class="tok-component">\Center</span> { <span class="tok-keyword">\let</span> lbl = <span class="tok-component">\Text</span> { \(label) } }
+    }
+}
+
+<span class="tok-component">\ZStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">280px</span>) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>)
+    <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+        <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+            <span class="tok-comment">// HCenter centers horizontally while shrinking height to its text</span>
+            <span class="tok-component">\HCenter</span> {
+                <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) {
+                    Centered Header (HCenter)
+                }
+            }
+
+            <span class="tok-comment">// HStackStretch pushes height: 32px down; VCenter centers vertically &amp; keeps intrinsic width</span>
+            <span class="tok-component">\HStackStretch</span>(<span class="tok-prop">height</span>: <span class="tok-number">32px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">8px</span>) {
+                <span class="tok-component">\VCenter</span> { <span class="tok-component">\Pill</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;NEW&quot;</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>) }
+                <span class="tok-component">\VCenter</span> { <span class="tok-component">\Text</span> { Aligned on midline (VCenter) } }
+            }
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_10.png" alt="Example 10" width="316" height="113"></figure>
 <h3 id="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: <code>Spacer</code>, <code>HDivider</code>, <code>VDivider</code><a class="dt-anchor" href="#spacing--dividers-spacer-hdivider-vdivider" aria-label="Link to section">#</a></h3>
 <p>When a uniform <code>gap</code> isn't enough—for extra breathing room or a dividing line—use <code>Spacer</code>, <code>HDivider</code>, and <code>VDivider</code>:</p>
 <ul>

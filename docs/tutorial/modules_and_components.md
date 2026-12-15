@@ -13,8 +13,8 @@
   - [Spreading Space: HSpread, VSpread, Spread](#spreading-space-hspread-vspread-spread)
   - [Three-Slot Bars: HThreeSlots, VThreeSlots](#three-slot-bars-hthreeslots-vthreeslots)
   - [Padding: Pad, PadIn, PadOut](#padding-pad-padin-padout)
-  - [Alignment & Centering: Center, HCenter, VCenter, Align](#alignment--centering-center-hcenter-vcenter-align)
   - [Layering: ZStack](#layering-zstack)
+  - [Alignment & Centering: Center, HCenter, VCenter, Align](#alignment--centering-center-hcenter-vcenter-align)
   - [Spacing & Dividers: Spacer, HDivider, VDivider](#spacing--dividers-spacer-hdivider-vdivider)
   - [Quick Reference: Choosing by Size Direction](#quick-reference-choosing-by-size-direction)
 
@@ -585,67 +585,6 @@ All three padding containers wrap a single child, accept cascading uniform (`pad
 
 <img src="images/modules_and_components/example_8.png" alt="Example 8" width="402" height="100">
 
-### Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
-
-Alignment values live in `std:Align`:
-
-```dt
-\Enum Align {
-    Left, Center, Right,
-    Justify, JustifyAll,
-    Top, Bottom, Stretch,
-}
-```
-
-`VStack`, `VSpread`, and `VThreeSlots` use `Left`/`Center`/`Right`; `HStack`, `HSpread`, and `HThreeSlots` use `Top`/`Center`/`Bottom`; and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
-
-For centering a child inside available space, `std:layout` provides three containers:
-
-* **`Center`** centers a single child both horizontally and vertically within its given `(x, y, width, height)` bounds, asserting that the child fits inside.
-* **`HCenter`** centers a single child horizontally within its given `(x, y, width)` bounds (asserting `only(children.width) <= width`). By default it shrinks its height to fit the child (ideal inside `VStackStretch`); when given an explicit or parent-pushed `height` (e.g., inside `PadIn` or `HStackStretch`), it uses and forwards that height.
-* **`VCenter`** centers a single child vertically within its given `(x, y, height)` bounds (asserting `only(children.height) <= height`). By default it shrinks its width to fit the child (ideal inside `HStackStretch`); when given an explicit or parent-pushed `width` (e.g., inside `PadIn` or `Paper`), it uses and forwards that width.
-
-```dt
-\use std:layout/VStackStretch
-\use std:layout/HStackStretch
-\use std:layout/Center
-\use std:layout/HCenter
-\use std:layout/VCenter
-\use std:layout/Pad
-
-\env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
-
-\Component Pill(x: Distance, y: Distance, label: String, color: Color) {
-    \env font = \Font(family: "Arial", size: 9pt, weight: 700, color: #ffffff);
-    \alias width = lbl.width + 14px;
-    \alias height = 20px;
-    \Rect(x, y, width, height, color, radius: 10px)
-    \Center(x, y, width, height) {
-        \let lbl = \Text { \(label) }
-    }
-}
-
-\let card = \Pad(x: 0, y: 0, width: 280px, padding: 12px) {
-    \VStackStretch(gap: 10px) {
-        // HCenter centers horizontally while shrinking height to its text
-        \HCenter {
-            \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) {
-                Centered Header (HCenter)
-            }
-        }
-
-        // HStackStretch pushes height: 32px down; VCenter centers vertically & keeps intrinsic width
-        \HStackStretch(height: 32px, gap: 8px) {
-            \VCenter { \Pill(label: "NEW", color: #16a34a) }
-            \VCenter { \Text { Aligned on midline (VCenter) } }
-        }
-    }
-}
-\Rect(x: card.x, y: card.y, width: card.width, height: card.height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px, radius: 8px, z: -1)
-```
-
-<img src="images/modules_and_components/example_9.png" alt="Example 9" width="316" height="113">
-
 ### Layering: `ZStack`
 
 **`ZStack`** stacks children back-to-front in source order (painter's order), without manual `z:` indices. It has four pass-through overloads covering every combination of top-down and bottom-up sizing:
@@ -702,7 +641,71 @@ Whenever `width` or `height` is supplied, `ZStack` asserts that no child exceeds
 }
 ```
 
-<img src="images/modules_and_components/example_10.png" alt="Example 10" width="362" height="116">
+<img src="images/modules_and_components/example_9.png" alt="Example 9" width="362" height="116">
+
+### Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
+
+Alignment values live in `std:Align`:
+
+```dt
+\Enum Align {
+    Left, Center, Right,
+    Justify, JustifyAll,
+    Top, Bottom, Stretch,
+}
+```
+
+`VStack`, `VSpread`, and `VThreeSlots` use `Left`/`Center`/`Right`; `HStack`, `HSpread`, and `HThreeSlots` use `Top`/`Center`/`Bottom`; and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
+
+For centering a child inside available space, `std:layout` provides three containers:
+
+* **`Center`** centers a single child both horizontally and vertically within its given `(x, y, width, height)` bounds, asserting that the child fits inside.
+* **`HCenter`** centers a single child horizontally within its given `(x, y, width)` bounds (asserting `only(children.width) <= width`). By default it shrinks its height to fit the child (ideal inside `VStackStretch`); when given an explicit or parent-pushed `height` (e.g., inside `PadIn` or `HStackStretch`), it uses and forwards that height.
+* **`VCenter`** centers a single child vertically within its given `(x, y, height)` bounds (asserting `only(children.height) <= height`). By default it shrinks its width to fit the child (ideal inside `HStackStretch`); when given an explicit or parent-pushed `width` (e.g., inside `PadIn` or `Paper`), it uses and forwards that width.
+
+```dt
+\use std:layout/VStackStretch
+\use std:layout/HStackStretch
+\use std:layout/ZStack
+\use std:layout/Center
+\use std:layout/HCenter
+\use std:layout/VCenter
+\use std:layout/Pad
+
+\env font = \Font(family: "Arial", size: 10pt, color: #0f172a);
+
+\Component Pill(x: Distance, y: Distance, label: String, color: Color) {
+    \env font = \Font(family: "Arial", size: 9pt, weight: 700, color: #ffffff);
+    \alias width = lbl.width + 14px;
+    \alias height = 20px;
+    \ZStack(x, y, width, height) {
+        \Rect(color, radius: 10px)
+        \Center { \let lbl = \Text { \(label) } }
+    }
+}
+
+\ZStack(x: 0, y: 0, width: 280px) {
+    \Rect(height: parent.height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px, radius: 8px)
+    \Pad(padding: 12px) {
+        \VStackStretch(gap: 10px) {
+            // HCenter centers horizontally while shrinking height to its text
+            \HCenter {
+                \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) {
+                    Centered Header (HCenter)
+                }
+            }
+
+            // HStackStretch pushes height: 32px down; VCenter centers vertically & keeps intrinsic width
+            \HStackStretch(height: 32px, gap: 8px) {
+                \VCenter { \Pill(label: "NEW", color: #16a34a) }
+                \VCenter { \Text { Aligned on midline (VCenter) } }
+            }
+        }
+    }
+}
+```
+
+<img src="images/modules_and_components/example_10.png" alt="Example 10" width="316" height="113">
 
 ### Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`
 

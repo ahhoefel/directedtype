@@ -23,6 +23,9 @@
 \use std:layout/HSpread
 \use std:layout/VStack
 \use std:layout/VStackStretch
+\use std:layout/ZStack
+\use std:layout/Pad
+\use std:layout/PadIn
 \use std:layout/ScrollView
 \use std:layout/Spacer
 
@@ -99,26 +102,21 @@
         _ => 1px,
     };
 
-    \alias height = inner.height + 2 * padding_y;
+    \alias height = card.height;
 
-    \Rect(
-        x: x,
-        y: y,
-        width: width,
-        height: height,
-        color: #ffffff,
-        radius: card_radius,
-        border_width: card_border,
-        border_color: #e0dfdc
-    )
-
-    \let inner = \VStackStretch(
-        x: x + padding_x,
-        y: y + padding_y,
-        width: width - 2 * padding_x,
-        gap: gap
-    ) {
-        \Children
+    \let card = \ZStack(x: x, y: y, width: width) {
+        \Rect(
+            height: parent.height,
+            color: #ffffff,
+            radius: card_radius,
+            border_width: card_border,
+            border_color: #e0dfdc
+        )
+        \Pad(padding_x: padding_x, padding_y: padding_y) {
+            \VStackStretch(gap: gap) {
+                \Children
+            }
+        }
     }
 }
 
@@ -368,30 +366,22 @@
                         ViewportTier.Desktop => 280px,
                         _ => 220px,
                     };
-                    \Box(width: search_w, height: 34px, z: 22) {
+                    \ZStack(width: search_w, height: 34px) {
                         \Rect(
-                            x: parent.left,
-                            y: parent.top,
-                            width: parent.width,
-                            height: parent.height,
                             color: #ffffff,
                             radius: 17px,
                             border_width: 1px,
                             border_color: #9e9e9e,
                             z: 22
                         )
-                        \HStack(
-                            x: parent.left + 12px,
-                            y: parent.top,
-                            min_height: parent.height,
-                            gap: 8px,
-                            align: Align.Center
-                        ) {
-                            \Image(src: "linkedin_assets/icon_search.svg", width: 16px, z: 23)
-                            \Text(
-                                font: \Font(font: font, size: 13.5px, color: #666666, line_height: 16px),
-                                z: 23
-                            ) { I'm looking for... }
+                        \PadIn(padding_x: 12px) {
+                            \HStack(gap: 8px, align: Align.Center) {
+                                \Image(src: "linkedin_assets/icon_search.svg", width: 16px, z: 23)
+                                \Text(
+                                    font: \Font(font: font, size: 13.5px, color: #666666, line_height: 16px),
+                                    z: 23
+                                ) { I'm looking for... }
+                            }
                         }
                     }
                 },
@@ -746,11 +736,8 @@
         }
 
         // Inner bordered promo card
-        \Box(height: promo_body.height + 32px) {
+        \ZStack {
             \Rect(
-                x: parent.left,
-                y: parent.top,
-                width: parent.width,
                 height: parent.height,
                 color: #ffffff,
                 radius: 8px,
@@ -758,33 +745,30 @@
                 border_color: #e0dfdc
             )
 
-            \let promo_body = \VStackStretch(
-                x: parent.left + 16px,
-                y: parent.top + 16px,
-                width: parent.width - 32px,
-                gap: 12px
-            ) {
-                \HStack(gap: 12px, align: Align.Center) {
-                    \Image(src: "linkedin_assets/promo_enhance.svg", width: 48px)
-                    \VStack(gap: 5px) {
-                        \PremiumTag
-                        \Text(
-                            font: \Font(font: font, size: 15.5px, weight: 700, line_height: 21px, color: #191919)
-                        ) { Enhance your profile }
+            \Pad(padding: 16px) {
+                \VStackStretch(gap: 12px) {
+                    \HStack(gap: 12px, align: Align.Center) {
+                        \Image(src: "linkedin_assets/promo_enhance.svg", width: 48px)
+                        \VStack(gap: 5px) {
+                            \PremiumTag
+                            \Text(
+                                font: \Font(font: font, size: 15.5px, weight: 700, line_height: 21px, color: #191919)
+                            ) { Enhance your profile }
+                        }
                     }
-                }
 
-                \Text(font: \Font(font: font, size: 14px, line_height: 17.5px, color: #191919)) {
-                    Stand out for almost 2x as many opportunities with the help of AI and much more.
-                }
+                    \Text(font: \Font(font: font, size: 14px, line_height: 17.5px, color: #191919)) {
+                        Stand out for almost 2x as many opportunities with the help of AI and much more.
+                    }
 
-                \HStack(gap: 8px) {
-                    \IconPillButton(
-                        icon: "linkedin_assets/icon_sparkle.svg",
-                        label: "Enhance Profile",
-                        text_color: #404040,
-                        border_color: #404040
-                    )
+                    \HStack(gap: 8px) {
+                        \IconPillButton(
+                            icon: "linkedin_assets/icon_sparkle.svg",
+                            label: "Enhance Profile",
+                            text_color: #404040,
+                            border_color: #404040
+                        )
+                    }
                 }
             }
         }
@@ -875,36 +859,30 @@
             }
         }
 
-        \Box(height: post_body.height + 28px) {
+        \ZStack {
             \Rect(
-                x: parent.left,
-                y: parent.top,
-                width: parent.width,
                 height: parent.height,
                 color: #ffffff,
                 radius: 8px,
                 border_width: 1px,
                 border_color: #e0dfdc
             )
-            \let post_body = \VStackStretch(
-                x: parent.left + 16px,
-                y: parent.top + 14px,
-                width: parent.width - 32px,
-                gap: 8px
-            ) {
-                \HStack(gap: 10px, align: Align.Center) {
-                    \Image(src: "linkedin_assets/avatar_andrew.svg", width: 32px, radius: 16px)
-                    \VStack(gap: 3px) {
-                        \Text(
-                            font: \Font(font: font, size: 13.5px, weight: 700, line_height: 16px, color: #191919)
-                        ) { Andrew Hoefel }
-                        \Text(
-                            font: \Font(font: font, size: 12px, line_height: 14px, color: #666666)
-                        ) { Founder, Software Engineer · 1w }
+            \Pad(padding_x: 16px, padding_y: 14px) {
+                \VStackStretch(gap: 8px) {
+                    \HStack(gap: 10px, align: Align.Center) {
+                        \Image(src: "linkedin_assets/avatar_andrew.svg", width: 32px, radius: 16px)
+                        \VStack(gap: 3px) {
+                            \Text(
+                                font: \Font(font: font, size: 13.5px, weight: 700, line_height: 16px, color: #191919)
+                            ) { Andrew Hoefel }
+                            \Text(
+                                font: \Font(font: font, size: 12px, line_height: 14px, color: #666666)
+                            ) { Founder, Software Engineer · 1w }
+                        }
                     }
-                }
-                \Text(font: \Font(font: font, size: 13.5px, line_height: 18px, color: #191919)) {
-                    Building DirectedType — a deterministic, DAG-driven markup language and GPU-accelerated layout engine in Rust.
+                    \Text(font: \Font(font: font, size: 13.5px, line_height: 18px, color: #191919)) {
+                        Building DirectedType — a deterministic, DAG-driven markup language and GPU-accelerated layout engine in Rust.
+                    }
                 }
             }
         }
@@ -1052,10 +1030,10 @@
                 align: Align.Center
             ) {
                 \Image(src: "linkedin_assets/avatar_andrew.svg", width: 68px, radius: 34px)
-                \Box(width: 68px, height: 68px) {
-                    \Image(src: "linkedin_assets/logo_capitalone.svg", x: parent.left, y: parent.top, width: 68px, radius: 4px)
+                \ZStack {
+                    \Image(src: "linkedin_assets/logo_capitalone.svg", width: 68px, radius: 4px)
                     \let co_txt = \Text(
-                        x: parent.left + (68px - co_txt.width) / 2,
+                        x: parent.left + (parent.width - co_txt.width) / 2,
                         y: parent.top + 31px,
                         font: \Font(font: font, size: 11px, weight: 700, italic: true, line_height: 14px, color: #ffffff)
                     ) { CapitalOne }

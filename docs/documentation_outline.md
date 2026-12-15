@@ -35,8 +35,8 @@ Each chapter can be authored as a `.dt.md` file compiled with `docgen` so every 
   - Spreading Space: `HSpread`, `VSpread`, `Spread` (`Between`, `Evenly`, `Around`)
   - Three-Slot Bars: `HThreeSlots`, `VThreeSlots`
   - Padding: `Pad`, `PadIn`, `PadOut` (uniform, per-axis, and per-side padding)
-  - Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
   - Layering: `ZStack`
+  - Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`
   - Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`
   - Choosing the right component for your desired DAG direction (reference table of width/height flow per library component)
 
