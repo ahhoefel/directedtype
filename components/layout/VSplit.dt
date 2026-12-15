@@ -1,0 +1,56 @@
+// DirectedType Standard Component Library: VSplit
+// Divides an explicit height into equal-height vertical tracks separated by `gap`
+// and pushes the computed row height down to every child.
+\use /Align
+
+// 1. Intrinsic Width (bottom-up): shrink-wraps width to widest child (or at least `min_width`)
+\export \Component VSplit(
+    x: Distance,
+    y: Distance,
+    height: Distance,
+    gap: Distance = 0,
+    min_width: Distance = 0,
+    align: Align = Align.Left
+) {
+    \assert gap >= 0px as "VSplit gap must be non-negative.";
+    \assert max(0, children.len - 1) * gap <= height as "VSplit gaps exceed container height.";
+    \let row_h = (height - max(0, children.len - 1) * gap) / max(1, children.len);
+    \assert max(children.height) <= row_h as "VSplit child height exceeds row height.";
+    \alias width = max(min_width, max(children.width));
+
+    \Children(
+        x: align == Align.Center ? (x + (width - self.width) / 2) : (
+            align == Align.Right ? (x + width - self.width) : (
+                x
+            )
+        ),
+        y: prev ? prev.top + row_h + gap : y,
+        height: row_h
+    )
+}
+
+// 2. Explicit Width (top-down): aligns children horizontally within the given width
+\export \Component VSplit(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    gap: Distance = 0,
+    align: Align = Align.Left
+) {
+    \assert gap >= 0px as "VSplit gap must be non-negative.";
+    \assert max(0, children.len - 1) * gap <= height as "VSplit gaps exceed container height.";
+    \let row_h = (height - max(0, children.len - 1) * gap) / max(1, children.len);
+    \assert max(children.width) <= width as "VSplit child width exceeds container width.";
+    \assert max(children.height) <= row_h as "VSplit child height exceeds row height.";
+
+    \Children(
+        x: align == Align.Center ? (x + (width - self.width) / 2) : (
+            align == Align.Right ? (x + width - self.width) : (
+                x
+            )
+        ),
+        y: prev ? prev.top + row_h + gap : y,
+        height: row_h
+    )
+}

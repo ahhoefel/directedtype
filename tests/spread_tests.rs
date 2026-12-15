@@ -420,3 +420,115 @@ fn test_spread_compile_and_layout_assertions() {
         "#,
     );
 }
+
+#[test]
+fn test_hspread_stretch_and_vspread_stretch() {
+    // HSpreadStretch pushes height: 52px to every child while spreading horizontally
+    let hstretch = compile_ok(
+        r#"
+        \use std:layout/HSpreadStretch
+        \use std:layout/Spread
+
+        \HSpreadStretch(x: 10px, y: 20px, width: 400px, height: 52px, min_gap: 20px, mode: Spread.Between) {
+            \Rect(width: 80px, color: #3b82f6)
+            \Rect(width: 100px, color: #10b981)
+        }
+        "#,
+    );
+    let rects: Vec<_> = hstretch.layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 2);
+    assert_eq!(rects[0].rect.x, 10.0);
+    assert_eq!(rects[0].rect.y, 20.0);
+    assert_eq!(rects[0].rect.width, 80.0);
+    assert_eq!(rects[0].rect.height, 52.0);
+    assert_eq!(rects[1].rect.x, 310.0); // 10 + 400 - 100
+    assert_eq!(rects[1].rect.y, 20.0);
+    assert_eq!(rects[1].rect.width, 100.0);
+    assert_eq!(rects[1].rect.height, 52.0);
+
+    // VSpreadStretch sidebar pattern: pushes width: 240px to top nav and bottom footer
+    let vstretch = compile_ok(
+        r#"
+        \use std:layout/VSpreadStretch
+        \use std:layout/VStackStretch
+        \use std:layout/Spread
+
+        \VSpreadStretch(x: 0, y: 0, width: 240px, height: 500px, min_gap: 20px, mode: Spread.Between) {
+            \VStackStretch(gap: 8px) {
+                \Rect(height: 30px, color: #3b82f6)
+                \Rect(height: 30px, color: #6366f1)
+            }
+            \Rect(height: 44px, color: #10b981)
+        }
+        "#,
+    );
+    let rects: Vec<_> = vstretch.layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 3);
+    // Top VStackStretch children stretched to 240px
+    assert_eq!(rects[0].rect.width, 240.0);
+    assert_eq!(rects[0].rect.y, 0.0);
+    assert_eq!(rects[1].rect.width, 240.0);
+    assert_eq!(rects[1].rect.y, 38.0);
+    // Bottom footer pinned to 500 - 44 = 456 and stretched to 240px
+    assert_eq!(rects[2].rect.width, 240.0);
+    assert_eq!(rects[2].rect.y, 456.0);
+
+    // Overflow assertions on HSpreadStretch and VSpreadStretch (both axes)
+    let assert_layout_err = |label: &str, input: &str| {
+        let err = compile_res(input);
+        assert!(
+            matches!(
+                err,
+                Err(CompileError::LayoutAssertionViolated { .. })
+                    | Err(CompileError::AssertionFailed { .. })
+            ),
+            "Expected layout assertion error for {}, got {:?}",
+            label,
+            err
+        );
+    };
+
+    assert_layout_err(
+        "HSpreadStretch off-axis height overflow",
+        r#"
+        \use std:layout/HSpreadStretch
+        \HSpreadStretch(x: 0, y: 0, width: 400px, height: 40px) {
+            \Rect(width: 80px, height: 60px, color: #000000)
+            \Rect(width: 80px, color: #000000)
+        }
+        "#,
+    );
+
+    assert_layout_err(
+        "HSpreadStretch min_gap overflow",
+        r#"
+        \use std:layout/HSpreadStretch
+        \HSpreadStretch(x: 0, y: 0, width: 150px, height: 40px, min_gap: 20px) {
+            \Rect(width: 80px, color: #000000)
+            \Rect(width: 80px, color: #000000)
+        }
+        "#,
+    );
+
+    assert_layout_err(
+        "VSpreadStretch off-axis width overflow",
+        r#"
+        \use std:layout/VSpreadStretch
+        \VSpreadStretch(x: 0, y: 0, width: 100px, height: 400px) {
+            \Rect(width: 140px, height: 40px, color: #000000)
+            \Rect(height: 40px, color: #000000)
+        }
+        "#,
+    );
+
+    assert_layout_err(
+        "VSpreadStretch min_gap overflow",
+        r#"
+        \use std:layout/VSpreadStretch
+        \VSpreadStretch(x: 0, y: 0, width: 200px, height: 150px, min_gap: 30px) {
+            \Rect(height: 70px, color: #000000)
+            \Rect(height: 70px, color: #000000)
+        }
+        "#,
+    );
+}

@@ -1,0 +1,56 @@
+// DirectedType Standard Component Library: HSplit
+// Divides an explicit width into equal-width horizontal tracks separated by `gap`
+// and pushes the computed column width down to every child.
+\use /Align
+
+// 1. Intrinsic Height (bottom-up): shrink-wraps height to tallest child (or at least `min_height`)
+\export \Component HSplit(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    gap: Distance = 0,
+    min_height: Distance = 0,
+    align: Align = Align.Top
+) {
+    \assert gap >= 0px as "HSplit gap must be non-negative.";
+    \assert max(0, children.len - 1) * gap <= width as "HSplit gaps exceed container width.";
+    \let col_w = (width - max(0, children.len - 1) * gap) / max(1, children.len);
+    \assert max(children.width) <= col_w as "HSplit child width exceeds column width.";
+    \alias height = max(min_height, max(children.height));
+
+    \Children(
+        x: prev ? prev.left + col_w + gap : x,
+        y: align == Align.Center ? (y + (height - self.height) / 2) : (
+            align == Align.Bottom ? (y + height - self.height) : (
+                y
+            )
+        ),
+        width: col_w
+    )
+}
+
+// 2. Explicit Height (top-down): aligns children vertically within the given height
+\export \Component HSplit(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    gap: Distance = 0,
+    align: Align = Align.Top
+) {
+    \assert gap >= 0px as "HSplit gap must be non-negative.";
+    \assert max(0, children.len - 1) * gap <= width as "HSplit gaps exceed container width.";
+    \let col_w = (width - max(0, children.len - 1) * gap) / max(1, children.len);
+    \assert max(children.width) <= col_w as "HSplit child width exceeds column width.";
+    \assert max(children.height) <= height as "HSplit child height exceeds container height.";
+
+    \Children(
+        x: prev ? prev.left + col_w + gap : x,
+        y: align == Align.Center ? (y + (height - self.height) / 2) : (
+            align == Align.Bottom ? (y + height - self.height) : (
+                y
+            )
+        ),
+        width: col_w
+    )
+}

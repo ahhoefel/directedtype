@@ -1,0 +1,36 @@
+// DirectedType Standard Component Library: VSpreadStretch
+// Vertically distributes children across an explicit height with a guaranteed minimum gap,
+// stretching every child's width to match the container's explicit width.
+\use /layout/Spread
+
+\export \Component VSpreadStretch(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    min_gap: Distance = 0,
+    mode: Spread = Spread.Between
+) {
+    \assert max(children.width) <= width as "VSpreadStretch child width exceeds container width.";
+
+    \let gap_count = mode == Spread.Evenly ? (children.len > 0 ? children.len + 1 : 0) : (
+        mode == Spread.Around ? children.len : max(0, children.len - 1)
+    );
+    \assert sum(children.height) + gap_count * min_gap <= height as "VSpreadStretch children height exceeds container height.";
+
+    \let free_space = height - sum(children.height);
+    \let step_gap = mode == Spread.Evenly ? (free_space / (children.len + 1)) : (
+        mode == Spread.Around ? (free_space / max(1, children.len)) : (
+            children.len > 1 ? (free_space / max(1, children.len - 1)) : 0px
+        )
+    );
+    \let start_offset = mode == Spread.Evenly ? step_gap : (
+        mode == Spread.Around ? (step_gap / 2) : 0px
+    );
+
+    \Children(
+        x: x,
+        y: prev ? prev.bottom + step_gap : y + start_offset,
+        width: width
+    )
+}

@@ -1,0 +1,24 @@
+// DirectedType Standard Component Library: HSplitStretch
+// Divides an explicit width into equal-width horizontal tracks separated by `gap`,
+// pushing both the computed column width and the full container height down to every child.
+
+\export \Component HSplitStretch(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    gap: Distance = 0
+) {
+    \assert gap >= 0px as "HSplitStretch gap must be non-negative.";
+    \assert max(0, children.len - 1) * gap <= width as "HSplitStretch gaps exceed container width.";
+    \let col_w = (width - max(0, children.len - 1) * gap) / max(1, children.len);
+    \assert max(children.width) <= col_w as "HSplitStretch child width exceeds column width.";
+    \assert max(children.height) <= height as "HSplitStretch child height exceeds container height.";
+
+    \Children(
+        x: prev ? prev.left + col_w + gap : x,
+        y: y,
+        width: col_w,
+        height: height
+    )
+}

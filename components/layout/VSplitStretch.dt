@@ -1,0 +1,24 @@
+// DirectedType Standard Component Library: VSplitStretch
+// Divides an explicit height into equal-height vertical tracks separated by `gap`,
+// pushing both the full container width and the computed row height down to every child.
+
+\export \Component VSplitStretch(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance,
+    gap: Distance = 0
+) {
+    \assert gap >= 0px as "VSplitStretch gap must be non-negative.";
+    \assert max(0, children.len - 1) * gap <= height as "VSplitStretch gaps exceed container height.";
+    \let row_h = (height - max(0, children.len - 1) * gap) / max(1, children.len);
+    \assert max(children.width) <= width as "VSplitStretch child width exceeds container width.";
+    \assert max(children.height) <= row_h as "VSplitStretch child height exceeds row height.";
+
+    \Children(
+        x: x,
+        y: prev ? prev.top + row_h + gap : y,
+        width: width,
+        height: row_h
+    )
+}
