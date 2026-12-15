@@ -4,6 +4,8 @@
 \use std:layout/VStack
 \use std:layout/VStackStretch
 \use std:layout/HStack
+\use std:layout/Pad
+\use std:layout/MaxWidth
 \use /examples/components/Card
 \use { ButtonVariant, Button } from /examples/components/Button
 \use std:layout/HDivider
@@ -22,71 +24,70 @@
 )
 
 // Main Page Layout
-\VStackStretch(
-    x: 40px,
-    y: 36px,
-    width: min(window.width - 80px, 720px),
-    gap: 14px
-) {
-    // Header Section
-    \Text(
-        font: \Font(size: 26px, weight: 700, color: #f8fafc)
-    ) {
-        DirectedType Component Library
-    }
+\Pad(x: 0, y: 0, width: window.width, padding_x: 40px, padding_y: 36px) {
+    \MaxWidth(max_width: 720px) {
+        \VStackStretch(gap: 14px) {
+            // Header Section
+            \Text(
+                font: \Font(size: 26px, weight: 700, color: #f8fafc)
+            ) {
+                DirectedType Component Library
+            }
 
-    \Text(
-        font: \Font(size: 15px, weight: 400, color: #94a3b8)
-    ) {
-        Standard \\Card and \\Button with intrinsic typography sizing, 6 variants, and direct text support.
-    }
+            \Text(
+                font: \Font(size: 15px, weight: 400, color: #94a3b8)
+            ) {
+                Standard \\Card and \\Button with intrinsic typography sizing, 6 variants, and direct text support.
+            }
 
-    \HDivider(color: #334155)
-    \Spacer(height: 6px)
+            \HDivider(color: #334155)
+            \Spacer(height: 6px)
 
-    // Section 1: Visual Variants
-    \Card("card_variants"; style: card_dark, gap: 10px) {
-        \Text(font: \Font(size: 13px, weight: 700, color: #94a3b8)) { 1. DESIGN VARIANTS (AUTO-SIZED) }
-        \HStack(gap: 12px) {
-            \Button("btn_primary"; variant: ButtonVariant.Primary, label: "Primary")
-            \Button("btn_secondary"; variant: ButtonVariant.Secondary, label: "Secondary")
-            \Button("btn_outline"; variant: ButtonVariant.Outline, label: "Outline")
-            \Button("btn_ghost"; variant: ButtonVariant.Ghost, label: "Ghost")
-            \Button("btn_danger"; variant: ButtonVariant.Danger, label: "Danger")
-            \Button("btn_success"; variant: ButtonVariant.Success, label: "Success")
-        }
-    }
+            // Section 1: Visual Variants
+            \Card("card_variants"; style: card_dark, gap: 10px) {
+                \Text(font: \Font(size: 13px, weight: 700, color: #94a3b8)) { 1. DESIGN VARIANTS (AUTO-SIZED) }
+                \HStack(gap: 12px) {
+                    \Button("btn_primary"; variant: ButtonVariant.Primary, label: "Primary")
+                    \Button("btn_secondary"; variant: ButtonVariant.Secondary, label: "Secondary")
+                    \Button("btn_outline"; variant: ButtonVariant.Outline, label: "Outline")
+                    \Button("btn_ghost"; variant: ButtonVariant.Ghost, label: "Ghost")
+                    \Button("btn_danger"; variant: ButtonVariant.Danger, label: "Danger")
+                    \Button("btn_success"; variant: ButtonVariant.Success, label: "Success")
+                }
+            }
 
-    // Section 2: Dynamic Intrinsic Sizing vs Fixed Width
-    \Card("card_sizing"; style: card_dark, gap: 10px) {
-        \Text(font: \Font(size: 13px, weight: 700, color: #94a3b8)) { 2. INTRINSIC TEXT METRIC SIZING VS FIXED OVERRIDE }
-        \HStack(gap: 12px) {
-            \Button("btn_short"; style: button_primary, label: "OK")
-            \Button("btn_medium"; style: button_secondary, label: "Save Changes")
-            \Button("btn_wide"; style: button_outline, label: "Export Diagnostics Report")
-            \Button("btn_fixed"; style: button_primary, width: 200px, label: "Fixed Width (200px)")
-        }
-    }
+            // Section 2: Dynamic Intrinsic Sizing vs Fixed Width
+            \Card("card_sizing"; style: card_dark, gap: 10px) {
+                \Text(font: \Font(size: 13px, weight: 700, color: #94a3b8)) { 2. INTRINSIC TEXT METRIC SIZING VS FIXED OVERRIDE }
+                \HStack(gap: 12px) {
+                    \Button("btn_short"; style: button_primary, label: "OK")
+                    \Button("btn_medium"; style: button_secondary, label: "Save Changes")
+                    \Button("btn_wide"; style: button_outline, label: "Export Diagnostics Report")
+                    \Button("btn_fixed"; style: button_primary, width: 200px, label: "Fixed Width (200px)")
+                }
+            }
 
-    // Section 3: Active vs Disabled States
-    \Card("card_interactive"; style: card_dark, gap: 12px) {
-        \Text(font: \Font(size: 13px, weight: 700, color: #94a3b8)) { 3. ACTIVE VS DISABLED STATES }
-        \HStack(gap: 16px) {
-            \Button("btn_active"; style: button_primary, label: "Active Button")
-            \Button("btn_disabled"; style: button_primary, label: "Disabled Button (Suppressed)", disabled: true)
-        }
+            // Section 3: Active vs Disabled States
+            \Card("card_interactive"; style: card_dark, gap: 12px) {
+                \Text(font: \Font(size: 13px, weight: 700, color: #94a3b8)) { 3. ACTIVE VS DISABLED STATES }
+                \HStack(gap: 16px) {
+                    \Button("btn_active"; style: button_primary, label: "Active Button")
+                    \Button("btn_disabled"; style: button_primary, label: "Disabled Button (Suppressed)", disabled: true)
+                }
 
-        \Text(
-            font: \Font(size: 13px, weight: 500, color: #64748b)
-        ) {
-            Disabled buttons render with theme disabled styling and suppress pointer events.
-        }
-    }
+                \Text(
+                    font: \Font(size: 13px, weight: 500, color: #64748b)
+                ) {
+                    Disabled buttons render with theme disabled styling and suppress pointer events.
+                }
+            }
 
-    // Section 4: Direct Text in Card (Auto-Wrapping Height)
-    \Card("card_direct_text"; style: card_dark) {
-        \Text(font: \Font(size: 14px, color: #f8fafc)) {
-            Direct text passed straight to Card with auto-wrapping height!
+            // Section 4: Direct Text in Card (Auto-Wrapping Height)
+            \Card("card_direct_text"; style: card_dark) {
+                \Text(font: \Font(size: 14px, color: #f8fafc)) {
+                    Direct text passed straight to Card with auto-wrapping height!
+                }
+            }
         }
     }
 }

@@ -2,9 +2,12 @@
 // Demonstrates hardware-clipped scroll viewports, interactive mousewheel scrolling,
 // dynamic scrollbar tracking, and targeted navigation via \Link(url: "...", view: pane).
 
+\use std:Align
 \use std:layout/VStack
 \use std:layout/VStackStretch
 \use std:layout/HStack
+\use std:layout/Pad
+\use std:layout/MaxWidth
 \use { CardStyle, Card } from /examples/components/Card
 \use /examples/components/Button
 \use std:layout/HDivider
@@ -57,17 +60,16 @@
 );
 
 // Header section
-\VStackStretch(
-    x: 40px,
-    y: 36px,
-    width: min(window.width - 80px, 880px),
-    gap: 8px
-) {
-    \Text(font: \Font(size: 30px, weight: 700, color: #0f172a)) {
-        ScrollView & Targeted Pane Navigation
-    }
-    \Text(font: \Font(size: 15px, color: #64748b)) {
-        Hardware-clipped viewport with reactive DAG offsets, dynamic scrollbar, and targeted anchor links.
+\let header = \Pad(x: 0, y: 0, width: window.width, padding_x: 40px, padding_top: 36px) {
+    \MaxWidth(max_width: 880px, align: Align.Left) {
+        \VStackStretch(gap: 8px) {
+            \Text(font: \Font(size: 30px, weight: 700, color: #0f172a)) {
+                ScrollView & Targeted Pane Navigation
+            }
+            \Text(font: \Font(size: 15px, color: #64748b)) {
+                Hardware-clipped viewport with reactive DAG offsets, dynamic scrollbar, and targeted anchor links.
+            }
+        }
     }
 }
 
@@ -75,7 +77,7 @@
 \let pane_width = min(window.width - 40px - sidebar_width - 24px - 40px, 600px);
 
 // Two-Column Layout using HStack with nested let reader_pane
-\HStack(x: 40px, y: 120px, gap: 24px) {
+\HStack(x: 40px, y: header.bottom + 24px, gap: 24px) {
     // Left Column: Table of Contents & Navigation Sidebar
     \VStack(
         width: sidebar_width,
