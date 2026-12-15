@@ -225,3 +225,108 @@ fn test_zstack_overflow_assertions() {
         "#,
     );
 }
+
+#[test]
+fn test_multilevel_children_forwarding_through_zstack_pad_vstack() {
+    // 3-level \Children forwarding (Card -> ZStack -> Pad -> VStackStretch -> \Children)
+    // plus nested lexical wrapper (Outer -> Card -> Middle -> \Children) to verify no
+    // cross-scope leakage or infinite recursion.
+    let compiled = compile_ok(
+        r#"
+        \use std:layout/ZStack
+        \use std:layout/Pad
+        \use std:layout/VStackStretch
+
+        \Component Card(x: Distance, y: Distance, width: Distance) {
+            \alias height = root.height;
+            \let root = \ZStack(x: x, y: y, width: width) {
+                \Rect(height: parent.height, color: #ffffff)
+                \Pad(padding: 10px) {
+                    \VStackStretch(gap: 8px) {
+                        \Children
+                    }
+                }
+            }
+        }
+
+        \Component Outer(x: Distance, y: Distance, width: Distance) {
+            \alias height = c.height;
+            \let c = \Card(x: x, y: y, width: width) {
+                \VStackStretch(gap: 4px) {
+                    \Children
+                }
+            }
+        }
+
+        \Outer(x: 0, y: 0, width: 200px) {
+            \Rect(height: 30px, color: #3b82f6)
+            \Rect(height: 40px, color: #10b981)
+        }
+        "#,
+    );
+
+    let outer = compiled.layout.nodes.iter().find(|n| n.name == "Outer").unwrap();
+    // 30 + 4 + 40 = 74 inner + 20 padding = 94
+    assert_eq!(outer.rect.width, 200.0);
+    assert_eq!(outer.rect.height, 94.0);
+
+    let rects: Vec<_> = compiled.layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 3);
+    // Background rect fills Card (200x94)
+    assert_eq!(rects[0].rect.width, 200.0);
+    assert_eq!(rects[0].rect.height, 94.0);
+    // Consumer children received width 180 (200 - 20) and stacked with gap 4
+    assert_eq!(rects[1].rect.x, 10.0);
+    assert_eq!(rects[1].rect.y, 10.0);
+    assert_eq!(rects[1].rect.width, 180.0);
+    assert_eq!(rects[1].rect.height, 30.0);
+    assert_eq!(rects[2].rect.x, 10.0);
+    assert_eq!(rects[2].rect.y, 44.0);
+    assert_eq!(rects[2].rect.width, 180.0);
+    assert_eq!(rects[2].rect.height, 40.0);
+}
+
+#[test]
+fn test_linkedin_profile_cards_populate_children() {
+    let src = std::fs::read_to_string("examples/linkedin_profile.dt").unwrap();
+    let doc = parse(&src).unwrap();
+    let registry = ComponentRegistry::standard();
+    let compiled = CompiledDocument::compile_with_registry(
+        &doc,
+        1360.0,
+        860.0,
+        Path::new("examples"),
+        &directedtype::compiler::FsResolver,
+        &registry,
+    )
+    .expect("compile ok");
+
+    let cards: Vec<_> = compiled
+        .layout
+        .nodes
+        .iter()
+        .filter(|n| n.active && n.name == "LinkedInCard")
+        .collect();
+    assert!(cards.len() >= 5, "expected multiple LinkedInCards");
+    for card in &cards {
+        assert!(
+            card.rect.height > 60.0,
+            "LinkedInCard at ({}, {}) collapsed to empty height {}",
+            card.rect.x,
+            card.rect.y,
+            card.rect.height
+        );
+    }
+
+    let has_text = |needle: &str| {
+        compiled
+            .layout
+            .nodes
+            .iter()
+            .any(|n| n.name == "Text" && n.text_content.as_deref().is_some_and(|t| t.contains(needle)))
+    };
+    assert!(has_text("Suggested for you"));
+    assert!(has_text("Enhance your profile"));
+    assert!(has_text("Analytics"));
+    assert!(has_text("Activity"));
+}

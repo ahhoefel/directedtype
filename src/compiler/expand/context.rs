@@ -302,6 +302,7 @@ pub(crate) struct ConsumerChildEntry<'a> {
     pub forwarded_directives: Vec<ForwardedChildrenDirective<'a>>,
     pub deposit_payload_idx: Option<usize>,
     pub owned_children: Vec<crate::compiler::expanded::OwnedConsumerChild>,
+    pub caller_consumer_children: Option<&'a [ConsumerChildEntry<'a>]>,
     pub structural_match: Option<StructuralMatchNode>,
 }
 

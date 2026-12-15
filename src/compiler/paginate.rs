@@ -795,6 +795,7 @@ fn expand_standalone_deposit_payload(
             forwarded_directives: Vec::new(),
             deposit_payload_idx: None,
             owned_children: oc.outer_consumer_children.clone(),
+            caller_consumer_children: None,
             structural_match: None,
         })
         .collect();

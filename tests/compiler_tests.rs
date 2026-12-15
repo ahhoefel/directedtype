@@ -7630,6 +7630,259 @@ fn test_timer_on_mount_false_declarative_scroll_trigger() {
     );
 }
 
+#[test]
+fn test_deep_multilevel_children_forwarding_across_custom_components() {
+    // 4 levels of custom component nesting before reaching `\Children`:
+    // Shell -> Level1 -> Level2 -> Level3 -> \Children,
+    // verifying accumulated coordinates, caller `\let` bindings, and `\env` propagation.
+    let src = r#"
+        \Component Level3(x: Distance, y: Distance) {
+            \alias width = max(children.width);
+            \alias height = sum(children.height);
+            \Children(x: x + 4px, y: prev ? prev.bottom + 6px : y + 3px)
+        }
+
+        \Component Level2(x: Distance, y: Distance) {
+            \alias width = only(children.width) + 10px;
+            \alias height = only(children.height) + 10px;
+            \Children(x: x + 5px, y: y + 5px)
+        }
+
+        \Component Level1(x: Distance, y: Distance) {
+            \alias width = only(children.width);
+            \alias height = only(children.height);
+            \Children(x: x + 10px, y: y + 20px)
+        }
+
+        \Component Shell(x: Distance, y: Distance) {
+            \alias width = inner.width;
+            \alias height = inner.height;
+            \let inner = \Level1(x: x, y: y) {
+                \Level2 {
+                    \Level3 {
+                        \Children
+                    }
+                }
+            }
+        }
+
+        \let caller_w = 120px;
+        \env accent = #ef4444;
+
+        \Shell(x: 10px, y: 10px) {
+            \Rect(width: caller_w, height: 25px, color: env.accent)
+            \Rect(width: 80px, height: 35px, color: #2563eb)
+        }
+    "#;
+
+    let doc = parse(src).expect("parse ok");
+    let layout = directedtype::evaluate_document(&doc).expect("eval ok");
+
+    let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 2, "both consumer children must be forwarded through 4 levels");
+
+    // Accumulated x offset: Shell(10) + Level1(+10) + Level2(+5) + Level3(+4) = 29
+    // Accumulated y offset: Shell(10) + Level1(+20) + Level2(+5) + Level3(+3) = 38
+    assert_eq!(rects[0].rect.x, 29.0);
+    assert_eq!(rects[0].rect.y, 38.0);
+    assert_eq!(rects[0].rect.width, 120.0);
+    assert_eq!(rects[0].rect.height, 25.0);
+
+    // Second child stacked by Level3 with gap 6: 38 + 25 + 6 = 69
+    assert_eq!(rects[1].rect.x, 29.0);
+    assert_eq!(rects[1].rect.y, 69.0);
+    assert_eq!(rects[1].rect.width, 80.0);
+    assert_eq!(rects[1].rect.height, 35.0);
+}
+
+#[test]
+fn test_nested_forwarding_wrappers_preserve_lexical_children_scope() {
+    // Outer forwards its children into `Inner { \Mid { \Children } }`,
+    // while `Inner` itself forwards its children 3 levels deep (`WrapA { \WrapB { \Children } }`).
+    // Verifies each `\Children` resolves strictly to its own lexically enclosing component
+    // with no cross-scope leakage or infinite recursion.
+    let src = r#"
+        \Component WrapB(x: Distance, y: Distance) {
+            \alias width = max(children.width);
+            \alias height = sum(children.height);
+            \Children(x: x + 2px, y: y + 3px)
+        }
+
+        \Component WrapA(x: Distance, y: Distance) {
+            \alias width = only(children.width);
+            \alias height = only(children.height);
+            \Children(x: x + 4px, y: y + 5px)
+        }
+
+        \Component Inner(x: Distance, y: Distance) {
+            \alias width = a.width;
+            \alias height = a.height;
+            \let a = \WrapA(x: x, y: y) {
+                \WrapB {
+                    \Children
+                }
+            }
+        }
+
+        \Component Mid(x: Distance, y: Distance) {
+            \assert children.len == 2 as "Mid must receive Outer's 2 consumer children";
+            \alias width = max(children.width);
+            \alias height = sum(children.height);
+            \Children(x: x + 10px, y: prev ? prev.bottom + 8px : y + 10px)
+        }
+
+        \Component Outer(x: Distance, y: Distance) {
+            \alias width = i.width;
+            \alias height = i.height;
+            \let i = \Inner(x: x, y: y) {
+                \Mid {
+                    \Children
+                }
+            }
+        }
+
+        \Outer(x: 0, y: 0) {
+            \Rect(width: 50px, height: 20px, color: #16a34a)
+            \Rect(width: 70px, height: 30px, color: #9333ea)
+        }
+    "#;
+
+    let doc = parse(src).expect("parse ok");
+    let layout = directedtype::evaluate_document(&doc).expect("eval ok");
+
+    let rects: Vec<_> = layout.nodes.iter().filter(|n| n.name == "Rect").collect();
+    assert_eq!(rects.len(), 2);
+
+    // x: Outer(0) + WrapA(+4) + WrapB(+2) + Mid(+10) = 16
+    // y: Outer(0) + WrapA(+5) + WrapB(+3) + Mid(+10) = 18
+    assert_eq!(rects[0].rect.x, 16.0);
+    assert_eq!(rects[0].rect.y, 18.0);
+    assert_eq!(rects[0].rect.width, 50.0);
+    assert_eq!(rects[0].rect.height, 20.0);
+
+    // Second child stacked in Mid with gap 8: 18 + 20 + 8 = 46
+    assert_eq!(rects[1].rect.x, 16.0);
+    assert_eq!(rects[1].rect.y, 46.0);
+    assert_eq!(rects[1].rect.width, 70.0);
+    assert_eq!(rects[1].rect.height, 30.0);
+}
+
+#[test]
+fn test_multilevel_children_forwarding_through_structural_match() {
+    // Structural `\match` nested inside a wrapper component forwarding `\Children`
+    // into distinct inner layout wrappers depending on a parameter.
+    let src = r#"
+        \Component SlotHost(x: Distance, y: Distance, dx: Distance) {
+            \alias width = max(children.width);
+            \alias height = sum(children.height);
+            \Children(x: x + dx, y: prev ? prev.bottom + 5px : y)
+        }
+
+        \Component Wrapper(x: Distance, y: Distance) {
+            \alias width = only(children.width);
+            \alias height = only(children.height);
+            \Children(x: x + 10px, y: y + 10px)
+        }
+
+        \Component SwitchBox(x: Distance, y: Distance, shifted: Boolean) {
+            \alias width = w.width;
+            \alias height = w.height;
+            \let w = \Wrapper(x: x, y: y) {
+                \match shifted {
+                    true => \SlotHost(dx: 30px) { \Children },
+                    false => \SlotHost(dx: 5px) { \Children },
+                }
+            }
+        }
+
+        \SwitchBox(x: 0, y: 0, shifted: true) {
+            \Rect(width: 40px, height: 15px, color: #3b82f6)
+        }
+        \SwitchBox(x: 0, y: 100px, shifted: false) {
+            \Rect(width: 40px, height: 15px, color: #10b981)
+        }
+    "#;
+
+    let doc = parse(src).expect("parse ok");
+    let layout = directedtype::evaluate_document(&doc).expect("eval ok");
+
+    let active_rects: Vec<_> = layout
+        .nodes
+        .iter()
+        .filter(|n| n.active && n.name == "Rect")
+        .collect();
+    assert_eq!(active_rects.len(), 2);
+
+    // First SwitchBox (shifted=true): Wrapper(+10) + SlotHost(+30) = 40
+    assert_eq!(active_rects[0].rect.x, 40.0);
+    assert_eq!(active_rects[0].rect.y, 10.0);
+
+    // Second SwitchBox (shifted=false): Wrapper(+10) + SlotHost(+5) = 15
+    assert_eq!(active_rects[1].rect.x, 15.0);
+    assert_eq!(active_rects[1].rect.y, 110.0);
+}
+
+#[test]
+fn test_multilevel_children_forwarding_through_nested_spans() {
+    // Multi-level `\Children` forwarding from a block wrapper through an intermediate block
+    // component, into `\Text`, and through two nested `\Span`s before reaching `\Children`.
+    let src = r#"
+        \env font = \Font(family: "Arial", size: 12px, color: #111111);
+
+        \Span BoldSpan(env font: Font) {
+            \env font = \Font(font: parent.font, weight: 700);
+            \Children
+        }
+
+        \Span ItalicSpan(env font: Font) {
+            \env font = \Font(font: parent.font, italic: true);
+            \Children
+        }
+
+        \Component Frame(x: Distance, y: Distance) {
+            \alias width = only(children.width);
+            \alias height = only(children.height);
+            \Children(x: x + 8px, y: y + 4px)
+        }
+
+        \Component Callout(x: Distance, y: Distance, env font: Font) {
+            \alias width = f.width;
+            \alias height = f.height;
+            \let f = \Frame(x: x, y: y) {
+                \Text {
+                    Note: \BoldSpan { \ItalicSpan { \Children } }!
+                }
+            }
+        }
+
+        \Callout(x: 10px, y: 20px) {
+            Deeply Forwarded
+        }
+    "#;
+
+    let doc = parse(src).expect("parse ok");
+    let layout = directedtype::evaluate_document(&doc).expect("eval ok");
+
+    let text_node = layout
+        .nodes
+        .iter()
+        .find(|n| n.name == "Text")
+        .expect("Text node found");
+    assert_eq!(text_node.rect.x, 18.0);
+    assert_eq!(text_node.rect.y, 24.0);
+    let content = text_node.text_content.as_deref().unwrap_or("");
+    assert!(
+        content.contains("Note:") && content.contains("Deeply Forwarded") && content.contains("!"),
+        "expected full forwarded inline text, got {:?}",
+        content
+    );
+    assert!(
+        text_node.rect.width > 100.0,
+        "expected non-empty shaped text width, got {}",
+        text_node.rect.width
+    );
+}
+
 
 
 

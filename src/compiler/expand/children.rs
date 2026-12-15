@@ -327,6 +327,7 @@ pub(super) fn collect_consumer_children<'a>(
                         forwarded_directives: Vec::new(),
                         deposit_payload_idx: None,
                         owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                     });
                 }
@@ -362,6 +363,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                             structural_match: None,
                         });
                     }
@@ -397,6 +399,7 @@ pub(super) fn collect_consumer_children<'a>(
                         forwarded_directives: Vec::new(),
                         deposit_payload_idx: None,
                         owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                     });
                 }
@@ -473,6 +476,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                         });
                     }
@@ -519,6 +523,7 @@ pub(super) fn collect_consumer_children<'a>(
                         forwarded_directives: Vec::new(),
                         deposit_payload_idx: None,
                         owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: Some(m.clone()),
                     });
                 }
@@ -659,6 +664,7 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: None,
                                 owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                             });
                         }
@@ -697,6 +703,7 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: Some(dep_idx),
                                 owned_children: payload.outer_consumer_children.clone(),
+                                caller_consumer_children: None,
                                 structural_match: None,
                             });
                         }
@@ -723,6 +730,7 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: None,
                                 owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                             });
                         }
@@ -745,6 +753,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                         });
                     }
@@ -787,6 +796,7 @@ pub(super) fn collect_consumer_children<'a>(
                                     forwarded_directives: Vec::new(),
                                     deposit_payload_idx: None,
                                     owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                                 });
                             }
@@ -825,6 +835,7 @@ pub(super) fn collect_consumer_children<'a>(
                                     forwarded_directives: Vec::new(),
                                     deposit_payload_idx: Some(dep_idx),
                                     owned_children: payload.outer_consumer_children.clone(),
+                                caller_consumer_children: None,
                                 structural_match: None,
                                 });
                             }
@@ -851,6 +862,7 @@ pub(super) fn collect_consumer_children<'a>(
                                     forwarded_directives: Vec::new(),
                                     deposit_payload_idx: None,
                                     owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                                 });
                             }
@@ -873,6 +885,7 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: None,
                                 owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                             });
                         }
@@ -899,6 +912,7 @@ pub(super) fn collect_consumer_children<'a>(
                                 forwarded_directives: Vec::new(),
                                 deposit_payload_idx: None,
                                 owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                                 structural_match: None,
                             });
                         }
@@ -928,6 +942,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                             structural_match: Some(m.clone()),
                         });
                     }
@@ -955,6 +970,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                             structural_match: None,
                         });
                     }
@@ -984,6 +1000,7 @@ pub(super) fn collect_consumer_children<'a>(
                         forwarded_directives: Vec::new(),
                         deposit_payload_idx: None,
                         owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: Some(m.clone()),
                     });
                 }
@@ -1010,6 +1027,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                         });
                     }
@@ -1037,6 +1055,7 @@ pub(super) fn collect_consumer_children<'a>(
                             forwarded_directives: Vec::new(),
                             deposit_payload_idx: None,
                             owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
                         });
                     }
@@ -1102,6 +1121,7 @@ pub(super) fn collect_consumer_children<'a>(
                 forwarded_directives: Vec::new(),
                 deposit_payload_idx: None,
                 owned_children: Vec::new(),
+                        caller_consumer_children: ctx.consumer_children,
                         structural_match: None,
             });
         }
@@ -1358,7 +1378,7 @@ pub(super) fn expand_caller_slot_envs(
                         ambient_authored_ports: None,
                         enums: ctx.enums,
                         active_scope_id: ctx.active_scope_id,
-                        consumer_children: None,
+                        consumer_children: ctx.consumer_children,
                         in_paged_flow: ctx.in_paged_flow,
                         in_page_template: ctx.in_page_template,
                         in_unbreakable_flow_container: ctx.in_unbreakable_flow_container,
@@ -1627,6 +1647,7 @@ pub(super) fn expand_block_consumer_children(
                 forwarded_directives: Vec::new(),
                 deposit_payload_idx: None,
                 owned_children: oc.outer_consumer_children.clone(),
+                caller_consumer_children: None,
                 structural_match: None,
             })
             .collect();
@@ -1648,7 +1669,9 @@ pub(super) fn expand_block_consumer_children(
             ambient_authored_ports: Some(&authored_ambient_ports),
             enums: ctx.enums,
             active_scope_id: ctx.active_scope_id,
-            consumer_children: (!sub_entries.is_empty()).then_some(sub_entries.as_slice()),
+            consumer_children: (!sub_entries.is_empty())
+                .then_some(sub_entries.as_slice())
+                .or(entry.caller_consumer_children),
             in_paged_flow: ctx.in_paged_flow,
             in_page_template: ctx.in_page_template,
             in_unbreakable_flow_container: ctx.in_unbreakable_flow_container,
@@ -1800,7 +1823,7 @@ pub(super) fn expand_span_consumer_children(
             ambient_authored_ports: None,
             enums: ctx.enums,
             active_scope_id: ctx.active_scope_id,
-            consumer_children: None,
+            consumer_children: entry.caller_consumer_children,
             in_paged_flow: ctx.in_paged_flow,
             in_page_template: ctx.in_page_template,
             in_unbreakable_flow_container: ctx.in_unbreakable_flow_container,
@@ -2516,7 +2539,7 @@ fn expand_single_wired_child_in_arm<'a>(
         ambient_authored_ports: Some(&authored_ambient_ports),
         enums: ctx.enums,
         active_scope_id: ctx.active_scope_id,
-        consumer_children: None,
+        consumer_children: entry.caller_consumer_children,
         in_paged_flow: ctx.in_paged_flow,
         in_page_template: ctx.in_page_template,
         in_unbreakable_flow_container: ctx.in_unbreakable_flow_container,
