@@ -714,6 +714,7 @@
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#layering-zstack" data-target="layering-zstack">Layering: ZStack</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-hcenter-vcenter-align" data-target="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#responsive-bounds-maxwidth-and-maxheight" data-target="responsive-bounds-maxwidth-and-maxheight">Responsive Bounds: MaxWidth and MaxHeight</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spacing--dividers-spacer-hdivider-vdivider" data-target="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#quick-reference-choosing-by-size-direction" data-target="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
     </ul>
@@ -741,6 +742,7 @@
     <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#layering-zstack">Layering: ZStack</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#responsive-bounds-maxwidth-and-maxheight">Responsive Bounds: MaxWidth and MaxHeight</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: Spacer, HDivider, VDivider</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction</a></li>
   </ul>
@@ -1375,6 +1377,51 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_10.png" alt="Example 10" width="316" height="113"></figure>
+<h3 id="responsive-bounds-maxwidth-and-maxheight">Responsive Bounds: <code>MaxWidth</code> and <code>MaxHeight</code><a class="dt-anchor" href="#responsive-bounds-maxwidth-and-maxheight" aria-label="Link to section">#</a></h3>
+<p>On wide screens, you usually don't want a page column or navbar stretching edge-to-edge. <strong><code>MaxWidth</code></strong> clamps its incoming <code>width</code> to <code>min(width, max_width)</code>, centers its single child horizontally by default (or aligns it with <code>Align.Left</code> / <code>Align.Right</code>), and passes that clamped width down. Wrap it inside <code>\Pad</code> for side gutters—on narrow viewports the child fills the available space, and on wide viewports it caps out and stays centered.</p>
+<p><strong><code>MaxHeight</code></strong> is the vertical counterpart, clamping <code>height</code> to <code>min(height, max_height)</code> and centering vertically by default. Both accept either an intrinsic cross axis (<code>MaxWidth</code> breaks cleanly across pages) or an explicit pass-through cross axis.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/MaxWidth
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
+
+<span class="tok-keyword">\Component</span> PageCard(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">title</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> height = root.height;
+    <span class="tok-keyword">\let</span> root = <span class="tok-component">\ZStack</span>(x, y, width) {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1.5px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">10px</span>) {
+            <span class="tok-component">\Text</span> { \(title) }
+        }
+    }
+}
+
+<span class="tok-component">\VStackStretch</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">340px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+    <span class="tok-comment">// Wide container (340px): clamped to 200px and centered inside 12px side gutters</span>
+    <span class="tok-component">\ZStack</span> {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f1f5f9"></span>#f1f5f9</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+            <span class="tok-component">\MaxWidth</span>(<span class="tok-prop">max_width</span>: <span class="tok-number">200px</span>) {
+                <span class="tok-component">\PageCard</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Wide (340px): clamped to 200px &amp; centered&quot;</span>)
+            }
+        }
+    }
+
+    <span class="tok-comment">// Narrow container (180px): below max_width, so it uses the full inner width</span>
+    <span class="tok-component">\ZStack</span>(<span class="tok-prop">width</span>: <span class="tok-number">180px</span>) {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f1f5f9"></span>#f1f5f9</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+            <span class="tok-component">\MaxWidth</span>(<span class="tok-prop">max_width</span>: <span class="tok-number">200px</span>) {
+                <span class="tok-component">\PageCard</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Narrow (180px): fills available width&quot;</span>)
+            }
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_11.png" alt="Example 11" width="376" height="180"></figure>
 <h3 id="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: <code>Spacer</code>, <code>HDivider</code>, <code>VDivider</code><a class="dt-anchor" href="#spacing--dividers-spacer-hdivider-vdivider" aria-label="Link to section">#</a></h3>
 <p>When a uniform <code>gap</code> isn't enough—for extra breathing room or a dividing line—use <code>Spacer</code>, <code>HDivider</code>, and <code>VDivider</code>:</p>
 <ul>
@@ -1414,7 +1461,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_11.png" alt="Example 11" width="296" height="144"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_12.png" alt="Example 12" width="296" height="144"></figure>
 <h3 id="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction<a class="dt-anchor" href="#quick-reference-choosing-by-size-direction" aria-label="Link to section">#</a></h3>
 <p>Layout cycles happen when a container tries to size itself from a child while that child tries to size itself from the container along the same axis. Use this cheat sheet to match a container with its parent and children:</p>
 <div class="dt-table-wrap"><table>
@@ -1436,6 +1483,8 @@ material = { path = &quot;../material&quot; }</code></pre>
 <tr><td style="text-align:left"><strong><code>Center</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering a label or overlay inside a box</td></tr>
 <tr><td style="text-align:left"><strong><code>HCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>height</code>)</em></td><td style="text-align:left">Centering headings/figures in a <code>VStackStretch</code> or fixed box</td></tr>
 <tr><td style="text-align:left"><strong><code>VCenter</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>width</code>)</em></td><td style="text-align:left"><strong>Top-down</strong></td><td style="text-align:left">Centering badges/text in an <code>HStackStretch</code> or fixed box</td></tr>
+<tr><td style="text-align:left"><strong><code>MaxWidth</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (clamped to <code>max_width</code>)</td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>height</code>)</em></td><td style="text-align:left">Responsive centered page columns and navbars</td></tr>
+<tr><td style="text-align:left"><strong><code>MaxHeight</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> <em>(or explicit <code>width</code>)</em></td><td style="text-align:left"><strong>Top-down</strong> (clamped to <code>max_height</code>)</td><td style="text-align:left">Vertically capped panels or overlays</td></tr>
 <tr><td style="text-align:left"><strong><code>ZStack</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Top-down (pushed) or bottom-up</td><td style="text-align:left">Top-down (pushed) or bottom-up</td><td style="text-align:left">Layered backgrounds, avatar badges, fixed overlays</td></tr>
 <tr><td style="text-align:left"><strong><code>HDivider</code></strong> / <strong><code>VDivider</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Top-down (pushed or explicit)</td><td style="text-align:left">Top-down (pushed or explicit)</td><td style="text-align:left">Hairline rules between stack items</td></tr>
 <tr><td style="text-align:left"><strong><code>Spacer</code></strong></td><td style="text-align:center"><code>0</code></td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Explicit (or <code>0px</code>)</td><td style="text-align:left">Extra space inside stacks</td></tr>

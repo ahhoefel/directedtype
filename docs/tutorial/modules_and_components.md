@@ -15,6 +15,7 @@
   - [Padding: Pad, PadIn, PadOut](#padding-pad-padin-padout)
   - [Layering: ZStack](#layering-zstack)
   - [Alignment & Centering: Center, HCenter, VCenter, Align](#alignment--centering-center-hcenter-vcenter-align)
+  - [Responsive Bounds: MaxWidth and MaxHeight](#responsive-bounds-maxwidth-and-maxheight)
   - [Spacing & Dividers: Spacer, HDivider, VDivider](#spacing--dividers-spacer-hdivider-vdivider)
   - [Quick Reference: Choosing by Size Direction](#quick-reference-choosing-by-size-direction)
 
@@ -707,6 +708,55 @@ For centering a child inside available space, `std:layout` provides three contai
 
 <img src="images/modules_and_components/example_10.png" alt="Example 10" width="316" height="113">
 
+### Responsive Bounds: `MaxWidth` and `MaxHeight`
+
+On wide screens, you usually don't want a page column or navbar stretching edge-to-edge. **`MaxWidth`** clamps its incoming `width` to `min(width, max_width)`, centers its single child horizontally by default (or aligns it with `Align.Left` / `Align.Right`), and passes that clamped width down. Wrap it inside `\Pad` for side gutters—on narrow viewports the child fills the available space, and on wide viewports it caps out and stays centered.
+
+**`MaxHeight`** is the vertical counterpart, clamping `height` to `min(height, max_height)` and centering vertically by default. Both accept either an intrinsic cross axis (`MaxWidth` breaks cleanly across pages) or an explicit pass-through cross axis.
+
+```dt
+\use std:layout/VStackStretch
+\use std:layout/ZStack
+\use std:layout/Pad
+\use std:layout/MaxWidth
+
+\env font = \Font(family: "Arial", size: 9pt, color: #334155);
+
+\Component PageCard(x: Distance, y: Distance, width: Distance, title: String, env font: Font) {
+    \alias height = root.height;
+    \let root = \ZStack(x, y, width) {
+        \Rect(height: parent.height, color: #ffffff, border_color: #2563eb, border_width: 1.5px, radius: 6px)
+        \Pad(padding: 10px) {
+            \Text { \(title) }
+        }
+    }
+}
+
+\VStackStretch(x: 0, y: 0, width: 340px, gap: 10px) {
+    // Wide container (340px): clamped to 200px and centered inside 12px side gutters
+    \ZStack {
+        \Rect(height: parent.height, color: #f1f5f9, border_color: #cbd5e1, border_width: 1px, radius: 6px)
+        \Pad(padding: 12px) {
+            \MaxWidth(max_width: 200px) {
+                \PageCard(title: "Wide (340px): clamped to 200px & centered")
+            }
+        }
+    }
+
+    // Narrow container (180px): below max_width, so it uses the full inner width
+    \ZStack(width: 180px) {
+        \Rect(height: parent.height, color: #f1f5f9, border_color: #cbd5e1, border_width: 1px, radius: 6px)
+        \Pad(padding: 12px) {
+            \MaxWidth(max_width: 200px) {
+                \PageCard(title: "Narrow (180px): fills available width")
+            }
+        }
+    }
+}
+```
+
+<img src="images/modules_and_components/example_11.png" alt="Example 11" width="376" height="180">
+
 ### Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`
 
 When a uniform `gap` isn't enough—for extra breathing room or a dividing line—use `Spacer`, `HDivider`, and `VDivider`:
@@ -747,7 +797,7 @@ When a uniform `gap` isn't enough—for extra breathing room or a dividing line�
 }
 ```
 
-<img src="images/modules_and_components/example_11.png" alt="Example 11" width="296" height="144">
+<img src="images/modules_and_components/example_12.png" alt="Example 12" width="296" height="144">
 
 ### Quick Reference: Choosing by Size Direction
 
@@ -769,6 +819,8 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`Center`** | `1` | **Top-down** | **Top-down** | Centering a label or overlay inside a box |
 | **`HCenter`** | `1` | **Top-down** | **Bottom-up** *(or explicit `height`)* | Centering headings/figures in a `VStackStretch` or fixed box |
 | **`VCenter`** | `1` | **Bottom-up** *(or explicit `width`)* | **Top-down** | Centering badges/text in an `HStackStretch` or fixed box |
+| **`MaxWidth`** | `1` | **Top-down** (clamped to `max_width`) | **Bottom-up** *(or explicit `height`)* | Responsive centered page columns and navbars |
+| **`MaxHeight`** | `1` | **Bottom-up** *(or explicit `width`)* | **Top-down** (clamped to `max_height`) | Vertically capped panels or overlays |
 | **`ZStack`** | Any | Top-down (pushed) or bottom-up | Top-down (pushed) or bottom-up | Layered backgrounds, avatar badges, fixed overlays |
 | **`HDivider`** / **`VDivider`** | `0` | Top-down (pushed or explicit) | Top-down (pushed or explicit) | Hairline rules between stack items |
 | **`Spacer`** | `0` | Explicit (or `0px`) | Explicit (or `0px`) | Extra space inside stacks |
