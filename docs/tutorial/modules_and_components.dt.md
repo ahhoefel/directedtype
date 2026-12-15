@@ -289,7 +289,7 @@ In a larger project, collect your shared style presets in a theme module (like `
 
 ## Standard Layout Library (`std:layout`)
 
-Instead of rewriting positioning math in every document, `std:layout` provides building blocks for stacks, space distribution, padding, centering, and dividers. Two conventions apply across the whole library:
+Instead of rewriting positioning math in every document, `std:layout` provides building blocks for stacks, space distribution, padding, centering, layering, and dividers. Two conventions apply across the whole library:
 
 * **Explicit positioning (`x`, `y`):** Every layout container requires `x` and `y`. Enclosing containers pass them automatically via `\Children`, and you supply them explicitly (e.g. `x: 0, y: 0`) on the root element.
 * **Clear size direction & bounds assertions:** Each component moves width and height in a clear direction—either **top-down** from the parent or **bottom-up** from its children—so you can combine them without cycles. Whenever a container is given an explicit bound, it uses `\assert` to verify that its children fit rather than silently overflowing.
@@ -608,6 +608,62 @@ For centering a child inside available space, `std:layout` provides three contai
 \Rect(x: card.x, y: card.y, width: card.width, height: card.height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px, radius: 8px, z: -1)
 ```
 
+### Layering: `ZStack`
+
+**`ZStack`** stacks children back-to-front in source order (painter's order), without manual `z:` indices. It has four pass-through overloads covering every combination of top-down and bottom-up sizing:
+
+* **`ZStack(x, y)`**: both `width` and `height` shrink-wrap to `max(children.width)` and `max(children.height)`.
+* **`ZStack(x, y, width)`**: passes `width` down to every child and computes `height` bottom-up—ideal for cards and banners inside `VStackStretch`.
+* **`ZStack(x, y, height)`**: passes `height` down to every child and computes `width` bottom-up—ideal inside `HStackStretch`.
+* **`ZStack(x, y, width, height)`**: passes both `width` and `height` down to every child (for fixed-size buttons, badges, or overlays).
+
+Whenever `width` or `height` is supplied, `ZStack` asserts that no child exceeds it. Any child can override `x` or `y` for custom corner placement (like a status dot on an avatar), and a background `\Rect` can reference `parent.height` (or `parent.width`) without causing a cycle—DirectedType automatically excludes parent-dependent children from `max(children.*)`:
+
+```dt render
+\use std:Align
+\use std:layout/HSpread
+\use std:layout/Spread
+\use std:layout/VStackStretch
+\use std:layout/ZStack
+\use std:layout/Center
+\use std:layout/Pad
+
+\env font = \Font(family: "Arial", size: 10pt, color: #334155);
+
+\HSpread(x: 0, y: 0, width: 56px + 230px + 40px, align: Align.Center, mode: Spread.Around) {
+    // 1. Intrinsic ZStack(x, y): avatar with corner status dot overriding x/y
+    \ZStack {
+        \ZStack(width: 56px, height: 56px) {
+            \Rect(color: #2563eb, radius: 28px)
+            \Center {
+                \Text(font: \Font(family: "Arial", size: 14pt, weight: 700, color: #ffffff)) { AH }
+            }
+        }
+        \Rect(
+            x: parent.right - 15px,
+            y: parent.bottom - 15px,
+            width: 14px,
+            height: 14px,
+            color: #16a34a,
+            border_color: #ffffff,
+            border_width: 2px,
+            radius: 7px
+        )
+    }
+
+    // 2. Width-down ZStack(x, y, width): background Rect matches wrapped content height
+    \ZStack(width: 230px) {
+        \Rect(height: parent.height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px, radius: 8px)
+        \Pad(padding: 12px) {
+            \VStackStretch(gap: 4px) {
+                \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) { Layered Card }
+                \Text { Background Rect matches the wrapped text height with no z-index needed. }
+            }
+        }
+    }
+}
+```
+
 ### Spacing & Dividers: `Spacer`, `HDivider`, `VDivider`
 
 When a uniform `gap` isn't enough—for extra breathing room or a dividing line—use `Spacer`, `HDivider`, and `VDivider`:
@@ -619,6 +675,7 @@ When a uniform `gap` isn't enough—for extra breathing room or a dividing line�
 ```dt render
 \use std:layout/VStackStretch
 \use std:layout/HStackStretch
+\use std:layout/ZStack
 \use std:layout/VCenter
 \use std:layout/Pad
 \use std:layout/Spacer
@@ -627,22 +684,24 @@ When a uniform `gap` isn't enough—for extra breathing room or a dividing line�
 
 \env font = \Font(family: "Arial", size: 10pt, color: #334155);
 
-\let panel = \Pad(x: 0, y: 0, width: 260px, padding: 14px) {
-    \VStackStretch(gap: 8px) {
-        \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) { Deployment Summary }
-        \HDivider(color: #cbd5e1)
-        \Text { All checks passed across 3 regions. }
-        \Spacer(height: 4px)
-        \HStackStretch(height: 22px, gap: 10px) {
-            \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #16a34a)) { US-East: OK } }
-            \VDivider(color: #cbd5e1)
-            \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #2563eb)) { EU-West: OK } }
-            \Spacer(width: 8px)
-            \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, color: #64748b)) { 42ms } }
+\ZStack(x: 0, y: 0, width: 260px) {
+    \Rect(height: parent.height, color: #ffffff, border_color: #cbd5e1, border_width: 1px, radius: 8px)
+    \Pad(padding: 14px) {
+        \VStackStretch(gap: 8px) {
+            \Text(font: \Font(family: "Arial", size: 11pt, weight: 700, color: #0f172a)) { Deployment Summary }
+            \HDivider(color: #cbd5e1)
+            \Text { All checks passed across 3 regions. }
+            \Spacer(height: 4px)
+            \HStackStretch(height: 22px, gap: 10px) {
+                \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #16a34a)) { US-East: OK } }
+                \VDivider(color: #cbd5e1)
+                \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, weight: 700, color: #2563eb)) { EU-West: OK } }
+                \Spacer(width: 8px)
+                \VCenter { \Text(font: \Font(family: "Arial", size: 9pt, color: #64748b)) { 42ms } }
+            }
         }
     }
 }
-\Rect(x: panel.x, y: panel.y, width: panel.width, height: panel.height, color: #ffffff, border_color: #cbd5e1, border_width: 1px, radius: 8px, z: -1)
 ```
 
 ### Quick Reference: Choosing by Size Direction
@@ -665,6 +724,7 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`Center`** | `1` | **Top-down** | **Top-down** | Centering a label or overlay inside a box |
 | **`HCenter`** | `1` | **Top-down** | **Bottom-up** *(or explicit `height`)* | Centering headings/figures in a `VStackStretch` or fixed box |
 | **`VCenter`** | `1` | **Bottom-up** *(or explicit `width`)* | **Top-down** | Centering badges/text in an `HStackStretch` or fixed box |
+| **`ZStack`** | Any | Top-down (pushed) or bottom-up | Top-down (pushed) or bottom-up | Layered backgrounds, avatar badges, fixed overlays |
 | **`HDivider`** / **`VDivider`** | `0` | Top-down (pushed or explicit) | Top-down (pushed or explicit) | Hairline rules between stack items |
 | **`Spacer`** | `0` | Explicit (or `0px`) | Explicit (or `0px`) | Extra space inside stacks |
 

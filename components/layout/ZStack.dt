@@ -1,0 +1,68 @@
+// DirectedType Standard Component Library: ZStack
+// Layered container that stacks children back-to-front in source order (painter's order).
+// Passes through x, y, and whichever of width/height are supplied; missing dimensions
+// shrink-wrap bottom-up via max(children.*).
+
+// 1. Intrinsic Width & Intrinsic Height (both bottom-up)
+\export \Component ZStack(
+    x: Distance,
+    y: Distance
+) {
+    \alias width = max(children.width);
+    \alias height = max(children.height);
+
+    \Children(
+        x: x,
+        y: y
+    )
+}
+
+// 2. Explicit Width (top-down pass-through) & Intrinsic Height (bottom-up)
+\export \Component ZStack(
+    x: Distance,
+    y: Distance,
+    width: Distance
+) {
+    \alias height = max(children.height);
+    \assert max(children.width) <= width as "ZStack child width exceeds container width.";
+
+    \Children(
+        x: x,
+        y: y,
+        width: width
+    )
+}
+
+// 3. Intrinsic Width (bottom-up) & Explicit Height (top-down pass-through)
+\export \Component ZStack(
+    x: Distance,
+    y: Distance,
+    height: Distance
+) {
+    \alias width = max(children.width);
+    \assert max(children.height) <= height as "ZStack child height exceeds container height.";
+
+    \Children(
+        x: x,
+        y: y,
+        height: height
+    )
+}
+
+// 4. Explicit Width & Explicit Height (both top-down pass-through)
+\export \Component ZStack(
+    x: Distance,
+    y: Distance,
+    width: Distance,
+    height: Distance
+) {
+    \assert max(children.width) <= width as "ZStack child width exceeds container width.";
+    \assert max(children.height) <= height as "ZStack child height exceeds container height.";
+
+    \Children(
+        x: x,
+        y: y,
+        width: width,
+        height: height
+    )
+}
