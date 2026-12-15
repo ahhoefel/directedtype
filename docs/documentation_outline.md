@@ -32,8 +32,9 @@ Each chapter can be authored as a `.dt.md` file compiled with `docgen` so every 
 - **Style & Theme Components:** passing grouped configuration via value components (`\NoteStyle`, `\CardStyle`) and shared theme files (`/theme/default`)
 - **Standard Layout Library Tour (`std:layout`):**
   - Stacks: `VStack`, `HStack`, `VStackStretch`, `HStackStretch`
-  - Spreading Space: `HSpread`, `VSpread`, `Spread` (`Between`, `Evenly`, `Around`)
+  - Spreading Space: `HSpread`, `VSpread`, `HSpreadStretch`, `VSpreadStretch`, `Spread` (`Between`, `Evenly`, `Around`)
   - Three-Slot Bars: `HThreeSlots`, `VThreeSlots`
+  - Equal Splits: `HSplit`, `VSplit`, `HSplitStretch`, `VSplitStretch`
   - Padding: `Pad`, `PadIn`, `PadOut` (uniform, per-axis, and per-side padding)
   - Layering: `ZStack`
   - Alignment & Centering: `Center`, `HCenter`, `VCenter`, `Align`

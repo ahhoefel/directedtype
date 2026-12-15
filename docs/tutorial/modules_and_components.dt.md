@@ -339,7 +339,7 @@ Here is `VStack(align: Align.Center)` next to `VStackStretch(width: 140px)`:
 
 Inside `\VStackStretch`, the `\Chip` elements don't specify a `width`—they receive `140px` automatically from `\VStackStretch`.
 
-### Spreading Space: `HSpread`, `VSpread`, `Spread`
+### Spreading Space: `HSpread`, `VSpread`, `HSpreadStretch`, `VSpreadStretch`, `Spread`
 
 While stacks pack children tightly with a fixed `gap`, **`HSpread`** and **`VSpread`** distribute leftover space across a **required** major-axis length (`width` for `HSpread`, `height` for `VSpread`—passed explicitly or inherited from a parent like `VStackStretch` or `Card`).
 
@@ -349,7 +349,7 @@ Instead of `gap`, both accept an optional **`min_gap`** (default `0`) enforced b
 * **`Spread.Evenly`**: puts equal space between items and on both outer edges.
 * **`Spread.Around`**: puts equal half-gaps on the outer edges and full gaps between items.
 
-On the cross axis, `HSpread` and `VSpread` mirror `HStack` and `VStack`: they align children with `align`, shrink-wrap by default (with optional `min_height` / `min_width`), or accept an explicit `height` / `width` with an off-axis overflow assertion.
+On the cross axis, `HSpread` and `VSpread` mirror `HStack` and `VStack`: they align children with `align`, shrink-wrap by default (with optional `min_height` / `min_width`), or accept an explicit `height` / `width` with an off-axis overflow assertion. When you want children stretched across the cross axis as well—such as a full-height sidebar with top navigation and a bottom-pinned footer, or a fixed-height toolbar—use **`VSpreadStretch`** or **`HSpreadStretch`** (requiring both `width` and `height`).
 
 ```dt render
 \use std:Align
@@ -495,6 +495,60 @@ Below, the same three items are placed in `HSpread` and `HThreeSlots` over a fai
 }
 ```
 
+### Equal Splits: `HSplit`, `VSplit`, `HSplitStretch`, `VSplitStretch`
+
+Unlike `HStack` (where children supply their own widths), **`HSplit`** divides its required `width` into equal tracks separated by `gap` and **pushes the computed column width down** to every child—handy for metric strips, feature columns, and side-by-side wrapping text. **`VSplit`** is the vertical counterpart, dividing `height` into equal-height rows.
+
+On the cross axis, `HSplit` and `VSplit` align children with `align` (shrink-wrapping by default with optional `min_height`/`min_width`, or accepting an explicit `height`/`width`). When you want every cell stretched on *both* axes—like an equal-width tab bar or uniform tile row—use **`HSplitStretch`** or **`VSplitStretch`**, which require both `width` and `height`. All four assert that `gap` fits inside the container and that no child overrides its size beyond its track.
+
+```dt render
+\use std:layout/VStackStretch
+\use std:layout/HSplit
+\use std:layout/HSplitStretch
+\use std:layout/ZStack
+\use std:layout/Center
+\use std:layout/Pad
+
+\env font = \Font(family: "Arial", size: 9pt, color: #334155);
+
+\Component MetricCard(x: Distance, y: Distance, width: Distance, value: String, label: String, env font: Font) {
+    \alias height = root.height;
+    \let root = \ZStack(x, y, width) {
+        \Rect(height: parent.height, color: #f8fafc, border_color: #cbd5e1, border_width: 1px, radius: 6px)
+        \Pad(padding: 8px) {
+            \VStackStretch(gap: 3px) {
+                \Text(font: \Font(family: "Arial", size: 12pt, weight: 700, color: #0f172a)) { \(value) }
+                \Text { \(label) }
+            }
+        }
+    }
+}
+
+\Component Tab(x: Distance, y: Distance, width: Distance, height: Distance, label: String, active: Boolean) {
+    \env font = \Font(family: "Arial", size: 9pt, weight: 700, color: active ? #ffffff : #334155);
+    \ZStack(x, y, width, height) {
+        \Rect(color: active ? #2563eb : #e2e8f0, radius: 5px)
+        \Center { \Text { \(label) } }
+    }
+}
+
+\VStackStretch(x: 0, y: 0, width: 340px, gap: 10px) {
+    // HSplit: equal column widths pushed down; each card sizes its own height
+    \HSplit(gap: 10px) {
+        \MetricCard(value: "142", label: "Profile views")
+        \MetricCard(value: "38", label: "Post impressions this week")
+        \MetricCard(value: "24", label: "Search appearances")
+    }
+
+    // HSplitStretch: equal column widths AND full 30px height pushed to every tab
+    \HSplitStretch(height: 30px, gap: 6px) {
+        \Tab(label: "Overview", active: true)
+        \Tab(label: "Activity", active: false)
+        \Tab(label: "Settings", active: false)
+    }
+}
+```
+
 ### Padding: `Pad`, `PadIn`, `PadOut`
 
 All three padding containers wrap a single child, accept cascading uniform (`padding`), per-axis (`padding_x`, `padding_y`), and per-side (`padding_left`, `padding_right`, `padding_top`, `padding_bottom`) padding with partial overrides (e.g. `padding: 12px, padding_top: 24px`), and differ only in which way size flows (`Pad` and `PadIn` also assert that padding does not exceed their given bounds):
@@ -617,7 +671,7 @@ Alignment values live in `std:Align`:
 }
 ```
 
-`VStack`, `VSpread`, and `VThreeSlots` use `Left`/`Center`/`Right`; `HStack`, `HSpread`, and `HThreeSlots` use `Top`/`Center`/`Bottom`; and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
+`VStack`, `VSpread`, `VThreeSlots`, and `VSplit` use `Left`/`Center`/`Right`; `HStack`, `HSpread`, `HThreeSlots`, and `HSplit` use `Top`/`Center`/`Bottom`; and `\ParagraphStyle` uses `Left`/`Center`/`Right`/`Justify`/`JustifyAll`.
 
 For centering a child inside available space, `std:layout` provides three containers:
 
@@ -764,10 +818,12 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`HStack`** | Any | Bottom-up *(or explicit)* | Bottom-up *(`min_height`)* or explicit | Button bars, inline badges, side-by-side cards |
 | **`VStackStretch`** | Any | **Top-down** (pushed to children) | Bottom-up *(or fixed)* | Document columns, cards, form sections |
 | **`HStackStretch`** | Any | Bottom-up *(or fixed)* | **Top-down** (pushed to children) | Toolbars, metadata rows with `VDivider` |
-| **`HSpread`** | Any | **Top-down** (required) | Bottom-up *(`min_height`)* or explicit | Navbars, card headers/footers, evenly spaced toolbars |
-| **`VSpread`** | Any | Bottom-up *(`min_width`)* or explicit | **Top-down** (required) | Sidebars with top nav + bottom footer, pinned card sections |
+| **`HSpread`** / **`HSpreadStretch`** | Any | **Top-down** (required) | Bottom-up / explicit *(pushed in Stretch)* | Navbars, card headers/footers, evenly spaced toolbars |
+| **`VSpread`** / **`VSpreadStretch`** | Any | Bottom-up / explicit *(pushed in Stretch)* | **Top-down** (required) | Sidebars with top nav + bottom footer, pinned card sections |
 | **`HThreeSlots`** | `3` | **Top-down** (required) | Bottom-up *(`min_height`)* or explicit | App bars and running headers with a dead-center title |
 | **`VThreeSlots`** | `3` | Bottom-up *(`min_width`)* or explicit | **Top-down** (required) | Vertical panels with pinned top, dead-center middle, and bottom |
+| **`HSplit`** / **`HSplitStretch`** | Any | **Top-down** (equal tracks pushed) | Bottom-up / explicit *(pushed in Stretch)* | Metric strips, multi-column cards, equal-width tab bars |
+| **`VSplit`** / **`VSplitStretch`** | Any | Bottom-up / explicit *(pushed in Stretch)* | **Top-down** (equal tracks pushed) | Equal-height vertical bands and split panels |
 | **`Pad`** | `1` | **Top-down** (inset) | **Bottom-up** (+ padding) | Standard width-down, height-up page/card padding |
 | **`PadIn`** | `1` | **Top-down** (on padded axes) | **Top-down** (on padded axes) | Padding inside a fixed-size box or margins |
 | **`PadOut`** | `1` | **Bottom-up** (on padded axes) | **Bottom-up** (on padded axes) | Padding around intrinsic badges, pills, or fixed boxes |
@@ -780,7 +836,7 @@ Layout cycles happen when a container tries to size itself from a child while th
 | **`HDivider`** / **`VDivider`** | `0` | Top-down (pushed or explicit) | Top-down (pushed or explicit) | Hairline rules between stack items |
 | **`Spacer`** | `0` | Explicit (or `0px`) | Explicit (or `0px`) | Extra space inside stacks |
 
-> **Rule of thumb:** All `std:layout` containers require `x` and `y`—injected automatically by enclosing layout containers, and passed explicitly (e.g. `x: 0, y: 0`) on the root element. In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`HSpread`**, **`HCenter`**, and **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), pass explicit sizes to top-down children (`\HSpread(width: ...)`, `\HDivider(width: ...)`, `\VDivider(height: ...)`, `\HCenter(width: ...)`) or use **`PadOut`** / **`VCenter`**.
+> **Rule of thumb:** All `std:layout` containers require `x` and `y`—injected automatically by enclosing layout containers, and passed explicitly (e.g. `x: 0, y: 0`) on the root element. In a standard **width-down, height-up** column (`VStackStretch`), use **`Pad`**, **`MaxWidth`**, **`HSpread`**, **`HSplit`**, **`HCenter`**, and **`HDivider`**. Inside a **bottom-up** container (`VStack` or `HStack`), pass explicit sizes to top-down children (`\HSpread(width: ...)`, `\HSplit(width: ...)`, `\HDivider(width: ...)`, `\VDivider(height: ...)`, `\HCenter(width: ...)`) or use **`PadOut`** / **`VCenter`**.
 
 ---
 

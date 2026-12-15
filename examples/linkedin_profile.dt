@@ -21,6 +21,7 @@
 \use { ease_out } from std:Easing
 \use std:layout/HStack
 \use std:layout/HSpread
+\use std:layout/HSplit
 \use std:layout/VStack
 \use std:layout/VStackStretch
 \use std:layout/ZStack
@@ -838,11 +839,10 @@
                 }
             },
             ViewportTier.Tablet | ViewportTier.CompactDesktop | ViewportTier.Desktop => {
-                \let col_w = (self.width - 32px) / 3;
-                \HStack(gap: 16px, align: Align.Top) {
-                    \AnalyticsMetric(width: col_w, title: "142 profile views", subtitle: "Discover who's viewed your profile.")
-                    \AnalyticsMetric(width: col_w, title: "38 post impressions", subtitle: "Check out who's engaging with your posts.")
-                    \AnalyticsMetric(width: col_w, title: "24 search appearances", subtitle: "See how often you appear in search results.")
+                \HSplit(gap: 16px, align: Align.Top) {
+                    \AnalyticsMetric(title: "142 profile views", subtitle: "Discover who's viewed your profile.")
+                    \AnalyticsMetric(title: "38 post impressions", subtitle: "Check out who's engaging with your posts.")
+                    \AnalyticsMetric(title: "24 search appearances", subtitle: "See how often you appear in search results.")
                 }
             },
         }

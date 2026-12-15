@@ -709,8 +709,9 @@
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#shared-theme-files" data-target="shared-theme-files">Shared Theme Files</a></li>
       <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#standard-layout-library-stdlayout" data-target="standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#stacks-vstack-hstack-vstackstretch-hstackstretch" data-target="stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
-      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spreading-space-hspread-vspread-spread" data-target="spreading-space-hspread-vspread-spread">Spreading Space: HSpread, VSpread, Spread</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#spreading-space-hspread-vspread-hspreadstretch-vspreadstretch-spread" data-target="spreading-space-hspread-vspread-hspreadstretch-vspreadstretch-spread">Spreading Space: HSpread, VSpread, HSpreadStretch, VSpreadStretch, Spread</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#three-slot-bars-hthreeslots-vthreeslots" data-target="three-slot-bars-hthreeslots-vthreeslots">Three-Slot Bars: HThreeSlots, VThreeSlots</a></li>
+      <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#equal-splits-hsplit-vsplit-hsplitstretch-vsplitstretch" data-target="equal-splits-hsplit-vsplit-hsplitstretch-vsplitstretch">Equal Splits: HSplit, VSplit, HSplitStretch, VSplitStretch</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#padding-pad-padin-padout" data-target="padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#layering-zstack" data-target="layering-zstack">Layering: ZStack</a></li>
       <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--centering-center-hcenter-vcenter-align" data-target="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
@@ -737,8 +738,9 @@
     <li class="dt-inline-toc-depth-1"><a href="#shared-theme-files">Shared Theme Files</a></li>
     <li class="dt-inline-toc-depth-0"><a href="#standard-layout-library-stdlayout">Standard Layout Library (std:layout)</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#stacks-vstack-hstack-vstackstretch-hstackstretch">Stacks: VStack, HStack, VStackStretch, HStackStretch</a></li>
-    <li class="dt-inline-toc-depth-1"><a href="#spreading-space-hspread-vspread-spread">Spreading Space: HSpread, VSpread, Spread</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#spreading-space-hspread-vspread-hspreadstretch-vspreadstretch-spread">Spreading Space: HSpread, VSpread, HSpreadStretch, VSpreadStretch, Spread</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#three-slot-bars-hthreeslots-vthreeslots">Three-Slot Bars: HThreeSlots, VThreeSlots</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#equal-splits-hsplit-vsplit-hsplitstretch-vsplitstretch">Equal Splits: HSplit, VSplit, HSplitStretch, VSplitStretch</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#padding-pad-padin-padout">Padding: Pad, PadIn, PadOut</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#layering-zstack">Layering: ZStack</a></li>
     <li class="dt-inline-toc-depth-1"><a href="#alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: Center, HCenter, VCenter, Align</a></li>
@@ -1056,7 +1058,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_5.png" alt="Example 5" width="310" height="124"></figure>
 <p>Inside <code>\VStackStretch</code>, the <code>\Chip</code> elements don't specify a <code>width</code>—they receive <code>140px</code> automatically from <code>\VStackStretch</code>.</p>
-<h3 id="spreading-space-hspread-vspread-spread">Spreading Space: <code>HSpread</code>, <code>VSpread</code>, <code>Spread</code><a class="dt-anchor" href="#spreading-space-hspread-vspread-spread" aria-label="Link to section">#</a></h3>
+<h3 id="spreading-space-hspread-vspread-hspreadstretch-vspreadstretch-spread">Spreading Space: <code>HSpread</code>, <code>VSpread</code>, <code>HSpreadStretch</code>, <code>VSpreadStretch</code>, <code>Spread</code><a class="dt-anchor" href="#spreading-space-hspread-vspread-hspreadstretch-vspreadstretch-spread" aria-label="Link to section">#</a></h3>
 <p>While stacks pack children tightly with a fixed <code>gap</code>, <strong><code>HSpread</code></strong> and <strong><code>VSpread</code></strong> distribute leftover space across a <strong>required</strong> major-axis length (<code>width</code> for <code>HSpread</code>, <code>height</code> for <code>VSpread</code>—passed explicitly or inherited from a parent like <code>VStackStretch</code> or <code>Card</code>).</p>
 <p>Instead of <code>gap</code>, both accept an optional <strong><code>min_gap</code></strong> (default <code>0</code>) enforced by <code>\assert</code>, guaranteeing that items never crowd closer than <code>min_gap</code>. The <code>mode</code> parameter takes a <code>Spread</code> enum from <code>std:layout/Spread</code>:</p>
 <ul>
@@ -1064,7 +1066,7 @@ material = { path = &quot;../material&quot; }</code></pre>
   <li><strong><code>Spread.Evenly</code></strong>: puts equal space between items and on both outer edges.</li>
   <li><strong><code>Spread.Around</code></strong>: puts equal half-gaps on the outer edges and full gaps between items.</li>
 </ul>
-<p>On the cross axis, <code>HSpread</code> and <code>VSpread</code> mirror <code>HStack</code> and <code>VStack</code>: they align children with <code>align</code>, shrink-wrap by default (with optional <code>min_height</code> / <code>min_width</code>), or accept an explicit <code>height</code> / <code>width</code> with an off-axis overflow assertion.</p>
+<p>On the cross axis, <code>HSpread</code> and <code>VSpread</code> mirror <code>HStack</code> and <code>VStack</code>: they align children with <code>align</code>, shrink-wrap by default (with optional <code>min_height</code> / <code>min_width</code>), or accept an explicit <code>height</code> / <code>width</code> with an off-axis overflow assertion. When you want children stretched across the cross axis as well—such as a full-height sidebar with top navigation and a bottom-pinned footer, or a fixed-height toolbar—use <strong><code>VSpreadStretch</code></strong> or <strong><code>HSpreadStretch</code></strong> (requiring both <code>width</code> and <code>height</code>).</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
   <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
@@ -1208,6 +1210,58 @@ material = { path = &quot;../material&quot; }</code></pre>
 }</code></pre>
 </div>
 <figure class="dt-figure"><img src="images/modules_and_components/example_7.png" alt="Example 7" width="396" height="154"></figure>
+<h3 id="equal-splits-hsplit-vsplit-hsplitstretch-vsplitstretch">Equal Splits: <code>HSplit</code>, <code>VSplit</code>, <code>HSplitStretch</code>, <code>VSplitStretch</code><a class="dt-anchor" href="#equal-splits-hsplit-vsplit-hsplitstretch-vsplitstretch" aria-label="Link to section">#</a></h3>
+<p>Unlike <code>HStack</code> (where children supply their own widths), <strong><code>HSplit</code></strong> divides its required <code>width</code> into equal tracks separated by <code>gap</code> and <strong>pushes the computed column width down</strong> to every child—handy for metric strips, feature columns, and side-by-side wrapping text. <strong><code>VSplit</code></strong> is the vertical counterpart, dividing <code>height</code> into equal-height rows.</p>
+<p>On the cross axis, <code>HSplit</code> and <code>VSplit</code> align children with <code>align</code> (shrink-wrapping by default with optional <code>min_height</code>/<code>min_width</code>, or accepting an explicit <code>height</code>/<code>width</code>). When you want every cell stretched on <em>both</em> axes—like an equal-width tab bar or uniform tile row—use <strong><code>HSplitStretch</code></strong> or <strong><code>VSplitStretch</code></strong>, which require both <code>width</code> and <code>height</code>. All four assert that <code>gap</code> fits inside the container and that no child overrides its size beyond its track.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HSplit
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HSplitStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Center
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
+
+<span class="tok-keyword">\Component</span> MetricCard(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">value</span>: <span class="tok-type">String</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> height = root.height;
+    <span class="tok-keyword">\let</span> root = <span class="tok-component">\ZStack</span>(x, y, width) {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">8px</span>) {
+            <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">3px</span>) {
+                <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) { \(value) }
+                <span class="tok-component">\Text</span> { \(label) }
+            }
+        }
+    }
+}
+
+<span class="tok-keyword">\Component</span> Tab(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">width</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">height</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-prop">active</span>: <span class="tok-type">Boolean</span>) {
+    <span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: active ? <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span> : <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
+    <span class="tok-component">\ZStack</span>(x, y, width, height) {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">color</span>: active ? <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span> : <span class="tok-color"><span class="tok-swatch" style="background:#e2e8f0"></span>#e2e8f0</span>, <span class="tok-prop">radius</span>: <span class="tok-number">5px</span>)
+        <span class="tok-component">\Center</span> { <span class="tok-component">\Text</span> { \(label) } }
+    }
+}
+
+<span class="tok-component">\VStackStretch</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">340px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+    <span class="tok-comment">// HSplit: equal column widths pushed down; each card sizes its own height</span>
+    <span class="tok-component">\HSplit</span>(<span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+        <span class="tok-component">\MetricCard</span>(<span class="tok-prop">value</span>: <span class="tok-string">&quot;142&quot;</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Profile views&quot;</span>)
+        <span class="tok-component">\MetricCard</span>(<span class="tok-prop">value</span>: <span class="tok-string">&quot;38&quot;</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Post impressions this week&quot;</span>)
+        <span class="tok-component">\MetricCard</span>(<span class="tok-prop">value</span>: <span class="tok-string">&quot;24&quot;</span>, <span class="tok-prop">label</span>: <span class="tok-string">&quot;Search appearances&quot;</span>)
+    }
+
+    <span class="tok-comment">// HSplitStretch: equal column widths AND full 30px height pushed to every tab</span>
+    <span class="tok-component">\HSplitStretch</span>(<span class="tok-prop">height</span>: <span class="tok-number">30px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
+        <span class="tok-component">\Tab</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Overview&quot;</span>, <span class="tok-prop">active</span>: <span class="tok-keyword">true</span>)
+        <span class="tok-component">\Tab</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Activity&quot;</span>, <span class="tok-prop">active</span>: <span class="tok-keyword">false</span>)
+        <span class="tok-component">\Tab</span>(<span class="tok-prop">label</span>: <span class="tok-string">&quot;Settings&quot;</span>, <span class="tok-prop">active</span>: <span class="tok-keyword">false</span>)
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/modules_and_components/example_8.png" alt="Example 8" width="376" height="130"></figure>
 <h3 id="padding-pad-padin-padout">Padding: <code>Pad</code>, <code>PadIn</code>, <code>PadOut</code><a class="dt-anchor" href="#padding-pad-padin-padout" aria-label="Link to section">#</a></h3>
 <p>All three padding containers wrap a single child, accept cascading uniform (<code>padding</code>), per-axis (<code>padding_x</code>, <code>padding_y</code>), and per-side (<code>padding_left</code>, <code>padding_right</code>, <code>padding_top</code>, <code>padding_bottom</code>) padding with partial overrides (e.g. <code>padding: 12px, padding_top: 24px</code>), and differ only in which way size flows (<code>Pad</code> and <code>PadIn</code> also assert that padding does not exceed their given bounds):</p>
 <ul>
@@ -1261,7 +1315,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_8.png" alt="Example 8" width="402" height="100"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_9.png" alt="Example 9" width="402" height="100"></figure>
 <h3 id="layering-zstack">Layering: <code>ZStack</code><a class="dt-anchor" href="#layering-zstack" aria-label="Link to section">#</a></h3>
 <p><strong><code>ZStack</code></strong> stacks children back-to-front in source order (painter's order), without manual <code>z:</code> indices. It has four pass-through overloads covering every combination of top-down and bottom-up sizing:</p>
 <ul>
@@ -1316,7 +1370,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_9.png" alt="Example 9" width="362" height="116"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_10.png" alt="Example 10" width="362" height="116"></figure>
 <h3 id="alignment--centering-center-hcenter-vcenter-align">Alignment &amp; Centering: <code>Center</code>, <code>HCenter</code>, <code>VCenter</code>, <code>Align</code><a class="dt-anchor" href="#alignment--centering-center-hcenter-vcenter-align" aria-label="Link to section">#</a></h3>
 <p>Alignment values live in <code>std:Align</code>:</p>
 <div class="dt-code-block">
@@ -1327,7 +1381,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     Top, Bottom, Stretch,
 }</code></pre>
 </div>
-<p><code>VStack</code>, <code>VSpread</code>, and <code>VThreeSlots</code> use <code>Left</code>/<code>Center</code>/<code>Right</code>; <code>HStack</code>, <code>HSpread</code>, and <code>HThreeSlots</code> use <code>Top</code>/<code>Center</code>/<code>Bottom</code>; and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
+<p><code>VStack</code>, <code>VSpread</code>, <code>VThreeSlots</code>, and <code>VSplit</code> use <code>Left</code>/<code>Center</code>/<code>Right</code>; <code>HStack</code>, <code>HSpread</code>, <code>HThreeSlots</code>, and <code>HSplit</code> use <code>Top</code>/<code>Center</code>/<code>Bottom</code>; and <code>\ParagraphStyle</code> uses <code>Left</code>/<code>Center</code>/<code>Right</code>/<code>Justify</code>/<code>JustifyAll</code>.</p>
 <p>For centering a child inside available space, <code>std:layout</code> provides three containers:</p>
 <ul>
   <li><strong><code>Center</code></strong> centers a single child both horizontally and vertically within its given <code>(x, y, width, height)</code> bounds, asserting that the child fits inside.</li>
@@ -1376,7 +1430,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_10.png" alt="Example 10" width="316" height="113"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_11.png" alt="Example 11" width="316" height="113"></figure>
 <h3 id="responsive-bounds-maxwidth-and-maxheight">Responsive Bounds: <code>MaxWidth</code> and <code>MaxHeight</code><a class="dt-anchor" href="#responsive-bounds-maxwidth-and-maxheight" aria-label="Link to section">#</a></h3>
 <p>On wide screens, you usually don't want a page column or navbar stretching edge-to-edge. <strong><code>MaxWidth</code></strong> clamps its incoming <code>width</code> to <code>min(width, max_width)</code>, centers its single child horizontally by default (or aligns it with <code>Align.Left</code> / <code>Align.Right</code>), and passes that clamped width down. Wrap it inside <code>\Pad</code> for side gutters—on narrow viewports the child fills the available space, and on wide viewports it caps out and stays centered.</p>
 <p><strong><code>MaxHeight</code></strong> is the vertical counterpart, clamping <code>height</code> to <code>min(height, max_height)</code> and centering vertically by default. Both accept either an intrinsic cross axis (<code>MaxWidth</code> breaks cleanly across pages) or an explicit pass-through cross axis.</p>
@@ -1421,7 +1475,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_11.png" alt="Example 11" width="376" height="180"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_12.png" alt="Example 12" width="376" height="180"></figure>
 <h3 id="spacing--dividers-spacer-hdivider-vdivider">Spacing &amp; Dividers: <code>Spacer</code>, <code>HDivider</code>, <code>VDivider</code><a class="dt-anchor" href="#spacing--dividers-spacer-hdivider-vdivider" aria-label="Link to section">#</a></h3>
 <p>When a uniform <code>gap</code> isn't enough—for extra breathing room or a dividing line—use <code>Spacer</code>, <code>HDivider</code>, and <code>VDivider</code>:</p>
 <ul>
@@ -1461,7 +1515,7 @@ material = { path = &quot;../material&quot; }</code></pre>
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/modules_and_components/example_12.png" alt="Example 12" width="296" height="144"></figure>
+<figure class="dt-figure"><img src="images/modules_and_components/example_13.png" alt="Example 13" width="296" height="144"></figure>
 <h3 id="quick-reference-choosing-by-size-direction">Quick Reference: Choosing by Size Direction<a class="dt-anchor" href="#quick-reference-choosing-by-size-direction" aria-label="Link to section">#</a></h3>
 <p>Layout cycles happen when a container tries to size itself from a child while that child tries to size itself from the container along the same axis. Use this cheat sheet to match a container with its parent and children:</p>
 <div class="dt-table-wrap"><table>
@@ -1473,10 +1527,12 @@ material = { path = &quot;../material&quot; }</code></pre>
 <tr><td style="text-align:left"><strong><code>HStack</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(or explicit)</em></td><td style="text-align:left">Bottom-up <em>(<code>min_height</code>)</em> or explicit</td><td style="text-align:left">Button bars, inline badges, side-by-side cards</td></tr>
 <tr><td style="text-align:left"><strong><code>VStackStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Bottom-up <em>(or fixed)</em></td><td style="text-align:left">Document columns, cards, form sections</td></tr>
 <tr><td style="text-align:left"><strong><code>HStackStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(or fixed)</em></td><td style="text-align:left"><strong>Top-down</strong> (pushed to children)</td><td style="text-align:left">Toolbars, metadata rows with <code>VDivider</code></td></tr>
-<tr><td style="text-align:left"><strong><code>HSpread</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Bottom-up <em>(<code>min_height</code>)</em> or explicit</td><td style="text-align:left">Navbars, card headers/footers, evenly spaced toolbars</td></tr>
-<tr><td style="text-align:left"><strong><code>VSpread</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up <em>(<code>min_width</code>)</em> or explicit</td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Sidebars with top nav + bottom footer, pinned card sections</td></tr>
+<tr><td style="text-align:left"><strong><code>HSpread</code></strong> / <strong><code>HSpreadStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Bottom-up / explicit <em>(pushed in Stretch)</em></td><td style="text-align:left">Navbars, card headers/footers, evenly spaced toolbars</td></tr>
+<tr><td style="text-align:left"><strong><code>VSpread</code></strong> / <strong><code>VSpreadStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up / explicit <em>(pushed in Stretch)</em></td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Sidebars with top nav + bottom footer, pinned card sections</td></tr>
 <tr><td style="text-align:left"><strong><code>HThreeSlots</code></strong></td><td style="text-align:center"><code>3</code></td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Bottom-up <em>(<code>min_height</code>)</em> or explicit</td><td style="text-align:left">App bars and running headers with a dead-center title</td></tr>
 <tr><td style="text-align:left"><strong><code>VThreeSlots</code></strong></td><td style="text-align:center"><code>3</code></td><td style="text-align:left">Bottom-up <em>(<code>min_width</code>)</em> or explicit</td><td style="text-align:left"><strong>Top-down</strong> (required)</td><td style="text-align:left">Vertical panels with pinned top, dead-center middle, and bottom</td></tr>
+<tr><td style="text-align:left"><strong><code>HSplit</code></strong> / <strong><code>HSplitStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left"><strong>Top-down</strong> (equal tracks pushed)</td><td style="text-align:left">Bottom-up / explicit <em>(pushed in Stretch)</em></td><td style="text-align:left">Metric strips, multi-column cards, equal-width tab bars</td></tr>
+<tr><td style="text-align:left"><strong><code>VSplit</code></strong> / <strong><code>VSplitStretch</code></strong></td><td style="text-align:center">Any</td><td style="text-align:left">Bottom-up / explicit <em>(pushed in Stretch)</em></td><td style="text-align:left"><strong>Top-down</strong> (equal tracks pushed)</td><td style="text-align:left">Equal-height vertical bands and split panels</td></tr>
 <tr><td style="text-align:left"><strong><code>Pad</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (inset)</td><td style="text-align:left"><strong>Bottom-up</strong> (+ padding)</td><td style="text-align:left">Standard width-down, height-up page/card padding</td></tr>
 <tr><td style="text-align:left"><strong><code>PadIn</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left"><strong>Top-down</strong> (on padded axes)</td><td style="text-align:left">Padding inside a fixed-size box or margins</td></tr>
 <tr><td style="text-align:left"><strong><code>PadOut</code></strong></td><td style="text-align:center"><code>1</code></td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left"><strong>Bottom-up</strong> (on padded axes)</td><td style="text-align:left">Padding around intrinsic badges, pills, or fixed boxes</td></tr>
@@ -1491,7 +1547,7 @@ material = { path = &quot;../material&quot; }</code></pre>
 </tbody>
 </table></div>
 <blockquote>
-<p><strong>Rule of thumb:</strong> All <code>std:layout</code> containers require <code>x</code> and <code>y</code>—injected automatically by enclosing layout containers, and passed explicitly (e.g. <code>x: 0, y: 0</code>) on the root element. In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), use <strong><code>Pad</code></strong>, <strong><code>HSpread</code></strong>, <strong><code>HCenter</code></strong>, and <strong><code>HDivider</code></strong>. Inside a <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), pass explicit sizes to top-down children (<code>\HSpread(width: ...)</code>, <code>\HDivider(width: ...)</code>, <code>\VDivider(height: ...)</code>, <code>\HCenter(width: ...)</code>) or use <strong><code>PadOut</code></strong> / <strong><code>VCenter</code></strong>.</p>
+<p><strong>Rule of thumb:</strong> All <code>std:layout</code> containers require <code>x</code> and <code>y</code>—injected automatically by enclosing layout containers, and passed explicitly (e.g. <code>x: 0, y: 0</code>) on the root element. In a standard <strong>width-down, height-up</strong> column (<code>VStackStretch</code>), use <strong><code>Pad</code></strong>, <strong><code>MaxWidth</code></strong>, <strong><code>HSpread</code></strong>, <strong><code>HSplit</code></strong>, <strong><code>HCenter</code></strong>, and <strong><code>HDivider</code></strong>. Inside a <strong>bottom-up</strong> container (<code>VStack</code> or <code>HStack</code>), pass explicit sizes to top-down children (<code>\HSpread(width: ...)</code>, <code>\HSplit(width: ...)</code>, <code>\HDivider(width: ...)</code>, <code>\VDivider(height: ...)</code>, <code>\HCenter(width: ...)</code>) or use <strong><code>PadOut</code></strong> / <strong><code>VCenter</code></strong>.</p>
 </blockquote>
 <hr>
 <p>With packages, modules, overloading, style bundles, and <code>std:layout</code> in hand, you have the building blocks for structured, reusable layouts. Next, we'll look at DirectedType's visual primitives—<code>\Window</code>, painter's order (<code>z</code>), <code>\Rect</code>, <code>\Line</code>, <code>\Image</code>, <code>\Shadow</code>, <code>\Clip</code>, and <code>ScrollView</code>.</p>
