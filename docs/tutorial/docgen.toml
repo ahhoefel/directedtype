@@ -11,6 +11,7 @@ pages = [
   "inline_components.dt.md",
   "expressions_as_properties.dt.md",
   "structural_match.dt.md",
+  "timers_and_transitions.dt.md",
 ]
 
 [[sections]]
