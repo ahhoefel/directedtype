@@ -12,6 +12,7 @@ pages = [
   "expressions_as_properties.dt.md",
   "structural_match.dt.md",
   "timers_and_transitions.dt.md",
+  "reactive_state_and_companions.dt.md",
 ]
 
 [[sections]]
