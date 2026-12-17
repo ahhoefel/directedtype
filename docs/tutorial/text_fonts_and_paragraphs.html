@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Text, Fonts &amp; Paragraph Layout — DirectedType Tutorial</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --surface: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --code-bg: #f8fafc;
+      --code-header-bg: #f1f5f9;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-text: #0f172a;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-header: #fee2e2;
+      --error-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+      --tok-keyword: #7c3aed;
+      --tok-component: #0369a1;
+      --tok-type: #0f766e;
+      --tok-prop: #1d4ed8;
+      --tok-fn: #b45309;
+      --tok-string: #15803d;
+      --tok-number: #c2410c;
+      --tok-color: #be185d;
+      --tok-comment: #64748b;
+      --sidebar-width: 272px;
+      --topbar-height: 54px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --bg-subtle: #0f172a;
+        --surface: #1e293b;
+        --text: #e2e8f0;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --code-bg: #0f172a;
+        --code-header-bg: #162033;
+        --inline-code-bg: #1e293b;
+        --inline-code-text: #e2e8f0;
+        --error-bg: rgba(127, 29, 29, 0.25);
+        --error-border: #7f1d1d;
+        --error-header: rgba(127, 29, 29, 0.45);
+        --error-text: #fecaca;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+        --tok-keyword: #c4b5fd;
+        --tok-component: #7dd3fc;
+        --tok-type: #5eead4;
+        --tok-prop: #93c5fd;
+        --tok-fn: #fcd34d;
+        --tok-string: #86efac;
+        --tok-number: #fdba74;
+        --tok-color: #f9a8d4;
+        --tok-comment: #64748b;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --code-bg: #0f172a;
+      --code-header-bg: #162033;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #e2e8f0;
+      --error-bg: rgba(127, 29, 29, 0.25);
+      --error-border: #7f1d1d;
+      --error-header: rgba(127, 29, 29, 0.45);
+      --error-text: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --tok-keyword: #c4b5fd;
+      --tok-component: #7dd3fc;
+      --tok-type: #5eead4;
+      --tok-prop: #93c5fd;
+      --tok-fn: #fcd34d;
+      --tok-string: #86efac;
+      --tok-number: #fdba74;
+      --tok-color: #f9a8d4;
+      --tok-comment: #64748b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    /* Top bar */
+    .dt-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--topbar-height);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-topbar-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dt-topbar-title {
+      font-weight: 650;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+      margin-right: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dt-menu-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .dt-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-theme-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Page layout */
+    .dt-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: grid;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .dt-layout.has-sidebar {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .dt-layout.no-sidebar {
+      grid-template-columns: minmax(0, 800px);
+      justify-content: center;
+    }
+
+    /* Floating sticky sidebar */
+    .dt-sidebar {
+      position: sticky;
+      top: calc(var(--topbar-height) + 24px);
+      max-height: calc(100vh - var(--topbar-height) - 48px);
+      overflow-y: auto;
+      padding: 16px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .dt-sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    .dt-sidebar-header {
+      padding: 0 8px 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-sidebar-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .dt-sidebar-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    /* Topbar site/chapter breadcrumb */
+    .dt-topbar-crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .dt-topbar-site {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .dt-topbar-site:hover {
+      color: var(--accent);
+    }
+
+    .dt-topbar-sep {
+      color: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Collapsible chapter switcher at the top of the left sidebar */
+    .dt-chapter-switcher {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-chapter-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-chapter-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .dt-chapter-summary:hover {
+      border-color: var(--accent);
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-summary {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-chapter-summary-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dt-chapter-summary .dt-sidebar-title {
+      line-height: 1.3;
+    }
+
+    .dt-chapter-chevron {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.15s;
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .dt-chapter-menu {
+      margin-top: 8px;
+      padding: 4px 2px 2px;
+    }
+
+    .dt-chapter-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 8px 8px 4px;
+    }
+
+    .dt-chapter-section-title:first-child {
+      padding-top: 2px;
+    }
+
+    .dt-chapter-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-chapter-item {
+      margin: 2px 0;
+    }
+
+    .dt-chapter-link {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 7px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-chapter-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-chapter-link.is-current {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .dt-toc-eyebrow {
+      padding: 0 10px 6px;
+    }
+
+    /* Previous / Next chapter footer */
+    .dt-pager {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .dt-pager-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-pager-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-pager-next {
+      text-align: right;
+    }
+
+    .dt-pager-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .dt-pager-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .dt-pager-card:hover .dt-pager-title {
+      color: var(--accent);
+    }
+
+    @media (max-width: 640px) {
+      .dt-pager {
+        grid-template-columns: 1fr;
+      }
+      .dt-topbar-site,
+      .dt-topbar-sep {
+        display: none;
+      }
+    }
+
+    .dt-toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-toc-item {
+      margin: 2px 0;
+    }
+
+    .dt-toc-link {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border-left: 2px solid transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.4;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dt-toc-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-toc-link.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dt-toc-depth-0 .dt-toc-link {
+      font-weight: 550;
+      margin-top: 6px;
+    }
+
+    .dt-toc-depth-0:first-child .dt-toc-link {
+      margin-top: 0;
+    }
+
+    .dt-toc-depth-1 .dt-toc-link {
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .dt-toc-depth-2 .dt-toc-link {
+      padding-left: 32px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .dt-toc-depth-3 .dt-toc-link {
+      padding-left: 42px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Inline TOC (when <!-- toc --> is used) */
+    .dt-inline-toc {
+      margin: 24px 0 32px;
+      padding: 18px 22px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .dt-inline-toc-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .dt-inline-toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-inline-toc li {
+      margin: 4px 0;
+    }
+
+    .dt-inline-toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14.5px;
+    }
+
+    .dt-inline-toc a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .dt-inline-toc-depth-1 { padding-left: 16px; }
+    .dt-inline-toc-depth-2 { padding-left: 32px; }
+    .dt-inline-toc-depth-3 { padding-left: 48px; }
+
+    /* Article typography */
+    .dt-content {
+      min-width: 0;
+    }
+
+    .dt-article {
+      max-width: 780px;
+    }
+
+    .dt-article h1,
+    .dt-article h2,
+    .dt-article h3,
+    .dt-article h4,
+    .dt-article h5,
+    .dt-article h6 {
+      scroll-margin-top: calc(var(--topbar-height) + 24px);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      position: relative;
+    }
+
+    .dt-article h1 {
+      font-size: 2.25rem;
+      font-weight: 750;
+      margin: 0 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin: 48px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h3 {
+      font-size: 1.28rem;
+      font-weight: 650;
+      margin: 34px 0 12px;
+    }
+
+    .dt-article h4 {
+      font-size: 1.08rem;
+      font-weight: 650;
+      margin: 26px 0 10px;
+    }
+
+    .dt-anchor {
+      margin-left: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+
+    .dt-article h2:hover .dt-anchor,
+    .dt-article h3:hover .dt-anchor,
+    .dt-article h4:hover .dt-anchor,
+    .dt-anchor:focus {
+      opacity: 1;
+    }
+
+    .dt-anchor:hover {
+      color: var(--accent);
+    }
+
+    .dt-article p {
+      margin: 0 0 16px;
+    }
+
+    .dt-article a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+
+    .dt-article ul,
+    .dt-article ol {
+      margin: 0 0 18px;
+      padding-left: 24px;
+    }
+
+    .dt-article li {
+      margin: 6px 0;
+    }
+
+    .dt-article hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 32px 0;
+    }
+
+    .dt-article blockquote {
+      margin: 20px 0;
+      padding: 12px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-secondary);
+    }
+
+    .dt-article blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Inline code */
+    .dt-article :not(pre) > code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.875em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      border: 1px solid var(--border);
+    }
+
+    /* Code blocks */
+    .dt-code-block {
+      margin: 18px 0 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--code-header-bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dt-code-lang {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 11px;
+    }
+
+    .dt-copy-btn {
+      padding: 2px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-copy-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-code-block pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .dt-code-block code {
+      font-family: inherit;
+    }
+
+    /* Error code block */
+    .dt-error-block {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .dt-error-block .dt-code-header {
+      background: var(--error-header);
+      border-bottom-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .dt-error-block pre {
+      color: var(--error-text);
+    }
+
+    /* Syntax tokens */
+    .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+    .tok-component { color: var(--tok-component); font-weight: 600; }
+    .tok-type { color: var(--tok-type); font-weight: 500; }
+    .tok-prop { color: var(--tok-prop); }
+    .tok-fn { color: var(--tok-fn); }
+    .tok-string { color: var(--tok-string); }
+    .tok-number { color: var(--tok-number); }
+    .tok-color { color: var(--tok-color); }
+    .tok-comment { color: var(--tok-comment); font-style: italic; }
+
+    .tok-swatch {
+      display: inline-block;
+      width: 0.72em;
+      height: 0.72em;
+      margin-right: 4px;
+      vertical-align: -1px;
+      border-radius: 2px;
+      border: 1px solid rgba(128, 128, 128, 0.45);
+    }
+
+    /* Rendered DirectedType output figures */
+    .dt-figure {
+      margin: 14px 0 26px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    .dt-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Side-by-side docgen tables */
+    .dt-side-by-side {
+      margin: 18px 0 24px;
+      overflow-x: auto;
+    }
+
+    .dt-side-by-side > table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 16px 0;
+      margin: 0 -16px;
+    }
+
+    .dt-side-by-side > table > tbody > tr > td,
+    .dt-side-by-side > table > tr > td {
+      vertical-align: top;
+      width: 50%;
+    }
+
+    /* GFM data tables */
+    .dt-table-wrap {
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .dt-table-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .dt-table-wrap th,
+    .dt-table-wrap td {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .dt-table-wrap th {
+      background: var(--bg-subtle);
+      font-weight: 650;
+    }
+
+    /* Responsive drawer on narrower screens */
+    .dt-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    @media (max-width: 960px) {
+      .dt-menu-btn {
+        display: inline-flex;
+      }
+
+      .dt-layout.has-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding-top: 24px;
+      }
+
+      .dt-sidebar {
+        position: fixed;
+        top: var(--topbar-height);
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        width: min(300px, 85vw);
+        max-height: none;
+        border-radius: 0;
+        border-top: 0;
+        border-left: 0;
+        border-bottom: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+
+      .dt-sidebar.is-open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dt-topbar">
+    <div class="dt-topbar-inner">
+      <button class="dt-menu-btn" id="dt-menu-btn" type="button" aria-label="Toggle table of contents" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="15" y2="18"/></svg>
+        <span>Contents</span>
+      </button>
+      <div class="dt-topbar-crumb"><a class="dt-topbar-site" href="intro.html">DirectedType Tutorial</a><span class="dt-topbar-sep" aria-hidden="true">/</span><a class="dt-topbar-title" href="#">Text, Fonts &amp; Paragraph Layout</a></div>
+      <button class="dt-theme-btn" id="dt-theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="dt-theme-icon" aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+  <div class="dt-backdrop" id="dt-backdrop" hidden></div>
+  <div class="dt-layout has-sidebar">
+    <aside class="dt-sidebar" id="dt-sidebar" aria-label="Navigation and Table of Contents">
+  <details class="dt-chapter-switcher" id="dt-chapter-switcher">
+    <summary class="dt-chapter-summary" title="Switch chapter">
+      <span class="dt-chapter-summary-text">
+        <span class="dt-sidebar-eyebrow">Chapter 5 of 5</span>
+        <span class="dt-sidebar-title">Text, Fonts &amp; Paragraph Layout</span>
+      </span>
+      <svg class="dt-chapter-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <nav class="dt-chapter-menu" aria-label="Chapters">
+      <div class="dt-chapter-section-title">Part I: Core Language &amp; Layout</div>
+      <ul class="dt-chapter-list">
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="intro.html">DirectedType Tutorial</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="values_and_expressions.html">Values, Types, Expressions &amp; Scoping</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="modules_and_components.html">Modules, Components &amp; Composition Patterns</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="visual_primitives.html">Visual Primitives, Clipping &amp; Scrolling</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link is-current" href="text_fonts_and_paragraphs.html" aria-current="page">Text, Fonts &amp; Paragraph Layout</a></li>
+      </ul>
+      <div class="dt-chapter-section-title">Reference</div>
+      <ul class="dt-chapter-list">
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="../components.pdf">Component Reference (PDF)</a></li>
+      </ul>
+    </nav>
+  </details>
+  <div class="dt-toc-section">
+    <div class="dt-sidebar-eyebrow dt-toc-eyebrow">On this page</div>
+    <nav class="dt-toc">
+      <ul class="dt-toc-list">
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#font-as-a-first-class-node" data-target="font-as-a-first-class-node">\Font as a First-Class Node</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#deriving-modified-fonts-from-env-font" data-target="deriving-modified-fonts-from-env-font">Deriving Modified Fonts from env font</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#reading-live-font-metrics-in-the-dag" data-target="reading-live-font-metrics-in-the-dag">Reading Live Font Metrics in the DAG</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#text-fundamentals" data-target="text-fundamentals">\Text Fundamentals</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#positioning-by-baseline" data-target="positioning-by-baseline">Positioning by baseline</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#unconstrained-vs-width-constrained-wrapping" data-target="unconstrained-vs-width-constrained-wrapping">Unconstrained vs. Width-Constrained Wrapping</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#content-blocks-interpolation-----escapes" data-target="content-blocks-interpolation-----escapes">Content Blocks, Interpolation (\( ... )) &amp; Escapes</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#whitespace--paragraph-coalescing-rules" data-target="whitespace--paragraph-coalescing-rules">Whitespace &amp; Paragraph Coalescing Rules</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#optical-vertical-metrics-textbounds" data-target="optical-vertical-metrics-textbounds">Optical Vertical Metrics (\TextBounds)</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#paragraphstyle--line-breaking" data-target="paragraphstyle--line-breaking">\ParagraphStyle &amp; Line Breaking</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#alignment--first-line-indentation" data-target="alignment--first-line-indentation">Alignment &amp; First-Line Indentation</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#greedy-vs-knuthplass-optimal-line-breaking-linebreak" data-target="greedy-vs-knuthplass-optimal-line-breaking-linebreak">Greedy vs. Knuth–Plass Optimal Line Breaking (LineBreak)</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#hyphenation-language--overflow-wrap" data-target="hyphenation-language--overflow-wrap">Hyphenation, Language &amp; Overflow Wrap</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#line-height-letter-spacing--fine-typographic-tuning" data-target="line-height-letter-spacing--fine-typographic-tuning">Line Height, Letter Spacing &amp; Fine Typographic Tuning</a></li>
+      </ul>
+    </nav>
+  </div>
+</aside>
+
+    <main class="dt-content" id="dt-content">
+      <article class="dt-article">
+<h1 id="text-fonts--paragraph-layout">Text, Fonts &amp; Paragraph Layout</h1>
+<nav class="dt-inline-toc" aria-label="Table of Contents">
+  <div class="dt-inline-toc-title">Table of Contents</div>
+  <ul>
+    <li class="dt-inline-toc-depth-0"><a href="#font-as-a-first-class-node">\Font as a First-Class Node</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#deriving-modified-fonts-from-env-font">Deriving Modified Fonts from env font</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#reading-live-font-metrics-in-the-dag">Reading Live Font Metrics in the DAG</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#text-fundamentals">\Text Fundamentals</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#positioning-by-baseline">Positioning by baseline</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#unconstrained-vs-width-constrained-wrapping">Unconstrained vs. Width-Constrained Wrapping</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#content-blocks-interpolation-----escapes">Content Blocks, Interpolation (\( ... )) &amp; Escapes</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#whitespace--paragraph-coalescing-rules">Whitespace &amp; Paragraph Coalescing Rules</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#optical-vertical-metrics-textbounds">Optical Vertical Metrics (\TextBounds)</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#paragraphstyle--line-breaking">\ParagraphStyle &amp; Line Breaking</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#alignment--first-line-indentation">Alignment &amp; First-Line Indentation</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#greedy-vs-knuthplass-optimal-line-breaking-linebreak">Greedy vs. Knuth–Plass Optimal Line Breaking (LineBreak)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#hyphenation-language--overflow-wrap">Hyphenation, Language &amp; Overflow Wrap</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#line-height-letter-spacing--fine-typographic-tuning">Line Height, Letter Spacing &amp; Fine Typographic Tuning</a></li>
+  </ul>
+</nav>
+<p>In <a href="visual_primitives.html">Visual Primitives, Clipping &amp; Scrolling</a>, we explored shapes, lines, images, shadows, and hardware clipping. Typography is where DirectedType goes well beyond conventional UI layout engines: font metrics are live DAG values, text boxes trim optically to real typographic landmarks instead of CSS half-leading boxes, and paragraphs support full Knuth–Plass optimal line breaking with language-aware hyphenation.</p>
+<p>DirectedType splits typographic control across four cooperating built-in primitives:</p>
+<ul>
+  <li><strong><code>\Font</code></strong> — selects the typeface, size, weight, posture, small caps, color, <code>line_height</code>, and <code>letter_spacing</code>, and exposes live OpenType metrics (<code>cap_height</code>, <code>x_height</code>, <code>ascent</code>, <code>descent</code>, <code>em_top</code>, <code>line_gap</code>, <code>gap_bottom</code>).</li>
+  <li><strong><code>\Text</code></strong> — shapes and renders a text run or paragraph, positioned by either its top edge (<code>y</code>) or its first typographic <code>baseline</code>.</li>
+  <li><strong><code>\TextBounds</code></strong> — controls which optical landmarks define a <code>\Text</code> node's <code>top</code> and <code>bottom</code> edges (<code>TextStart</code> and <code>TextEnd</code>).</li>
+  <li><strong><code>\ParagraphStyle</code></strong> — controls alignment, first-line indent, word spacing, hyphenation, overflow wrapping, and greedy vs. Knuth–Plass optimal line breaking.</li>
+</ul>
+<p>All four primitives—plus the enums <code>TextStart</code>, <code>TextEnd</code>, <code>LineBreak</code>, <code>Hyphens</code>, and <code>OverflowWrap</code>—are built in without <code>\use</code>. Paragraph alignment uses <code>Align</code>, imported from <code>std:Align</code>.</p>
+<h2 id="font-as-a-first-class-node"><code>\Font</code> as a First-Class Node<a class="dt-anchor" href="#font-as-a-first-class-node" aria-label="Link to section">#</a></h2>
+<p><code>\Font</code> is a non-spatial value node. Rather than passing raw font strings and numeric sizes into every <code>\Text</code>, you instantiate <code>\Font(...)</code> nodes, share them via <code>\let</code> or <code>\env font</code>, and derive modified variants from them.</p>
+<p><code>\Font</code> has two overloads:</p>
+<ol>
+  <li><strong>Base font:</strong> <code>\Font(size: ..., ...)</code> — requires <code>size</code> when no base font is provided or inherited.</li>
+  <li><strong>Derived font:</strong> <code>\Font(...)</code> (or <code>\Font(font: base, ...)</code>) — inherits every omitted property from ambient <code>env font</code> or the explicit <code>font:</code> base node, overriding only the ports you name.</li>
+</ol>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Port</th><th style="text-align:left">Type</th><th style="text-align:left">Base Default</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>size</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left"><em>(required on base)</em></td><td style="text-align:left">Em size of the font (e.g., <code>12pt</code>, <code>16px</code>, <code>1.25em</code>).</td></tr>
+<tr><td style="text-align:left"><code>family</code></td><td style="text-align:left"><code>String</code></td><td style="text-align:left"><code>&quot;&quot;</code> <em>(system default)</em></td><td style="text-align:left">Installed font family name (verified at compile time).</td></tr>
+<tr><td style="text-align:left"><code>weight</code></td><td style="text-align:left"><code>Integer</code></td><td style="text-align:left"><code>400</code></td><td style="text-align:left">Numeric weight (<code>100</code>–<code>900</code>; <code>400</code> = regular, <code>700</code> = bold).</td></tr>
+<tr><td style="text-align:left"><code>italic</code></td><td style="text-align:left"><code>Boolean</code></td><td style="text-align:left"><code>false</code></td><td style="text-align:left">Enables italic posture when <code>true</code>.</td></tr>
+<tr><td style="text-align:left"><code>small_caps</code></td><td style="text-align:left"><code>Boolean</code></td><td style="text-align:left"><code>false</code></td><td style="text-align:left">Enables small capitals (OpenType <code>smcp</code> when available, or scaled uppercase synthesis while preserving lowercase PDF text extraction).</td></tr>
+<tr><td style="text-align:left"><code>color</code></td><td style="text-align:left"><code>Color</code></td><td style="text-align:left"><code>#000000</code></td><td style="text-align:left">Glyph fill color.</td></tr>
+<tr><td style="text-align:left"><code>line_height</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Natural font metric</td><td style="text-align:left">Explicit baseline-to-baseline line height.</td></tr>
+<tr><td style="text-align:left"><code>letter_spacing</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left"><code>0px</code></td><td style="text-align:left">Additional tracking inserted between glyphs (can be negative for tighter display headings).</td></tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>Derivation rule for <code>line_height</code>:</strong> When you derive a font from <code>env font</code> and only change non-size properties (like <code>color</code>, <code>weight</code>, or <code>italic</code>), any explicit <code>line_height</code> on the base font is preserved. If you override <code>size</code> without specifying a new <code>line_height</code>, DirectedType intentionally recomputes the natural <code>line_height</code> for the new size so a larger heading doesn't inherit a cramped body line height.</p>
+</blockquote>
+<p>The compiler checks that every literal <code>family</code> name resolves to an installed font, catching typos at compile time instead of silently substituting an unexpected typeface:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> bad = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;NonExistentFontXYZ&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>);
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">font</span>: bad) { Hello }</code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Font family 'NonExistentFontXYZ' not found (1:26)</code></pre>
+</div>
+<h3 id="deriving-modified-fonts-from-env-font">Deriving Modified Fonts from <code>env font</code><a class="dt-anchor" href="#deriving-modified-fonts-from-env-font" aria-label="Link to section">#</a></h3>
+<p>Once you set <code>\env font</code>, any <code>\Text</code> in that lexical scope picks it up automatically, and one-off variations only need to name the properties that differ:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStack
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+
+<span class="tok-component">\VStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+    <span class="tok-component">\Text</span> { Ambient base font (Georgia <span class="tok-number">12pt</span>, weight <span class="tok-number">400</span>) }
+    <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) { Derived bold (inherits family &amp; size) }
+    <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">italic</span>: <span class="tok-keyword">true</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#475569"></span>#475569</span>)) { Derived italic accent }
+    <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">small_caps</span>: <span class="tok-keyword">true</span>, <span class="tok-prop">letter_spacing</span>: <span class="tok-number">1.2px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1d4ed8"></span>#1d4ed8</span>)) {
+        Small Caps With Tracking
+    }
+    <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">size</span>: <span class="tok-number">18pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) {
+        Derived Heading (<span class="tok-number">18pt</span> — auto line_height)
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_1.png" alt="Example 1" width="564" height="137"></figure>
+<h3 id="reading-live-font-metrics-in-the-dag">Reading Live Font Metrics in the DAG<a class="dt-anchor" href="#reading-live-font-metrics-in-the-dag" aria-label="Link to section">#</a></h3>
+<p>Every <code>\Font</code> node exposes exact OpenType metrics as reactive <code>Distance</code> output ports:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Output Port</th><th style="text-align:left">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>cap_height</code></td><td style="text-align:left">Height of flat capital letters (such as <code>H</code> and <code>T</code>) above the baseline.</td></tr>
+<tr><td style="text-align:left"><code>x_height</code></td><td style="text-align:left">Height of lowercase <code>x</code> above the baseline.</td></tr>
+<tr><td style="text-align:left"><code>ascent</code></td><td style="text-align:left">Font ascender height above the baseline (tall strokes like <code>h</code>, <code>l</code>, <code>b</code>).</td></tr>
+<tr><td style="text-align:left"><code>descent</code></td><td style="text-align:left">Font descender depth below the baseline (positive distance; tails like <code>p</code>, <code>g</code>, <code>y</code>).</td></tr>
+<tr><td style="text-align:left"><code>em_top</code></td><td style="text-align:left">Top of the em square above the baseline (<code>size - descent</code>).</td></tr>
+<tr><td style="text-align:left"><code>line_gap</code></td><td style="text-align:left">External leading recommended by the font metrics below the descender.</td></tr>
+<tr><td style="text-align:left"><code>gap_bottom</code></td><td style="text-align:left">Total depth from baseline to the bottom of the font's line gap (<code>descent + line_gap</code>).</td></tr>
+<tr><td style="text-align:left"><code>line_height</code></td><td style="text-align:left">Effective baseline-to-baseline distance (explicit if set, otherwise natural font line height).</td></tr>
+</tbody>
+</table></div>
+<p>Because these metrics are ordinary DAG ports, you can size accent bars to <code>heading_font.cap_height</code>, align icons to <code>font.x_height</code>, or inspect every landmark directly:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> display = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">64px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+<span class="tok-keyword">\let</span> label_font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">8.5pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">600</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#475569"></span>#475569</span>);
+
+<span class="tok-keyword">\let</span> t = <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">10px</span>, <span class="tok-prop">y</span>: <span class="tok-number">26px</span>, <span class="tok-prop">font</span>: display) { Typography };
+
+<span class="tok-keyword">\let</span> b = t.baseline;
+<span class="tok-keyword">\let</span> x0 = <span class="tok-number">0px</span>;
+<span class="tok-keyword">\let</span> x1 = t.right + <span class="tok-number">14px</span>;
+
+<span class="tok-comment">// Vertical metric guides computed directly from display.* and t.baseline</span>
+<span class="tok-component">\Line</span>(<span class="tok-prop">x1</span>: x0, <span class="tok-prop">y1</span>: b - display.ascent,     <span class="tok-prop">x2</span>: x1, <span class="tok-prop">y2</span>: b - display.ascent,     <span class="tok-prop">thickness</span>: <span class="tok-number">1px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#94a3b8"></span>#94a3b8</span>)
+<span class="tok-component">\Line</span>(<span class="tok-prop">x1</span>: x0, <span class="tok-prop">y1</span>: b - display.cap_height, <span class="tok-prop">x2</span>: x1, <span class="tok-prop">y2</span>: b - display.cap_height, <span class="tok-prop">thickness</span>: <span class="tok-number">1px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>)
+<span class="tok-component">\Line</span>(<span class="tok-prop">x1</span>: x0, <span class="tok-prop">y1</span>: b - display.x_height,   <span class="tok-prop">x2</span>: x1, <span class="tok-prop">y2</span>: b - display.x_height,   <span class="tok-prop">thickness</span>: <span class="tok-number">1px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ea580c"></span>#ea580c</span>)
+<span class="tok-component">\Line</span>(<span class="tok-prop">x1</span>: x0, <span class="tok-prop">y1</span>: b,                      <span class="tok-prop">x2</span>: x1, <span class="tok-prop">y2</span>: b,                      <span class="tok-prop">thickness</span>: <span class="tok-number">1.5px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ef4444"></span>#ef4444</span>)
+<span class="tok-component">\Line</span>(<span class="tok-prop">x1</span>: x0, <span class="tok-prop">y1</span>: b + display.descent,    <span class="tok-prop">x2</span>: x1, <span class="tok-prop">y2</span>: b + display.descent,    <span class="tok-prop">thickness</span>: <span class="tok-number">1px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#7c3aed"></span>#7c3aed</span>)
+
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x1 + <span class="tok-number">6px</span>, <span class="tok-prop">baseline</span>: b - display.ascent - <span class="tok-number">2px</span>,     <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: label_font, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)) { ascent (\(display.ascent.to_px().to_fixed(<span class="tok-number">1</span>))px) }
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x1 + <span class="tok-number">6px</span>, <span class="tok-prop">baseline</span>: b - display.cap_height + <span class="tok-number">8px</span>, <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: label_font, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#16a34a"></span>#16a34a</span>)) { cap_height (\(display.cap_height.to_px().to_fixed(<span class="tok-number">1</span>))px) }
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x1 + <span class="tok-number">6px</span>, <span class="tok-prop">baseline</span>: b - display.x_height + <span class="tok-number">4px</span>,   <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: label_font, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ea580c"></span>#ea580c</span>)) { x_height (\(display.x_height.to_px().to_fixed(<span class="tok-number">1</span>))px) }
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x1 + <span class="tok-number">6px</span>, <span class="tok-prop">baseline</span>: b + <span class="tok-number">3px</span>,                      <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: label_font, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ef4444"></span>#ef4444</span>)) { baseline }
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x1 + <span class="tok-number">6px</span>, <span class="tok-prop">baseline</span>: b + display.descent + <span class="tok-number">4px</span>,    <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: label_font, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#7c3aed"></span>#7c3aed</span>)) { descent (\(display.descent.to_px().to_fixed(<span class="tok-number">1</span>))px) }</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_2.png" alt="Example 2" width="523" height="149"></figure>
+<h2 id="text-fundamentals"><code>\Text</code> Fundamentals<a class="dt-anchor" href="#text-fundamentals" aria-label="Link to section">#</a></h2>
+<p><code>\Text</code> shapes, wraps, and paints OpenType text. Its ports cover positioning, sizing, styling, and language:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Port</th><th style="text-align:left">Kind</th><th style="text-align:left">Type</th><th style="text-align:left">Default</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>x</code></td><td style="text-align:left">Required Input</td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left"><em>(from <code>\Children</code> or explicit)</em></td><td style="text-align:left">Left coordinate of the text box.</td></tr>
+<tr><td style="text-align:left"><code>y</code> / <code>baseline</code></td><td style="text-align:left">Required Input <em>(one of the two)</em></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">—</td><td style="text-align:left">Supply <code>y</code> to position the top edge (at <code>text_bounds.start_at</code>), or supply <code>baseline</code> to position the first line's typographic baseline directly. The omitted port is computed automatically.</td></tr>
+<tr><td style="text-align:left"><code>env font</code></td><td style="text-align:left">Required Input</td><td style="text-align:left"><code>Font</code></td><td style="text-align:left">Ambient <code>env font</code></td><td style="text-align:left">Active <code>\Font</code> node.</td></tr>
+<tr><td style="text-align:left"><code>width</code></td><td style="text-align:left">Optional Input / Output</td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Intrinsic single-line width</td><td style="text-align:left">Omit to shrink-wrap on one line; provide to wrap into multiple lines.</td></tr>
+<tr><td style="text-align:left"><code>height</code></td><td style="text-align:left">Output</td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Computed</td><td style="text-align:left">Optical height from first line's <code>start_at</code> to last line's <code>end_at</code>.</td></tr>
+<tr><td style="text-align:left"><code>baseline_offset</code></td><td style="text-align:left">Output</td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left">Computed</td><td style="text-align:left">Distance from <code>y</code> (<code>top</code>) down to the first line's <code>baseline</code>.</td></tr>
+<tr><td style="text-align:left"><code>env text_bounds</code></td><td style="text-align:left">Optional <code>env</code> Input</td><td style="text-align:left"><code>TextBounds</code></td><td style="text-align:left"><code>Capital</code> / <code>Baseline</code></td><td style="text-align:left">Optical vertical trimming bounds.</td></tr>
+<tr><td style="text-align:left"><code>env paragraph_style</code></td><td style="text-align:left">Optional <code>env</code> Input</td><td style="text-align:left"><code>ParagraphStyle</code></td><td style="text-align:left"><code>\ParagraphStyle()</code></td><td style="text-align:left">Alignment, indent, line breaking, and hyphenation rules.</td></tr>
+<tr><td style="text-align:left"><code>env lang</code></td><td style="text-align:left">Optional <code>env</code> Input</td><td style="text-align:left"><code>String</code></td><td style="text-align:left"><code>&quot;en-US&quot;</code></td><td style="text-align:left">BCP-47 language tag used for automatic hyphenation (e.g., <code>&quot;en-US&quot;</code>, <code>&quot;de-DE&quot;</code>, <code>&quot;fr&quot;</code>).</td></tr>
+<tr><td style="text-align:left"><code>underline</code></td><td style="text-align:left">Optional Input</td><td style="text-align:left"><code>Boolean</code></td><td style="text-align:left"><code>false</code></td><td style="text-align:left">Draws an underline beneath the text run.</td></tr>
+<tr><td style="text-align:left"><code>z</code>, <code>opacity</code>, <code>cursor</code>, <code>env clip</code></td><td style="text-align:left">Optional Input</td><td style="text-align:left">—</td><td style="text-align:left"><code>0</code>, <code>1.0</code>, <code>&quot;Default&quot;</code>, <code>window.clip</code></td><td style="text-align:left">Standard visual primitive ports.</td></tr>
+</tbody>
+</table></div>
+<h3 id="positioning-by-baseline">Positioning by <code>baseline</code><a class="dt-anchor" href="#positioning-by-baseline" aria-label="Link to section">#</a></h3>
+<p>Supplying <code>baseline:</code> instead of <code>y:</code> aligns text runs of completely different sizes and typefaces onto the exact same typographic baseline—without manual pixel nudging:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\let</span> base_y = <span class="tok-number">40px</span>;
+
+<span class="tok-keyword">\let</span> num = <span class="tok-component">\Text</span>(
+    <span class="tok-prop">x</span>: <span class="tok-number">0</span>,
+    <span class="tok-prop">baseline</span>: base_y,
+    <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">36pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)
+) { <span class="tok-number">42.8</span> };
+
+<span class="tok-keyword">\let</span> unit = <span class="tok-component">\Text</span>(
+    <span class="tok-prop">x</span>: num.right + <span class="tok-number">4px</span>,
+    <span class="tok-prop">baseline</span>: base_y,
+    <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">13pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>)
+) { ms };
+
+<span class="tok-keyword">\let</span> note = <span class="tok-component">\Text</span>(
+    <span class="tok-prop">x</span>: unit.right + <span class="tok-number">12px</span>,
+    <span class="tok-prop">baseline</span>: base_y,
+    <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)
+) { p99 layout pass };
+
+<span class="tok-comment">// Reference baseline drawn across all three text nodes</span>
+<span class="tok-component">\Line</span>(<span class="tok-prop">x1</span>: <span class="tok-number">0</span>, <span class="tok-prop">y1</span>: base_y, <span class="tok-prop">x2</span>: note.right, <span class="tok-prop">y2</span>: base_y, <span class="tok-prop">thickness</span>: <span class="tok-number">1px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ef444480"></span>#ef444480</span>)</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_3.png" alt="Example 3" width="280" height="83"></figure>
+<h3 id="unconstrained-vs-width-constrained-wrapping">Unconstrained vs. Width-Constrained Wrapping<a class="dt-anchor" href="#unconstrained-vs-width-constrained-wrapping" aria-label="Link to section">#</a></h3>
+<p>When <code>width</code> is <strong>omitted</strong>, <code>\Text</code> stays on a single line and computes <code>width</code> from the shaped advance width of its content. When <code>width</code> is <strong>provided</strong> (explicitly or pushed down by a container like <code>VStackStretch</code>), <code>\Text</code> wraps lines to fit within <code>width</code> and computes <code>height</code> from the resulting lines:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+<span class="tok-keyword">\let</span> meta = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">8.5pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>);
+
+<span class="tok-component">\VStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">16px</span>) {
+    <span class="tok-comment">// 1. Unconstrained: single line, width is computed from the text</span>
+    <span class="tok-component">\VStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">9px</span>) {
+        <span class="tok-keyword">\let</span> single_box = <span class="tok-component">\ZStack</span> {
+            <span class="tok-keyword">\let</span> single = <span class="tok-component">\Text</span> { Single-line intrinsic width };
+            <span class="tok-component">\Rect</span>(<span class="tok-prop">width</span>: single.width, <span class="tok-prop">height</span>: single.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00000000"></span>#00000000</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#38bdf8"></span>#38bdf8</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
+        };
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: meta) {
+            <span class="tok-prop">Unconstrained</span>: \(single_box.width.to_px().to_fixed(<span class="tok-number">0</span>))x\(single_box.height.to_px().to_fixed(<span class="tok-number">0</span>))px
+        }
+    }
+
+    <span class="tok-comment">// 2. Width-constrained: wraps into multiple lines at 200px</span>
+    <span class="tok-component">\VStack</span>(<span class="tok-prop">gap</span>: <span class="tok-number">9px</span>) {
+        <span class="tok-keyword">\let</span> wrapped_box = <span class="tok-component">\ZStack</span>(<span class="tok-prop">width</span>: <span class="tok-number">200px</span>) {
+            <span class="tok-keyword">\let</span> wrapped = <span class="tok-component">\Text</span> {
+                Width-constrained text wraps cleanly across multiple lines and reports its total optical height.
+            };
+            <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: wrapped.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00000000"></span>#00000000</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#38bdf8"></span>#38bdf8</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>)
+        };
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: meta) {
+            Constrained (<span class="tok-prop">width</span>: <span class="tok-number">200px</span>): \(wrapped_box.width.to_px().to_fixed(<span class="tok-number">0</span>))x\(wrapped_box.height.to_px().to_fixed(<span class="tok-number">0</span>))px
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_4.png" alt="Example 4" width="236" height="157"></figure>
+<h3 id="content-blocks-interpolation-----escapes">Content Blocks, Interpolation (<code>\( ... )</code>) &amp; Escapes<a class="dt-anchor" href="#content-blocks-interpolation-----escapes" aria-label="Link to section">#</a></h3>
+<p>A <code>\Text</code> element's content always lives inside its <code>{ ... }</code> block. Inside <code>{ ... }</code> you can mix plain prose, inline components (<code>\Bold</code>, <code>\Italic</code>, <code>\Link</code>, <code>\InlineBox</code>—covered in Chapter 6), and dynamic expression interpolations written as <strong><code>\( expr )</code></strong>:</p>
+<ul>
+  <li><code>\( expr )</code> accepts printable scalar values (<code>String</code>, <code>Integer</code>, <code>Float</code>, <code>Boolean</code>) and updates reactively in the DAG.</li>
+  <li>Dimensional types (<code>Distance</code>, <code>Area</code>, <code>Duration</code>) must be converted to a scalar first—for example, <code>\(card.width.to_px().to_fixed(1))px</code>.</li>
+</ul>
+<p>Because <code>\</code>, <code>{</code>, <code>}</code>, <code>~</code>, and comments (<code>//</code>, <code>/*</code>) have special meaning inside content blocks, DirectedType provides a concise set of typographic escapes:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Sequence</th><th style="text-align:left">Produces</th><th style="text-align:left">Common Use</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>\\</code>, <code>\{</code>, <code>\}</code></td><td style="text-align:left">Literal <code>\</code>, <code>{</code>, <code>}</code></td><td style="text-align:left">Showing markup or braces in prose (unescaped <code>{</code> is a parse error).</td></tr>
+<tr><td style="text-align:left"><code>\/</code>, <code>\*</code></td><td style="text-align:left">Literal <code>/</code>, <code>*</code></td><td style="text-align:left">Writing <code>https:\/\/example.com</code> or <code>a \* b</code> without triggering <code>//</code> or <code>/*</code> comments.</td></tr>
+<tr><td style="text-align:left"><code>\ </code> <em>(backslash + space)</em></td><td style="text-align:left">Preserved space</td><td style="text-align:left">Prevents collapsing adjacent spaces.</td></tr>
+<tr><td style="text-align:left"><code>~</code> / <code>\~</code></td><td style="text-align:left">Non-breaking space (<code>U+00A0</code>) / literal <code>~</code></td><td style="text-align:left">Keeping numbers and units together (<code>100~km</code>, <code>Fig.~4</code>).</td></tr>
+<tr><td style="text-align:left"><code>\-</code></td><td style="text-align:left">Discretionary soft hyphen (<code>U+00AD</code>)</td><td style="text-align:left">Manual hyphenation hints inside long words (<code>electro\-magnetism</code>).</td></tr>
+<tr><td style="text-align:left"><code>\=</code></td><td style="text-align:left">Non-breaking hyphen</td><td style="text-align:left">Keeping hyphenated compounds on one line (<code>UTF\=8</code>, <code>x\=height</code>).</td></tr>
+<tr><td style="text-align:left"><code>|</code></td><td style="text-align:left">Forced line break</td><td style="text-align:left">Hard line break inside a single <code>\Text</code> (poetry stanzas, addresses).</td></tr>
+</tbody>
+</table></div>
+<h3 id="whitespace--paragraph-coalescing-rules">Whitespace &amp; Paragraph Coalescing Rules<a class="dt-anchor" href="#whitespace--paragraph-coalescing-rules" aria-label="Link to section">#</a></h3>
+<p>DirectedType follows TeX-style whitespace rules so you can wrap source lines cleanly in your editor without affecting rendered spacing:</p>
+<ol>
+  <li><strong>Inline whitespace collapses:</strong> Runs of spaces, tabs, and single newlines inside prose collapse into a single space, and leading/trailing whitespace at the edges of <code>{ ... }</code> is trimmed.</li>
+  <li><strong>Blank lines split paragraphs inside block containers:</strong> When you write bare prose directly inside a layout container such as <code>\VStackStretch { ... }</code>, the compiler automatically wraps each contiguous run of prose into a synthetic <code>\Text</code> child—and every blank line starts a new <code>\Text</code> sibling, receiving the container's <code>gap</code>, <code>width</code>, <code>env font</code>, and <code>env paragraph_style</code>.</li>
+  <li><strong>Blank lines are forbidden inside a single <code>\Text</code>:</strong> A <code>\Text</code> node represents <em>one</em> paragraph. Putting a blank line inside <code>\Text { ... }</code> is a compile-time error:</li>
+</ol>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>);
+
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">220px</span>) {
+    First paragraph inside one Text element.
+
+    Second paragraph is not allowed here.
+}</code></pre>
+</div>
+<div class="dt-code-block dt-error-block">
+  <div class="dt-code-header"><span class="dt-code-lang">Compiler Error</span></div>
+  <pre><code>Compile error: Paragraph break (blank line) is not permitted inside single \Text element (4:45)</code></pre>
+</div>
+<p>Instead, write multi-paragraph prose directly inside a vertical container (or use <code>\|</code> when you want a forced line break inside a single paragraph):</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10.5pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">15pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+
+<span class="tok-component">\VStackStretch</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">260px</span>, <span class="tok-prop">gap</span>: <span class="tok-number">12px</span>) {
+    Bare prose inside a VStackStretch automatically coalesces into a
+    Text paragraph, collapsing source newlines into single spaces.
+
+    A blank line splits the prose into a second sibling paragraph,
+    separated by the container's <span class="tok-number">12px</span> gap.
+
+    DirectedType Press\|
+    <span class="tok-number">42</span> Baseline Avenue\|
+    Typesetting City
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_5.png" alt="Example 5" width="296" height="230"></figure>
+<h2 id="optical-vertical-metrics-textbounds">Optical Vertical Metrics (<code>\TextBounds</code>)<a class="dt-anchor" href="#optical-vertical-metrics-textbounds" aria-label="Link to section">#</a></h2>
+<p>In HTML and CSS, a text element's bounding box includes extra leading above the capital letters and below the baseline. When you place a CSS heading inside a card with <code>16px</code> padding, the top gap looks noticeably larger than the side gaps, and centering a short label inside a button often feels subtly off.</p>
+<p>DirectedType solves this with <strong><code>\TextBounds(start_at: ..., end_at: ...)</code></strong>, which trims a <code>\Text</code> node's <code>top</code> and <code>bottom</code> edges to exact OpenType landmarks. By default, every <code>\Text</code> uses <strong><code>TextStart.Capital</code></strong> at the top and <strong><code>TextEnd.Baseline</code></strong> at the bottom—so <code>top</code> sits flush on the flat top of capital letters and <code>bottom</code> sits flush on the last line's baseline.</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left"><code>TextStart</code> Variant</th><th style="text-align:left">Where <code>y</code> (<code>top</code>) Sits on the First Line</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><strong><code>TextStart.Capital</code></strong> <em>(default)</em></td><td style="text-align:left">Flush with the flat top of capital letters (<code>cap_height</code> above baseline).</td></tr>
+<tr><td style="text-align:left"><strong><code>TextStart.Ascender</code></strong></td><td style="text-align:left">Flush with the font's ascender line (<code>ascent</code> above baseline).</td></tr>
+<tr><td style="text-align:left"><strong><code>TextStart.EmTop</code></strong></td><td style="text-align:left">Flush with the top of the em square (<code>size - descent</code> above baseline).</td></tr>
+<tr><td style="text-align:left"><strong><code>TextStart.LineHeight</code></strong></td><td style="text-align:left">Top of the full line-height box (includes upper half-leading).</td></tr>
+</tbody>
+</table></div>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left"><code>TextEnd</code> Variant</th><th style="text-align:left">Where <code>bottom</code> Sits on the Last Line</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><strong><code>TextEnd.Baseline</code></strong> <em>(default)</em></td><td style="text-align:left">Flush with the last line's typographic baseline.</td></tr>
+<tr><td style="text-align:left"><strong><code>TextEnd.Descender</code></strong></td><td style="text-align:left">Includes the descender depth (<code>descent</code> below baseline).</td></tr>
+<tr><td style="text-align:left"><strong><code>TextEnd.GapBottom</code></strong></td><td style="text-align:left">Includes descender depth plus the font's line gap (<code>gap_bottom</code> below baseline).</td></tr>
+<tr><td style="text-align:left"><strong><code>TextEnd.LineHeight</code></strong></td><td style="text-align:left">Bottom of the full line-height box (includes lower half-leading).</td></tr>
+</tbody>
+</table></div>
+<p>You can set <code>text_bounds:</code> on an individual <code>\Text</code> or scope it for a whole subtree via <code>\env text_bounds = \TextBounds(...)</code>. Below, the exact same <code>24pt</code> text (with <code>line_height: 38pt</code>) is outlined in cyan under four <code>TextBounds</code> combinations:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+
+<span class="tok-keyword">\let</span> sample_font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">22pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">36pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+
+<span class="tok-keyword">\Component</span> BoundsSpecimen(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">start</span>: TextStart, <span class="tok-prop">end</span>: TextEnd, <span class="tok-prop">label</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> width = root.width;
+    <span class="tok-keyword">\alias</span> height = root.height;
+    <span class="tok-keyword">\let</span> root = <span class="tok-component">\VStack</span>(x, y, <span class="tok-prop">gap</span>: <span class="tok-number">12px</span>) {
+        <span class="tok-component">\ZStack</span> {
+            <span class="tok-keyword">\let</span> t = <span class="tok-component">\Text</span>(
+                <span class="tok-prop">font</span>: font,
+                <span class="tok-prop">text_bounds</span>: <span class="tok-component">\TextBounds</span>(<span class="tok-prop">start_at</span>: start, <span class="tok-prop">end_at</span>: end)
+            ) { Hgp };
+            <span class="tok-component">\Rect</span>(<span class="tok-prop">width</span>: t.width, <span class="tok-prop">height</span>: t.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#00000000"></span>#00000000</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0284c7"></span>#0284c7</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1.5px</span>)
+        }
+        <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">8pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#475569"></span>#475569</span>)) { \(label) }
+    }
+}
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">18px</span>) {
+    <span class="tok-component">\BoundsSpecimen</span>(<span class="tok-prop">font</span>: sample_font, <span class="tok-prop">start</span>: TextStart.Capital,    <span class="tok-prop">end</span>: TextEnd.Baseline,   <span class="tok-prop">label</span>: <span class="tok-string">&quot;Capital / Baseline&quot;</span>)
+    <span class="tok-component">\BoundsSpecimen</span>(<span class="tok-prop">font</span>: sample_font, <span class="tok-prop">start</span>: TextStart.Ascender,   <span class="tok-prop">end</span>: TextEnd.Descender,  <span class="tok-prop">label</span>: <span class="tok-string">&quot;Ascender / Descender&quot;</span>)
+    <span class="tok-component">\BoundsSpecimen</span>(<span class="tok-prop">font</span>: sample_font, <span class="tok-prop">start</span>: TextStart.EmTop,      <span class="tok-prop">end</span>: TextEnd.GapBottom,  <span class="tok-prop">label</span>: <span class="tok-string">&quot;EmTop / GapBottom&quot;</span>)
+    <span class="tok-component">\BoundsSpecimen</span>(<span class="tok-prop">font</span>: sample_font, <span class="tok-prop">start</span>: TextStart.LineHeight, <span class="tok-prop">end</span>: TextEnd.LineHeight, <span class="tok-prop">label</span>: <span class="tok-string">&quot;LineHeight / LineHeight&quot;</span>)
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_6.png" alt="Example 6" width="486" height="104"></figure>
+<p>Look at what that difference does in real UI layout: when both dark cards below apply an identical <code>1em</code> padding on all four sides, the default <code>Capital</code> / <code>Baseline</code> card feels optically balanced on top, bottom, left, and right, whereas <code>LineHeight</code> / <code>LineHeight</code> adds noticeable extra air at the top and bottom:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10.5pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">16pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>);
+
+<span class="tok-keyword">\Component</span> PaddedCard(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">bounds</span>: TextBounds, <span class="tok-prop">title</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> width = <span class="tok-number">200px</span>;
+    <span class="tok-keyword">\alias</span> height = root.height;
+    <span class="tok-keyword">\let</span> root = <span class="tok-component">\ZStack</span>(x, y, width) {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>)
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">1em</span>) {
+            <span class="tok-component">\Text</span>(<span class="tok-prop">text_bounds</span>: bounds) {
+                \(title): equal <span class="tok-number">1em</span> padding measured on all four sides of the text box.
+            }
+        }
+    }
+}
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">16px</span>) {
+    <span class="tok-component">\PaddedCard</span>(
+        <span class="tok-prop">bounds</span>: <span class="tok-component">\TextBounds</span>(<span class="tok-prop">start_at</span>: TextStart.Capital, <span class="tok-prop">end_at</span>: TextEnd.Baseline),
+        <span class="tok-prop">title</span>: <span class="tok-string">&quot;Capital / Baseline&quot;</span>
+    )
+    <span class="tok-component">\PaddedCard</span>(
+        <span class="tok-prop">bounds</span>: <span class="tok-component">\TextBounds</span>(<span class="tok-prop">start_at</span>: TextStart.LineHeight, <span class="tok-prop">end_at</span>: TextEnd.LineHeight),
+        <span class="tok-prop">title</span>: <span class="tok-string">&quot;LineHeight / LineHeight&quot;</span>
+    )
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_7.png" alt="Example 7" width="452" height="150"></figure>
+<h2 id="paragraphstyle--line-breaking"><code>\ParagraphStyle</code> &amp; Line Breaking<a class="dt-anchor" href="#paragraphstyle--line-breaking" aria-label="Link to section">#</a></h2>
+<p>While <code>\Font</code> controls glyph-level appearance (<code>size</code>, <code>weight</code>, <code>line_height</code>, <code>letter_spacing</code>), <strong><code>\ParagraphStyle</code></strong> controls how words break into lines and align across a paragraph. Pass it directly to <code>paragraph_style:</code> on <code>\Text</code>, or scope it over a document or section with <code>\env paragraph_style = \ParagraphStyle(...)</code>.</p>
+<p>Like <code>\Font</code>, <code>\ParagraphStyle</code> supports a derived overload—<code>\ParagraphStyle(paragraph_style: base, ...)</code>—so you can tweak a single option (for example, resetting <code>indent: 0px</code> on the first paragraph after a heading) while keeping all other book-style settings intact.</p>
+<h3 id="alignment--first-line-indentation">Alignment &amp; First-Line Indentation<a class="dt-anchor" href="#alignment--first-line-indentation" aria-label="Link to section">#</a></h3>
+<p>Import <code>Align</code> from <code>std:Align</code> (<code>\use std:Align</code>). Five variants apply to paragraphs:</p>
+<ul>
+  <li><strong><code>Align.Left</code></strong> <em>(default)</em> — flush left, ragged right.</li>
+  <li><strong><code>Align.Center</code></strong> — each line centered horizontally within <code>width</code>.</li>
+  <li><strong><code>Align.Right</code></strong> — flush right, ragged left.</li>
+  <li><strong><code>Align.Justify</code></strong> — stretches inter-word spaces so every line reaches both margins, leaving the final line flush left.</li>
+  <li><strong><code>Align.JustifyAll</code></strong> — justifies every line, including the final line.</li>
+</ul>
+<p>Set <strong><code>indent: Distance = 0px</code></strong> to indent the first line of a paragraph (traditionally <code>1em</code> to <code>1.5em</code> in editorial layouts):</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">9.5pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">13.5pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+
+<span class="tok-keyword">\Component</span> AlignBox(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">title</span>: <span class="tok-type">String</span>, <span class="tok-prop">style</span>: ParagraphStyle, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> width = <span class="tok-number">148px</span>;
+    <span class="tok-keyword">\alias</span> height = root.height;
+    <span class="tok-keyword">\let</span> root = <span class="tok-component">\ZStack</span>(x, y, width) {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#f8fafc"></span>#f8fafc</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">10px</span>) {
+            <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">6px</span>) {
+                <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">8.5pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>)) { \(title) }
+                <span class="tok-component">\Text</span>(<span class="tok-prop">paragraph_style</span>: style) {
+                    Good typography makes complex prose effortless to read and scan across lines.
+                }
+            }
+        }
+    }
+}
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+    <span class="tok-component">\AlignBox</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Align.Left&quot;</span>,    <span class="tok-prop">style</span>: <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Left))
+    <span class="tok-component">\AlignBox</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Align.Center&quot;</span>,  <span class="tok-prop">style</span>: <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Center))
+    <span class="tok-component">\AlignBox</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Align.Right&quot;</span>,   <span class="tok-prop">style</span>: <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Right))
+    <span class="tok-component">\AlignBox</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Justify + 1.5em&quot;</span>, <span class="tok-prop">style</span>: <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Justify, <span class="tok-prop">indent</span>: <span class="tok-number">1.5em</span>))
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_8.png" alt="Example 8" width="658" height="133"></figure>
+<h3 id="greedy-vs-knuthplass-optimal-line-breaking-linebreak">Greedy vs. Knuth–Plass Optimal Line Breaking (<code>LineBreak</code>)<a class="dt-anchor" href="#greedy-vs-knuthplass-optimal-line-breaking-linebreak" aria-label="Link to section">#</a></h3>
+<p><code>\ParagraphStyle(line_break: ...)</code> chooses between two line-breaking algorithms:</p>
+<ul>
+  <li><strong><code>LineBreak.Greedy</code></strong> <em>(default)</em> — first-fit line breaking: packs as many words onto each line as fit before advancing to the next. Fast and predictable for UI labels, tooltips, and wide screen columns.</li>
+  <li><strong><code>LineBreak.Optimal</code></strong> — implements the <strong>Knuth–Plass (1981)</strong> box–glue–penalty dynamic programming algorithm (the same global optimization pioneered by TeX). Instead of deciding one line at a time, it evaluates <em>all</em> feasible line-break sequences for the entire paragraph and chooses the one with the lowest total demerits—balancing inter-word spacing evenly across lines, discouraging awkward rivers of white space, penalizing consecutive hyphenated lines (<code>flagged_demerits</code>), and avoiding visually jarring jumps between very tight and very loose adjacent lines (<code>fitness_demerits</code>).</li>
+</ul>
+<p>Comparing the exact same narrow justified paragraph under <code>LineBreak.Greedy</code> (left) and <code>LineBreak.Optimal</code> (right) shows how global optimization redistributes slack across earlier lines to eliminate stretched gaps:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">14.5pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+
+<span class="tok-keyword">\let</span> prose = <span class="tok-string">&quot;In a narrow justified column, greedy first-fit breaking packs each line independently without looking ahead. When an unusually long word arrives on the next line, the preceding line can stretch into wide gaps. Optimal Knuth-Plass breaking considers the entire paragraph together to keep spacing even from start to finish.&quot;</span>;
+
+<span class="tok-keyword">\Component</span> BreakerColumn(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">title</span>: <span class="tok-type">String</span>, <span class="tok-prop">mode</span>: LineBreak, <span class="tok-prop">text_body</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> width = <span class="tok-number">204px</span>;
+    <span class="tok-keyword">\alias</span> height = root.height;
+    <span class="tok-keyword">\let</span> root = <span class="tok-component">\ZStack</span>(x, y, width) {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+            <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">8px</span>) {
+                <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">8.5pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>)) { \(title) }
+                <span class="tok-component">\Text</span>(<span class="tok-prop">paragraph_style</span>: <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Justify, <span class="tok-prop">line_break</span>: mode, <span class="tok-prop">hyphens</span>: Hyphens.None)) {
+                    \(text_body)
+                }
+            }
+        }
+    }
+}
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">16px</span>) {
+    <span class="tok-component">\BreakerColumn</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;LineBreak.Greedy&quot;</span>,  <span class="tok-prop">mode</span>: LineBreak.Greedy,  <span class="tok-prop">text_body</span>: prose)
+    <span class="tok-component">\BreakerColumn</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;LineBreak.Optimal&quot;</span>, <span class="tok-prop">mode</span>: LineBreak.Optimal, <span class="tok-prop">text_body</span>: prose)
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_9.png" alt="Example 9" width="460" height="299"></figure>
+<h3 id="hyphenation-language--overflow-wrap">Hyphenation, Language &amp; Overflow Wrap<a class="dt-anchor" href="#hyphenation-language--overflow-wrap" aria-label="Link to section">#</a></h3>
+<p>Narrow columns become dramatically cleaner when words can hyphenate cleanly across line endings. Three settings work together:</p>
+<ul>
+  <li><strong><code>hyphens: Hyphens</code></strong>
+<ul>
+  <li><strong><code>Hyphens.Auto</code></strong> <em>(default)</em> — automatically finds syllabic break points using Liang hyphenation patterns for the active <code>env lang</code> (default <code>&quot;en-US&quot;</code>). If a specific word contains a manual soft hyphen (<code>\-</code>), your explicit <code>\-</code> points override automatic hyphenation for that word.</li>
+  <li><strong><code>Hyphens.Manual</code></strong> — breaks only at explicit hyphens (<code>-</code>) and manual soft hyphens (<code>\-</code>).</li>
+  <li><strong><code>Hyphens.None</code></strong> — disables discretionary hyphenation altogether.</li>
+</ul>
+</li>
+  <li><strong><code>env lang: String = &quot;en-US&quot;</code></strong> — sets the BCP-47 language tag used by automatic hyphenation (e.g., <code>\env lang = &quot;de-DE&quot;;</code> or <code>\env lang = &quot;fr&quot;;</code>).</li>
+  <li><strong><code>overflow_wrap: OverflowWrap</code></strong>
+<ul>
+  <li><strong><code>OverflowWrap.BreakWord</code></strong> <em>(default)</em> — last-resort mid-word break when a single unbreakable token (such as a long URL) is wider than <code>Text.width</code>.</li>
+  <li><strong><code>OverflowWrap.AllowOverflow</code></strong> — never splits inside an unbreakable token, letting it extend past <code>width</code> instead.</li>
+</ul>
+</li>
+</ul>
+<p>Here is the same narrow justified column with <code>Hyphens.None</code> on the left versus <code>Hyphens.Auto</code> (paired with <code>LineBreak.Optimal</code>) on the right:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/HStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">14.5pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+<span class="tok-keyword">\env</span> lang = <span class="tok-string">&quot;en-US&quot;</span>;
+
+<span class="tok-keyword">\let</span> sample = <span class="tok-string">&quot;Professional book typesetting combines Knuth-Plass optimization with language-specific hyphenation dictionaries, preventing unsightly rivers in narrow architectural and editorial columns.&quot;</span>;
+
+<span class="tok-keyword">\Component</span> HyphenColumn(<span class="tok-prop">x</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">y</span>: <span class="tok-type">Distance</span>, <span class="tok-prop">title</span>: <span class="tok-type">String</span>, <span class="tok-prop">mode</span>: Hyphens, <span class="tok-prop">body</span>: <span class="tok-type">String</span>, <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>) {
+    <span class="tok-keyword">\alias</span> width = <span class="tok-number">186px</span>;
+    <span class="tok-keyword">\alias</span> height = root.height;
+    <span class="tok-keyword">\let</span> root = <span class="tok-component">\ZStack</span>(x, y, width) {
+        <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">6px</span>)
+        <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">12px</span>) {
+            <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">8px</span>) {
+                <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">8.5pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0d9488"></span>#0d9488</span>)) { \(title) }
+                <span class="tok-component">\Text</span>(<span class="tok-prop">paragraph_style</span>: <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Justify, <span class="tok-prop">line_break</span>: LineBreak.Optimal, <span class="tok-prop">hyphens</span>: mode)) {
+                    \(body)
+                }
+            }
+        }
+    }
+}
+
+<span class="tok-component">\HStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">gap</span>: <span class="tok-number">16px</span>) {
+    <span class="tok-component">\HyphenColumn</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Hyphens.None&quot;</span>, <span class="tok-prop">mode</span>: Hyphens.None, <span class="tok-prop">body</span>: sample)
+    <span class="tok-component">\HyphenColumn</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Hyphens.Auto&quot;</span>, <span class="tok-prop">mode</span>: Hyphens.Auto, <span class="tok-prop">body</span>: sample)
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_10.png" alt="Example 10" width="424" height="221"></figure>
+<h3 id="line-height-letter-spacing--fine-typographic-tuning">Line Height, Letter Spacing &amp; Fine Typographic Tuning<a class="dt-anchor" href="#line-height-letter-spacing--fine-typographic-tuning" aria-label="Link to section">#</a></h3>
+<p>Remember that <strong>line height</strong> and <strong>letter spacing</strong> belong to <strong><code>\Font</code></strong> (since they affect glyph metrics and vertical rhythm), while <strong>word spacing</strong> and Knuth–Plass parameters belong to <strong><code>\ParagraphStyle</code></strong>. Combining tight/airy <code>line_height</code>, tracked-out <code>letter_spacing</code> for uppercase or small-caps kickers, and derived <code>\ParagraphStyle</code> lets you craft crisp editorial hierarchy:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/VStackStretch
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/ZStack
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:layout/Pad
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">10.5pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">16pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#334155"></span>#334155</span>);
+<span class="tok-keyword">\let</span> kicker_font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Arial&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">8.5pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">letter_spacing</span>: <span class="tok-number">1.8px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#2563eb"></span>#2563eb</span>);
+<span class="tok-keyword">\let</span> title_font  = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">17pt</span>, <span class="tok-prop">weight</span>: <span class="tok-number">700</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">21pt</span>, <span class="tok-prop">letter_spacing</span>: -<span class="tok-number">0.3px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#0f172a"></span>#0f172a</span>);
+
+<span class="tok-keyword">\let</span> book_para = <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Justify, <span class="tok-prop">line_break</span>: LineBreak.Optimal, <span class="tok-prop">indent</span>: <span class="tok-number">1.5em</span>);
+<span class="tok-keyword">\let</span> opener_para = <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">paragraph_style</span>: book_para, <span class="tok-prop">indent</span>: <span class="tok-number">0px</span>);
+
+<span class="tok-component">\ZStack</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: <span class="tok-number">320px</span>) {
+    <span class="tok-component">\Rect</span>(<span class="tok-prop">height</span>: <span class="tok-keyword">parent</span>.height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>, <span class="tok-prop">border_color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#cbd5e1"></span>#cbd5e1</span>, <span class="tok-prop">border_width</span>: <span class="tok-number">1px</span>, <span class="tok-prop">radius</span>: <span class="tok-number">8px</span>)
+    <span class="tok-component">\Pad</span>(<span class="tok-prop">padding</span>: <span class="tok-number">18px</span>) {
+        <span class="tok-component">\VStackStretch</span>(<span class="tok-prop">gap</span>: <span class="tok-number">10px</span>) {
+            <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: kicker_font) { CHAPTER FIVE }
+            <span class="tok-component">\Text</span>(<span class="tok-prop">font</span>: title_font, <span class="tok-prop">paragraph_style</span>: <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">hyphens</span>: Hyphens.None)) {
+                The Craft of Reactive Typography
+            }
+            <span class="tok-component">\Text</span>(<span class="tok-prop">paragraph_style</span>: opener_para) {
+                Opening paragraphs traditionally omit first-line indentation while inheriting optimal justification from the shared paragraph style.
+            }
+            <span class="tok-component">\Text</span>(<span class="tok-prop">paragraph_style</span>: book_para) {
+                Subsequent paragraphs pick up the <span class="tok-number">1.5em</span> indent automatically, maintaining an even <span class="tok-number">16pt</span> baseline rhythm throughout the column.
+            }
+        }
+    }
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_11.png" alt="Example 11" width="356" height="260"></figure>
+<p>For fine book-design control, here is the complete set of <code>\ParagraphStyle</code> parameters:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Port</th><th style="text-align:left">Type</th><th style="text-align:left">Default</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>align</code></td><td style="text-align:left"><code>Align</code></td><td style="text-align:left"><code>Align.Left</code></td><td style="text-align:left"><code>Left</code>, <code>Center</code>, <code>Right</code>, <code>Justify</code>, or <code>JustifyAll</code>.</td></tr>
+<tr><td style="text-align:left"><code>indent</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left"><code>0px</code></td><td style="text-align:left">First-line horizontal indentation.</td></tr>
+<tr><td style="text-align:left"><code>line_break</code></td><td style="text-align:left"><code>LineBreak</code></td><td style="text-align:left"><code>LineBreak.Greedy</code></td><td style="text-align:left"><code>Greedy</code> (first-fit) or <code>Optimal</code> (Knuth–Plass global optimization).</td></tr>
+<tr><td style="text-align:left"><code>hyphens</code></td><td style="text-align:left"><code>Hyphens</code></td><td style="text-align:left"><code>Hyphens.Auto</code></td><td style="text-align:left"><code>Auto</code> (Liang patterns for <code>env lang</code>), <code>Manual</code> (<code>\-</code> and <code>-</code>), or <code>None</code>.</td></tr>
+<tr><td style="text-align:left"><code>overflow_wrap</code></td><td style="text-align:left"><code>OverflowWrap</code></td><td style="text-align:left"><code>OverflowWrap.BreakWord</code></td><td style="text-align:left"><code>BreakWord</code> (emergency mid-word break) or <code>AllowOverflow</code>.</td></tr>
+<tr><td style="text-align:left"><code>word_spacing</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left"><code>0px</code></td><td style="text-align:left">Additional space added to (or subtracted from) the natural width of inter-word spaces.</td></tr>
+<tr><td style="text-align:left"><code>space_stretch</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left"><code>0.5</code></td><td style="text-align:left">How much an inter-word space may stretch during justification, as a fraction of its natural width.</td></tr>
+<tr><td style="text-align:left"><code>space_shrink</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left"><code>1.0 / 3.0</code></td><td style="text-align:left">How much an inter-word space may compress during justification, as a fraction of its natural width.</td></tr>
+<tr><td style="text-align:left"><code>tolerance</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left"><code>2.0</code></td><td style="text-align:left">Maximum acceptable line stretch ratio before Knuth–Plass falls back to emergency stretching.</td></tr>
+<tr><td style="text-align:left"><code>hyphen_penalty</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left"><code>50.0</code></td><td style="text-align:left">Cost added for breaking a line at a discretionary hyphen (higher values reduce hyphenation frequency).</td></tr>
+<tr><td style="text-align:left"><code>line_penalty</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left"><code>10.0</code></td><td style="text-align:left">Base badness added to every line, gently favoring fewer total lines.</td></tr>
+<tr><td style="text-align:left"><code>flagged_demerits</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left"><code>3000.0</code></td><td style="text-align:left">Extra demerits for two consecutive hyphenated lines (&quot;ladders&quot;).</td></tr>
+<tr><td style="text-align:left"><code>fitness_demerits</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left"><code>3000.0</code></td><td style="text-align:left">Extra demerits when adjacent lines differ sharply in tightness (e.g., very tight right above very loose).</td></tr>
+<tr><td style="text-align:left"><code>sentence_space</code></td><td style="text-align:left"><code>Float</code></td><td style="text-align:left"><code>0.0</code></td><td style="text-align:left">Extra stretch/space factor after sentence-ending punctuation (<code>0.0</code> = modern uniform spacing).</td></tr>
+<tr><td style="text-align:left"><code>looseness</code></td><td style="text-align:left"><code>Integer</code></td><td style="text-align:left"><code>0</code></td><td style="text-align:left">Requests Knuth–Plass to set the paragraph <code>N</code> lines longer (positive) or shorter (negative) than optimal when feasible—handy for fixing a lone widow line.</td></tr>
+<tr><td style="text-align:left"><code>min_width</code></td><td style="text-align:left"><code>Distance</code></td><td style="text-align:left"><code>0px</code></td><td style="text-align:left">Non-negative minimum effective measure floor for line breaking.</td></tr>
+</tbody>
+</table></div>
+<hr>
+<p>With <code>\Font</code>, <code>\Text</code>, <code>\TextBounds</code>, and <code>\ParagraphStyle</code>, you can set everything from optically centered UI labels to Knuth–Plass justified book columns. Next, we'll look at mixing rich inline formatting, embedded 2D widgets, and hyperlinks directly inside flowing text with <code>\Span</code>, <code>\InlineBox</code>, <code>\Anchor</code>, and <code>\Link</code>.</p>
+
+      </article>
+      <nav class="dt-pager" aria-label="Chapter navigation">
+        <a class="dt-pager-card dt-pager-prev" href="visual_primitives.html"><span class="dt-pager-label">← Previous</span><span class="dt-pager-title">Visual Primitives, Clipping &amp; Scrolling</span></a>
+        <div class="dt-pager-spacer"></div>
+      </nav>
+
+    </main>
+  </div>
+  <script>
+    (function () {
+      // 1. Light/dark theme toggle
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('dt-theme-btn');
+      const storedTheme = (() => {
+        try { return localStorage.getItem('dt-doc-theme'); } catch (_) { return null; }
+      })();
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        root.setAttribute('data-theme', storedTheme);
+      }
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const current = root.getAttribute('data-theme') || (prefersDark ? 'dark' : 'light');
+          const next = current === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('dt-doc-theme', next); } catch (_) {}
+        });
+      }
+
+      // 2. Mobile drawer toggle
+      const sidebar = document.getElementById('dt-sidebar');
+      const menuBtn = document.getElementById('dt-menu-btn');
+      const backdrop = document.getElementById('dt-backdrop');
+      function setSidebarOpen(open) {
+        if (!sidebar) return;
+        sidebar.classList.toggle('is-open', open);
+        if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (backdrop) backdrop.hidden = !open;
+      }
+      if (menuBtn) {
+        menuBtn.addEventListener('click', () => {
+          setSidebarOpen(!sidebar.classList.contains('is-open'));
+        });
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', () => setSidebarOpen(false));
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setSidebarOpen(false);
+          const switcher = document.getElementById('dt-chapter-switcher');
+          if (switcher) switcher.removeAttribute('open');
+        }
+      });
+
+      // 3. Active-section scroll-spy for floating sidebar TOC
+      const tocLinks = Array.from(document.querySelectorAll('.dt-toc-link'));
+      if (tocLinks.length > 0) {
+        const sections = tocLinks
+          .map((link) => {
+            const id = link.getAttribute('data-target');
+            const el = id ? document.getElementById(id) : null;
+            return el ? { id, el, link } : null;
+          })
+          .filter(Boolean);
+
+        let activeId = null;
+        function setActive(id) {
+          if (id === activeId) return;
+          activeId = id;
+          for (const s of sections) {
+            const match = s.id === id;
+            s.link.classList.toggle('is-active', match);
+            if (match && sidebar) {
+              const linkRect = s.link.getBoundingClientRect();
+              const sideRect = sidebar.getBoundingClientRect();
+              if (linkRect.top < sideRect.top + 40 || linkRect.bottom > sideRect.bottom - 40) {
+                s.link.scrollIntoView({ block: 'nearest' });
+              }
+            }
+          }
+        }
+
+        function updateActiveFromScroll() {
+          const offset = 110;
+          let current = sections[0]?.id || null;
+          for (const s of sections) {
+            if (s.el.getBoundingClientRect().top <= offset) {
+              current = s.id;
+            } else {
+              break;
+            }
+          }
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+            current = sections[sections.length - 1]?.id || current;
+          }
+          setActive(current);
+        }
+
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(() => {
+              updateActiveFromScroll();
+              ticking = false;
+            });
+          }
+        }, { passive: true });
+        updateActiveFromScroll();
+
+        for (const s of sections) {
+          s.link.addEventListener('click', () => {
+            setActive(s.id);
+            setSidebarOpen(false);
+          });
+        }
+      }
+
+      // 4. Copy buttons on code blocks
+      for (const btn of document.querySelectorAll('.dt-copy-btn')) {
+        btn.addEventListener('click', async () => {
+          const block = btn.closest('.dt-code-block');
+          const code = block ? block.querySelector('pre code') : null;
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch (_) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
