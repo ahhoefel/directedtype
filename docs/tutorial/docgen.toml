@@ -1,0 +1,16 @@
+title = "DirectedType Tutorial"
+
+[[sections]]
+title = "Part I: Core Language & Layout"
+pages = [
+  "intro.dt.md",
+  "values_and_expressions.dt.md",
+  "modules_and_components.dt.md",
+  "visual_primitives.dt.md",
+]
+
+[[sections]]
+title = "Reference"
+pages = [
+  { title = "Component Reference (PDF)", path = "../components.pdf" },
+]

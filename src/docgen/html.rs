@@ -21,6 +21,41 @@ pub struct TocEntry {
     pub id: String,
 }
 
+/// A single page entry inside a site navigation section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteNavPage {
+    /// Display title of the page/chapter.
+    pub title: String,
+    /// Relative URL from the current HTML page to this target (e.g. `intro.html`).
+    pub href: String,
+    /// True when this entry represents the page currently being rendered.
+    pub is_current: bool,
+    /// True for sequential doc chapters eligible for Previous / Next footer links.
+    pub is_chapter: bool,
+}
+
+/// A titled group of pages inside the collapsible chapter switcher.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteNavSection {
+    /// Optional section heading (e.g. `"Part I: Core Language & Layout"`).
+    pub title: Option<String>,
+    /// Pages belonging to this section in reading order.
+    pub pages: Vec<SiteNavPage>,
+}
+
+/// Site-wide multi-page navigation attached to an HTML document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteNav {
+    /// Overall documentation/book title (e.g. `"DirectedType Tutorial"`).
+    pub site_title: String,
+    /// Ordered sections and chapters displayed inside the collapsible chapter switcher.
+    pub sections: Vec<SiteNavSection>,
+    /// Previous sequential chapter, if any.
+    pub prev: Option<SiteNavPage>,
+    /// Next sequential chapter, if any.
+    pub next: Option<SiteNavPage>,
+}
+
 /// Options controlling HTML generation.
 #[derive(Debug, Clone)]
 pub struct HtmlOptions {
@@ -29,6 +64,8 @@ pub struct HtmlOptions {
     pub title: Option<String>,
     /// Include the floating sidebar Table of Contents when headings are present.
     pub sidebar_toc: bool,
+    /// Optional site-wide chapter navigation (discovered from `docgen.toml`).
+    pub site_nav: Option<SiteNav>,
 }
 
 impl Default for HtmlOptions {
@@ -36,6 +73,7 @@ impl Default for HtmlOptions {
         Self {
             title: None,
             sidebar_toc: true,
+            site_nav: None,
         }
     }
 }
@@ -201,11 +239,44 @@ pub fn render_markdown_to_html_page(markdown: &str, opts: &HtmlOptions) -> Strin
         .unwrap_or_else(|| "DirectedType Documentation".to_string());
 
     let nav_entries = toc_nav_entries(&rendered.toc);
-    let has_sidebar = opts.sidebar_toc && !nav_entries.is_empty();
+    let has_sidebar = opts.sidebar_toc && (!nav_entries.is_empty() || opts.site_nav.is_some());
     let sidebar_html = if has_sidebar {
-        render_sidebar_nav(&nav_entries, &page_title)
+        render_sidebar_nav(&nav_entries, &page_title, opts.site_nav.as_ref())
     } else {
         String::new()
+    };
+
+    let pager_html = opts
+        .site_nav
+        .as_ref()
+        .map(render_chapter_pager)
+        .unwrap_or_default();
+
+    let topbar_title_html = if let Some(nav) = &opts.site_nav {
+        let home_href = nav
+            .sections
+            .iter()
+            .flat_map(|s| s.pages.iter())
+            .find(|p| p.is_chapter)
+            .map(|p| p.href.as_str())
+            .unwrap_or("#");
+        format!(
+            "<div class=\"dt-topbar-crumb\"><a class=\"dt-topbar-site\" href=\"{home}\">{site}</a><span class=\"dt-topbar-sep\" aria-hidden=\"true\">/</span><a class=\"dt-topbar-title\" href=\"#\">{page}</a></div>",
+            home = escape_html(home_href),
+            site = escape_html(&nav.site_title),
+            page = escape_html(&page_title),
+        )
+    } else {
+        format!(
+            "<a class=\"dt-topbar-title\" href=\"#\">{page}</a>",
+            page = escape_html(&page_title),
+        )
+    };
+
+    let doc_title_tag = if let Some(nav) = &opts.site_nav {
+        format!("{page_title} — {}", nav.site_title)
+    } else {
+        page_title.clone()
     };
 
     let layout_class = if has_sidebar {
@@ -235,7 +306,7 @@ pub fn render_markdown_to_html_page(markdown: &str, opts: &HtmlOptions) -> Strin
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{title_escaped}</title>
+  <title>{doc_title_escaped}</title>
   <style>
 {css}
   </style>
@@ -244,7 +315,7 @@ pub fn render_markdown_to_html_page(markdown: &str, opts: &HtmlOptions) -> Strin
   <header class="dt-topbar">
     <div class="dt-topbar-inner">
       {mobile_toc_button}
-      <a class="dt-topbar-title" href="#">{title_escaped}</a>
+      {topbar_title_html}
       <button class="dt-theme-btn" id="dt-theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
         <span class="dt-theme-icon" aria-hidden="true">◐</span>
       </button>
@@ -257,6 +328,7 @@ pub fn render_markdown_to_html_page(markdown: &str, opts: &HtmlOptions) -> Strin
       <article class="dt-article">
 {body}
       </article>
+{pager_html}
     </main>
   </div>
   <script>
@@ -265,42 +337,156 @@ pub fn render_markdown_to_html_page(markdown: &str, opts: &HtmlOptions) -> Strin
 </body>
 </html>
 "##,
-        title_escaped = escape_html(&page_title),
+        doc_title_escaped = escape_html(&doc_title_tag),
         css = HTML_STYLESHEET,
         mobile_toc_button = mobile_toc_button,
+        topbar_title_html = topbar_title_html,
         mobile_backdrop = mobile_backdrop,
         layout_class = layout_class,
         sidebar_html = sidebar_html,
         body = rendered.body_html,
+        pager_html = pager_html,
         js = HTML_SCRIPT,
     )
 }
 
-fn render_sidebar_nav(entries: &[&TocEntry], title: &str) -> String {
+fn render_sidebar_nav(entries: &[&TocEntry], title: &str, site_nav: Option<&SiteNav>) -> String {
     let min_level = entries.iter().map(|e| e.level).min().unwrap_or(2);
     let mut out = String::new();
-    out.push_str("<aside class=\"dt-sidebar\" id=\"dt-sidebar\" aria-label=\"Table of Contents\">\n");
-    out.push_str("  <div class=\"dt-sidebar-header\">\n");
-    out.push_str("    <div class=\"dt-sidebar-eyebrow\">On this page</div>\n");
-    out.push_str(&format!(
-        "    <a class=\"dt-sidebar-title\" href=\"#\">{title}</a>\n",
-        title = escape_html(title)
-    ));
-    out.push_str("  </div>\n");
-    out.push_str("  <nav class=\"dt-toc\">\n    <ul class=\"dt-toc-list\">\n");
+    out.push_str("<aside class=\"dt-sidebar\" id=\"dt-sidebar\" aria-label=\"Navigation and Table of Contents\">\n");
 
-    for entry in entries {
-        let depth = entry.level.saturating_sub(min_level).min(3);
+    if let Some(nav) = site_nav {
+        let total_chapters = nav
+            .sections
+            .iter()
+            .flat_map(|s| s.pages.iter())
+            .filter(|p| p.is_chapter)
+            .count();
+        let current_chapter_num = nav
+            .sections
+            .iter()
+            .flat_map(|s| s.pages.iter())
+            .filter(|p| p.is_chapter)
+            .position(|p| p.is_current)
+            .map(|idx| idx + 1);
+        let eyebrow = match current_chapter_num {
+            Some(n) if total_chapters > 0 => format!("Chapter {n} of {total_chapters}"),
+            _ => nav.site_title.clone(),
+        };
+
+        out.push_str("  <details class=\"dt-chapter-switcher\" id=\"dt-chapter-switcher\">\n");
+        out.push_str("    <summary class=\"dt-chapter-summary\" title=\"Switch chapter\">\n");
+        out.push_str("      <span class=\"dt-chapter-summary-text\">\n");
         out.push_str(&format!(
-            "      <li class=\"dt-toc-item dt-toc-depth-{depth}\"><a class=\"dt-toc-link\" href=\"#{id}\" data-target=\"{id}\">{text}</a></li>\n",
-            depth = depth,
-            id = escape_html(&entry.id),
-            text = escape_html(&entry.text),
+            "        <span class=\"dt-sidebar-eyebrow\">{eyebrow}</span>\n",
+            eyebrow = escape_html(&eyebrow)
         ));
+        out.push_str(&format!(
+            "        <span class=\"dt-sidebar-title\">{title}</span>\n",
+            title = escape_html(title)
+        ));
+        out.push_str("      </span>\n");
+        out.push_str("      <svg class=\"dt-chapter-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"6 9 12 15 18 9\"/></svg>\n");
+        out.push_str("    </summary>\n");
+        out.push_str("    <nav class=\"dt-chapter-menu\" aria-label=\"Chapters\">\n");
+
+        for section in &nav.sections {
+            if let Some(sec_title) = &section.title {
+                out.push_str(&format!(
+                    "      <div class=\"dt-chapter-section-title\">{}</div>\n",
+                    escape_html(sec_title)
+                ));
+            }
+            out.push_str("      <ul class=\"dt-chapter-list\">\n");
+            for page in &section.pages {
+                let active_cls = if page.is_current { " is-current" } else { "" };
+                let aria_cur = if page.is_current {
+                    " aria-current=\"page\""
+                } else {
+                    ""
+                };
+                out.push_str(&format!(
+                    "        <li class=\"dt-chapter-item\"><a class=\"dt-chapter-link{active_cls}\" href=\"{href}\"{aria_cur}>{text}</a></li>\n",
+                    active_cls = active_cls,
+                    href = escape_html(&page.href),
+                    aria_cur = aria_cur,
+                    text = escape_html(&page.title),
+                ));
+            }
+            out.push_str("      </ul>\n");
+        }
+
+        out.push_str("    </nav>\n");
+        out.push_str("  </details>\n");
+
+        if !entries.is_empty() {
+            out.push_str("  <div class=\"dt-toc-section\">\n");
+            out.push_str("    <div class=\"dt-sidebar-eyebrow dt-toc-eyebrow\">On this page</div>\n");
+            out.push_str("    <nav class=\"dt-toc\">\n      <ul class=\"dt-toc-list\">\n");
+            for entry in entries {
+                let depth = entry.level.saturating_sub(min_level).min(3);
+                out.push_str(&format!(
+                    "        <li class=\"dt-toc-item dt-toc-depth-{depth}\"><a class=\"dt-toc-link\" href=\"#{id}\" data-target=\"{id}\">{text}</a></li>\n",
+                    depth = depth,
+                    id = escape_html(&entry.id),
+                    text = escape_html(&entry.text),
+                ));
+            }
+            out.push_str("      </ul>\n    </nav>\n");
+            out.push_str("  </div>\n");
+        }
+    } else {
+        out.push_str("  <div class=\"dt-sidebar-header\">\n");
+        out.push_str("    <div class=\"dt-sidebar-eyebrow\">On this page</div>\n");
+        out.push_str(&format!(
+            "    <a class=\"dt-sidebar-title\" href=\"#\">{title}</a>\n",
+            title = escape_html(title)
+        ));
+        out.push_str("  </div>\n");
+        out.push_str("  <nav class=\"dt-toc\">\n    <ul class=\"dt-toc-list\">\n");
+
+        for entry in entries {
+            let depth = entry.level.saturating_sub(min_level).min(3);
+            out.push_str(&format!(
+                "      <li class=\"dt-toc-item dt-toc-depth-{depth}\"><a class=\"dt-toc-link\" href=\"#{id}\" data-target=\"{id}\">{text}</a></li>\n",
+                depth = depth,
+                id = escape_html(&entry.id),
+                text = escape_html(&entry.text),
+            ));
+        }
+
+        out.push_str("    </ul>\n  </nav>\n");
     }
 
-    out.push_str("    </ul>\n  </nav>\n");
     out.push_str("</aside>\n");
+    out
+}
+
+fn render_chapter_pager(nav: &SiteNav) -> String {
+    if nav.prev.is_none() && nav.next.is_none() {
+        return String::new();
+    }
+    let mut out = String::new();
+    out.push_str("      <nav class=\"dt-pager\" aria-label=\"Chapter navigation\">\n");
+    if let Some(prev) = &nav.prev {
+        out.push_str(&format!(
+            "        <a class=\"dt-pager-card dt-pager-prev\" href=\"{href}\"><span class=\"dt-pager-label\">← Previous</span><span class=\"dt-pager-title\">{title}</span></a>\n",
+            href = escape_html(&prev.href),
+            title = escape_html(&prev.title),
+        ));
+    } else {
+        out.push_str("        <div class=\"dt-pager-spacer\"></div>\n");
+    }
+    if let Some(next) = &nav.next {
+        out.push_str(&format!(
+            "        <a class=\"dt-pager-card dt-pager-next\" href=\"{href}\"><span class=\"dt-pager-label\">Next →</span><span class=\"dt-pager-title\">{title}</span></a>\n",
+            href = escape_html(&next.href),
+            title = escape_html(&next.title),
+        ));
+    } else {
+        out.push_str("        <div class=\"dt-pager-spacer\"></div>\n");
+    }
+    out.push_str("      </nav>\n");
     out
 }
 
@@ -1599,6 +1785,199 @@ const HTML_STYLESHEET: &str = r#"    :root {
       text-decoration: none;
     }
 
+    /* Topbar site/chapter breadcrumb */
+    .dt-topbar-crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .dt-topbar-site {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .dt-topbar-site:hover {
+      color: var(--accent);
+    }
+
+    .dt-topbar-sep {
+      color: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Collapsible chapter switcher at the top of the left sidebar */
+    .dt-chapter-switcher {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-chapter-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-chapter-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .dt-chapter-summary:hover {
+      border-color: var(--accent);
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-summary {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-chapter-summary-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dt-chapter-summary .dt-sidebar-title {
+      line-height: 1.3;
+    }
+
+    .dt-chapter-chevron {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.15s;
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .dt-chapter-menu {
+      margin-top: 8px;
+      padding: 4px 2px 2px;
+    }
+
+    .dt-chapter-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 8px 8px 4px;
+    }
+
+    .dt-chapter-section-title:first-child {
+      padding-top: 2px;
+    }
+
+    .dt-chapter-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-chapter-item {
+      margin: 2px 0;
+    }
+
+    .dt-chapter-link {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 7px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-chapter-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-chapter-link.is-current {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .dt-toc-eyebrow {
+      padding: 0 10px 6px;
+    }
+
+    /* Previous / Next chapter footer */
+    .dt-pager {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .dt-pager-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-pager-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-pager-next {
+      text-align: right;
+    }
+
+    .dt-pager-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .dt-pager-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .dt-pager-card:hover .dt-pager-title {
+      color: var(--accent);
+    }
+
+    @media (max-width: 640px) {
+      .dt-pager {
+        grid-template-columns: 1fr;
+      }
+      .dt-topbar-site,
+      .dt-topbar-sep {
+        display: none;
+      }
+    }
+
     .dt-toc-list {
       list-style: none;
       margin: 0;
@@ -2061,7 +2440,11 @@ const HTML_SCRIPT: &str = r#"    (function () {
         backdrop.addEventListener('click', () => setSidebarOpen(false));
       }
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') setSidebarOpen(false);
+        if (e.key === 'Escape') {
+          setSidebarOpen(false);
+          const switcher = document.getElementById('dt-chapter-switcher');
+          if (switcher) switcher.removeAttribute('open');
+        }
       });
 
       // 3. Active-section scroll-spy for floating sidebar TOC
@@ -2273,11 +2656,61 @@ Paragraph with **bold**, *italic*, `\\Text`, and `snake_case_name` plus a [link]
             &HtmlOptions {
                 title: Some("Custom Title".to_string()),
                 sidebar_toc: false,
+                site_nav: None,
             },
         );
         assert!(html.contains("<title>Custom Title</title>"));
         assert!(html.contains("no-sidebar"));
         assert!(!html.contains("<aside class=\"dt-sidebar\""));
+    }
+
+    #[test]
+    fn test_site_nav_chapter_switcher_and_pager() {
+        let md = "# Values & Expressions\n\n## Types\n\nHello.\n\n## Operators\n\nWorld.\n";
+        let prev = SiteNavPage {
+            title: "Introduction".to_string(),
+            href: "intro.html".to_string(),
+            is_current: false,
+            is_chapter: true,
+        };
+        let curr = SiteNavPage {
+            title: "Values & Expressions".to_string(),
+            href: "values_and_expressions.html".to_string(),
+            is_current: true,
+            is_chapter: true,
+        };
+        let next = SiteNavPage {
+            title: "Modules & Components".to_string(),
+            href: "modules_and_components.html".to_string(),
+            is_current: false,
+            is_chapter: true,
+        };
+        let nav = SiteNav {
+            site_title: "DirectedType Tutorial".to_string(),
+            sections: vec![SiteNavSection {
+                title: Some("Part I".to_string()),
+                pages: vec![prev.clone(), curr, next.clone()],
+            }],
+            prev: Some(prev),
+            next: Some(next),
+        };
+        let html = render_markdown_to_html_page(
+            md,
+            &HtmlOptions {
+                title: None,
+                sidebar_toc: true,
+                site_nav: Some(nav),
+            },
+        );
+        // Collapsible chapter switcher separated from page headings
+        assert!(html.contains("<details class=\"dt-chapter-switcher\""));
+        assert!(html.contains("Chapter 2 of 3"));
+        assert!(html.contains("dt-chapter-link is-current\" href=\"values_and_expressions.html\" aria-current=\"page\""));
+        assert!(html.contains("On this page"));
+        assert!(html.contains("data-target=\"types\""));
+        // Previous / Next chapter footer cards
+        assert!(html.contains("dt-pager-prev\" href=\"intro.html\""));
+        assert!(html.contains("dt-pager-next\" href=\"modules_and_components.html\""));
     }
 
     #[test]

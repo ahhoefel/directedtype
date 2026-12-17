@@ -9,7 +9,7 @@ use vello::Scene;
 
 pub use html::{
     expand_markdown_toc, extract_headings, render_markdown_to_html_page, slugify_heading,
-    HtmlOptions, TocEntry,
+    HtmlOptions, SiteNav, SiteNavPage, SiteNavSection, TocEntry,
 };
 
 use crate::compiler::{CompiledDocument, FsResolver, ResolvedLayout};
@@ -651,7 +651,11 @@ pub fn compile_doc_file(
     }
 
     if let Some(html_path) = out_html {
-        let html_page = render_markdown_to_html_page(&raw_markdown, &options.html_options);
+        let mut html_opts = options.html_options.clone();
+        if html_opts.site_nav.is_none() {
+            html_opts.site_nav = load_site_nav_for_file(input_path)?;
+        }
+        let html_page = render_markdown_to_html_page(&raw_markdown, &html_opts);
         if let Some(parent) = html_path.parent() {
             if !parent.as_os_str().is_empty() {
                 fs::create_dir_all(parent).map_err(|e| {
@@ -666,6 +670,220 @@ pub fn compile_doc_file(
     }
 
     Ok(output)
+}
+
+fn normalize_lexical_path(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if matches!(out.components().next_back(), Some(Component::Normal(_))) {
+                    out.pop();
+                } else if !matches!(
+                    out.components().next_back(),
+                    Some(Component::RootDir | Component::Prefix(_))
+                ) {
+                    out.push(comp.as_os_str());
+                }
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
+
+fn canonical_or_normalized(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|_| {
+        if path.is_absolute() {
+            normalize_lexical_path(path)
+        } else if let Ok(cwd) = std::env::current_dir() {
+            normalize_lexical_path(&cwd.join(path))
+        } else {
+            normalize_lexical_path(path)
+        }
+    })
+}
+
+fn relative_posix_path(from_dir: &Path, to_path: &Path) -> String {
+    let from_norm = canonical_or_normalized(from_dir);
+    let to_norm = canonical_or_normalized(to_path);
+    let from_comps: Vec<_> = from_norm.components().collect();
+    let to_comps: Vec<_> = to_norm.components().collect();
+
+    let mut common = 0;
+    while common < from_comps.len()
+        && common < to_comps.len()
+        && from_comps[common] == to_comps[common]
+    {
+        common += 1;
+    }
+
+    let mut parts: Vec<String> = Vec::new();
+    for _ in common..from_comps.len() {
+        parts.push("..".to_string());
+    }
+    for comp in &to_comps[common..] {
+        parts.push(comp.as_os_str().to_string_lossy().into_owned());
+    }
+    if parts.is_empty() {
+        ".".to_string()
+    } else {
+        parts.join("/")
+    }
+}
+
+fn find_docgen_manifest(start_dir: &Path) -> Option<PathBuf> {
+    let mut dir = canonical_or_normalized(start_dir);
+    loop {
+        let candidate = dir.join("docgen.toml");
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        if dir.join("Cargo.toml").is_file() || dir.join("dt.toml").is_file() {
+            return None;
+        }
+        if !dir.pop() {
+            return None;
+        }
+    }
+}
+
+fn extract_doc_title_from_file(path: &Path) -> String {
+    if let Ok(src) = fs::read_to_string(path) {
+        if let Some(h1) = extract_headings(&src).into_iter().find(|h| h.level == 1) {
+            if !h1.text.is_empty() {
+                return h1.text;
+            }
+        }
+    }
+    doc_stem_from_path(path)
+}
+
+/// Discovers a `docgen.toml` manifest for `input_path` and builds its [`SiteNav`]
+/// (ordered sections, chapter switcher entries, active page marker, and Prev/Next links).
+pub fn load_site_nav_for_file(input_path: &Path) -> Result<Option<SiteNav>, String> {
+    let input_dir = input_path.parent().unwrap_or_else(|| Path::new("."));
+    let Some(manifest_path) = find_docgen_manifest(input_dir) else {
+        return Ok(None);
+    };
+    let manifest_dir = manifest_path.parent().unwrap_or_else(|| Path::new("."));
+    let raw = fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("Failed to read '{}': {e}", manifest_path.display()))?;
+    let parsed: toml::Value = toml::from_str(&raw)
+        .map_err(|e| format!("Failed to parse '{}': {e}", manifest_path.display()))?;
+
+    let site_title = parsed
+        .get("title")
+        .and_then(|v| v.as_str())
+        .unwrap_or("DirectedType Documentation")
+        .to_string();
+
+    let current_abs = canonical_or_normalized(input_path);
+    let mut sections: Vec<SiteNavSection> = Vec::new();
+    let mut flat_chapters: Vec<SiteNavPage> = Vec::new();
+
+    let parse_page_list = |arr: &[toml::Value],
+                           sections_pages: &mut Vec<SiteNavPage>,
+                           flat_chapters: &mut Vec<SiteNavPage>|
+     -> Result<(), String> {
+        for item in arr {
+            let (rel_path_str, explicit_title) = match item {
+                toml::Value::String(s) => (s.as_str(), None),
+                toml::Value::Table(tbl) => {
+                    let p = tbl
+                        .get("path")
+                        .and_then(|v| v.as_str())
+                        .ok_or_else(|| {
+                            format!(
+                                "Page entry in '{}' is missing required 'path' string",
+                                manifest_path.display()
+                            )
+                        })?;
+                    let t = tbl.get("title").and_then(|v| v.as_str()).map(|s| s.to_string());
+                    (p, t)
+                }
+                other => {
+                    return Err(format!(
+                        "Invalid page entry in '{}': expected string or table, got {}",
+                        manifest_path.display(),
+                        other.type_str()
+                    ));
+                }
+            };
+
+            let src_path = manifest_dir.join(rel_path_str);
+            let is_chapter = rel_path_str.ends_with(".dt.md");
+            let is_current = canonical_or_normalized(&src_path) == current_abs;
+
+            let title = explicit_title.unwrap_or_else(|| extract_doc_title_from_file(&src_path));
+            let target_path = if is_chapter {
+                default_output_html_path(&src_path)
+            } else {
+                src_path.clone()
+            };
+            let href = relative_posix_path(input_dir, &target_path);
+
+            let page = SiteNavPage {
+                title,
+                href,
+                is_current,
+                is_chapter,
+            };
+            if is_chapter {
+                flat_chapters.push(page.clone());
+            }
+            sections_pages.push(page);
+        }
+        Ok(())
+    };
+
+    if let Some(section_arr) = parsed.get("sections").and_then(|v| v.as_array()) {
+        for sec in section_arr {
+            let sec_tbl = sec.as_table().ok_or_else(|| {
+                format!("Each [[sections]] entry in '{}' must be a table", manifest_path.display())
+            })?;
+            let sec_title = sec_tbl
+                .get("title")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let mut pages = Vec::new();
+            if let Some(page_arr) = sec_tbl.get("pages").and_then(|v| v.as_array()) {
+                parse_page_list(page_arr, &mut pages, &mut flat_chapters)?;
+            }
+            if !pages.is_empty() {
+                sections.push(SiteNavSection {
+                    title: sec_title,
+                    pages,
+                });
+            }
+        }
+    } else if let Some(page_arr) = parsed.get("pages").and_then(|v| v.as_array()) {
+        let mut pages = Vec::new();
+        parse_page_list(page_arr, &mut pages, &mut flat_chapters)?;
+        if !pages.is_empty() {
+            sections.push(SiteNavSection {
+                title: None,
+                pages,
+            });
+        }
+    }
+
+    if sections.is_empty() {
+        return Ok(None);
+    }
+
+    let cur_idx = flat_chapters.iter().position(|p| p.is_current);
+    let prev = cur_idx.and_then(|idx| idx.checked_sub(1).and_then(|i| flat_chapters.get(i).cloned()));
+    let next = cur_idx.and_then(|idx| flat_chapters.get(idx + 1).cloned());
+
+    Ok(Some(SiteNav {
+        site_title,
+        sections,
+        prev,
+        next,
+    }))
 }
 
 /// Compiles a `.dt.md` file on disk into its target `.md` file and rendered PNG images.
@@ -1186,5 +1404,30 @@ mod tests {
         let err2 = compile_markdown_str(unexpected_ok_md, label, base_dir, image_dir, "images/test", &mut renderer)
             .expect_err("dt compile-error should error when code compiles");
         assert!(err2.contains("Expected compile error in ```dt compile-error block"), "got: {err2}");
+    }
+
+    #[test]
+    fn test_load_site_nav_from_tutorial_docgen_toml() {
+        let mid_path = Path::new("docs/tutorial/values_and_expressions.dt.md");
+        let nav = load_site_nav_for_file(mid_path)
+            .expect("manifest loads cleanly")
+            .expect("docs/tutorial/docgen.toml discovered");
+
+        assert_eq!(nav.site_title, "DirectedType Tutorial");
+        assert!(nav.sections.len() >= 1);
+        assert_eq!(nav.prev.as_ref().map(|p| p.href.as_str()), Some("intro.html"));
+        assert_eq!(
+            nav.next.as_ref().map(|p| p.href.as_str()),
+            Some("modules_and_components.html")
+        );
+
+        let current_pages: Vec<_> = nav
+            .sections
+            .iter()
+            .flat_map(|s| s.pages.iter())
+            .filter(|p| p.is_current)
+            .collect();
+        assert_eq!(current_pages.len(), 1);
+        assert_eq!(current_pages[0].href, "values_and_expressions.html");
     }
 }

@@ -224,6 +224,7 @@ fn main() {
         html_options: HtmlOptions {
             title: None,
             sidebar_toc,
+            site_nav: None,
         },
     };
 
@@ -253,13 +254,13 @@ fn main() {
 
         while let Ok(Ok(event)) = rx.recv() {
             if matches!(event.kind, EventKind::Modify(_) | EventKind::Create(_)) {
-                let is_dt_md = event.paths.iter().any(|p| {
+                let is_doc_source = event.paths.iter().any(|p| {
                     p.file_name()
                         .and_then(|s| s.to_str())
-                        .map(|s| s.ends_with(".dt.md"))
+                        .map(|s| s.ends_with(".dt.md") || s == "docgen.toml")
                         .unwrap_or(false)
                 });
-                if is_dt_md {
+                if is_doc_source {
                     // Drain any rapid consecutive events
                     std::thread::sleep(Duration::from_millis(60));
                     while rx.try_recv().is_ok() {}
