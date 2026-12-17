@@ -8,6 +8,7 @@ pages = [
   "modules_and_components.dt.md",
   "visual_primitives.dt.md",
   "text_fonts_and_paragraphs.dt.md",
+  "inline_components.dt.md",
 ]
 
 [[sections]]
