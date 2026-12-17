@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CLI Tools &amp; Developer Workflow — DirectedType Tutorial</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --surface: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --code-bg: #f8fafc;
+      --code-header-bg: #f1f5f9;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-text: #0f172a;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-header: #fee2e2;
+      --error-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+      --tok-keyword: #7c3aed;
+      --tok-component: #0369a1;
+      --tok-type: #0f766e;
+      --tok-prop: #1d4ed8;
+      --tok-fn: #b45309;
+      --tok-string: #15803d;
+      --tok-number: #c2410c;
+      --tok-color: #be185d;
+      --tok-comment: #64748b;
+      --sidebar-width: 272px;
+      --topbar-height: 54px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --bg-subtle: #0f172a;
+        --surface: #1e293b;
+        --text: #e2e8f0;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --code-bg: #0f172a;
+        --code-header-bg: #162033;
+        --inline-code-bg: #1e293b;
+        --inline-code-text: #e2e8f0;
+        --error-bg: rgba(127, 29, 29, 0.25);
+        --error-border: #7f1d1d;
+        --error-header: rgba(127, 29, 29, 0.45);
+        --error-text: #fecaca;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+        --tok-keyword: #c4b5fd;
+        --tok-component: #7dd3fc;
+        --tok-type: #5eead4;
+        --tok-prop: #93c5fd;
+        --tok-fn: #fcd34d;
+        --tok-string: #86efac;
+        --tok-number: #fdba74;
+        --tok-color: #f9a8d4;
+        --tok-comment: #64748b;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --code-bg: #0f172a;
+      --code-header-bg: #162033;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #e2e8f0;
+      --error-bg: rgba(127, 29, 29, 0.25);
+      --error-border: #7f1d1d;
+      --error-header: rgba(127, 29, 29, 0.45);
+      --error-text: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --tok-keyword: #c4b5fd;
+      --tok-component: #7dd3fc;
+      --tok-type: #5eead4;
+      --tok-prop: #93c5fd;
+      --tok-fn: #fcd34d;
+      --tok-string: #86efac;
+      --tok-number: #fdba74;
+      --tok-color: #f9a8d4;
+      --tok-comment: #64748b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    /* Top bar */
+    .dt-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--topbar-height);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-topbar-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dt-topbar-title {
+      font-weight: 650;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+      margin-right: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dt-menu-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .dt-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-theme-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Page layout */
+    .dt-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: grid;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .dt-layout.has-sidebar {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .dt-layout.no-sidebar {
+      grid-template-columns: minmax(0, 800px);
+      justify-content: center;
+    }
+
+    /* Floating sticky sidebar */
+    .dt-sidebar {
+      position: sticky;
+      top: calc(var(--topbar-height) + 24px);
+      max-height: calc(100vh - var(--topbar-height) - 48px);
+      overflow-y: auto;
+      padding: 16px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .dt-sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    .dt-sidebar-header {
+      padding: 0 8px 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-sidebar-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .dt-sidebar-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    /* Topbar site/chapter breadcrumb */
+    .dt-topbar-crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .dt-topbar-site {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .dt-topbar-site:hover {
+      color: var(--accent);
+    }
+
+    .dt-topbar-sep {
+      color: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Collapsible chapter switcher at the top of the left sidebar */
+    .dt-chapter-switcher {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-chapter-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-chapter-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .dt-chapter-summary:hover {
+      border-color: var(--accent);
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-summary {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-chapter-summary-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dt-chapter-summary .dt-sidebar-title {
+      line-height: 1.3;
+    }
+
+    .dt-chapter-chevron {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.15s;
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .dt-chapter-menu {
+      margin-top: 8px;
+      padding: 4px 2px 2px;
+    }
+
+    .dt-chapter-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 8px 8px 4px;
+    }
+
+    .dt-chapter-section-title:first-child {
+      padding-top: 2px;
+    }
+
+    .dt-chapter-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-chapter-item {
+      margin: 2px 0;
+    }
+
+    .dt-chapter-link {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 7px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-chapter-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-chapter-link.is-current {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .dt-toc-eyebrow {
+      padding: 0 10px 6px;
+    }
+
+    /* Previous / Next chapter footer */
+    .dt-pager {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .dt-pager-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-pager-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-pager-next {
+      text-align: right;
+    }
+
+    .dt-pager-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .dt-pager-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .dt-pager-card:hover .dt-pager-title {
+      color: var(--accent);
+    }
+
+    @media (max-width: 640px) {
+      .dt-pager {
+        grid-template-columns: 1fr;
+      }
+      .dt-topbar-site,
+      .dt-topbar-sep {
+        display: none;
+      }
+    }
+
+    .dt-toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-toc-item {
+      margin: 2px 0;
+    }
+
+    .dt-toc-link {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border-left: 2px solid transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.4;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dt-toc-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-toc-link.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dt-toc-depth-0 .dt-toc-link {
+      font-weight: 550;
+      margin-top: 6px;
+    }
+
+    .dt-toc-depth-0:first-child .dt-toc-link {
+      margin-top: 0;
+    }
+
+    .dt-toc-depth-1 .dt-toc-link {
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .dt-toc-depth-2 .dt-toc-link {
+      padding-left: 32px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .dt-toc-depth-3 .dt-toc-link {
+      padding-left: 42px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Inline TOC (when <!-- toc --> is used) */
+    .dt-inline-toc {
+      margin: 24px 0 32px;
+      padding: 18px 22px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .dt-inline-toc-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .dt-inline-toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-inline-toc li {
+      margin: 4px 0;
+    }
+
+    .dt-inline-toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14.5px;
+    }
+
+    .dt-inline-toc a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .dt-inline-toc-depth-1 { padding-left: 16px; }
+    .dt-inline-toc-depth-2 { padding-left: 32px; }
+    .dt-inline-toc-depth-3 { padding-left: 48px; }
+
+    /* Article typography */
+    .dt-content {
+      min-width: 0;
+    }
+
+    .dt-article {
+      max-width: 780px;
+    }
+
+    .dt-article h1,
+    .dt-article h2,
+    .dt-article h3,
+    .dt-article h4,
+    .dt-article h5,
+    .dt-article h6 {
+      scroll-margin-top: calc(var(--topbar-height) + 24px);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      position: relative;
+    }
+
+    .dt-article h1 {
+      font-size: 2.25rem;
+      font-weight: 750;
+      margin: 0 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin: 48px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h3 {
+      font-size: 1.28rem;
+      font-weight: 650;
+      margin: 34px 0 12px;
+    }
+
+    .dt-article h4 {
+      font-size: 1.08rem;
+      font-weight: 650;
+      margin: 26px 0 10px;
+    }
+
+    .dt-anchor {
+      margin-left: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+
+    .dt-article h2:hover .dt-anchor,
+    .dt-article h3:hover .dt-anchor,
+    .dt-article h4:hover .dt-anchor,
+    .dt-anchor:focus {
+      opacity: 1;
+    }
+
+    .dt-anchor:hover {
+      color: var(--accent);
+    }
+
+    .dt-article p {
+      margin: 0 0 16px;
+    }
+
+    .dt-article a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+
+    .dt-article ul,
+    .dt-article ol {
+      margin: 0 0 18px;
+      padding-left: 24px;
+    }
+
+    .dt-article li {
+      margin: 6px 0;
+    }
+
+    .dt-article hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 32px 0;
+    }
+
+    .dt-article blockquote {
+      margin: 20px 0;
+      padding: 12px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-secondary);
+    }
+
+    .dt-article blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Inline code */
+    .dt-article :not(pre) > code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.875em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      border: 1px solid var(--border);
+    }
+
+    /* Code blocks */
+    .dt-code-block {
+      margin: 18px 0 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--code-header-bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dt-code-lang {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 11px;
+    }
+
+    .dt-copy-btn {
+      padding: 2px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-copy-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-code-block pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .dt-code-block code {
+      font-family: inherit;
+    }
+
+    /* Error code block */
+    .dt-error-block {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .dt-error-block .dt-code-header {
+      background: var(--error-header);
+      border-bottom-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .dt-error-block pre {
+      color: var(--error-text);
+    }
+
+    /* Syntax tokens */
+    .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+    .tok-component { color: var(--tok-component); font-weight: 600; }
+    .tok-type { color: var(--tok-type); font-weight: 500; }
+    .tok-prop { color: var(--tok-prop); }
+    .tok-fn { color: var(--tok-fn); }
+    .tok-string { color: var(--tok-string); }
+    .tok-number { color: var(--tok-number); }
+    .tok-color { color: var(--tok-color); }
+    .tok-comment { color: var(--tok-comment); font-style: italic; }
+
+    .tok-swatch {
+      display: inline-block;
+      width: 0.72em;
+      height: 0.72em;
+      margin-right: 4px;
+      vertical-align: -1px;
+      border-radius: 2px;
+      border: 1px solid rgba(128, 128, 128, 0.45);
+    }
+
+    /* Rendered DirectedType output figures */
+    .dt-figure {
+      margin: 14px 0 26px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    .dt-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Side-by-side docgen tables */
+    .dt-side-by-side {
+      margin: 18px 0 24px;
+      overflow-x: auto;
+    }
+
+    .dt-side-by-side > table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 16px 0;
+      margin: 0 -16px;
+    }
+
+    .dt-side-by-side > table > tbody > tr > td,
+    .dt-side-by-side > table > tr > td {
+      vertical-align: top;
+      width: 50%;
+    }
+
+    /* GFM data tables */
+    .dt-table-wrap {
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .dt-table-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .dt-table-wrap th,
+    .dt-table-wrap td {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .dt-table-wrap th {
+      background: var(--bg-subtle);
+      font-weight: 650;
+    }
+
+    /* Responsive drawer on narrower screens */
+    .dt-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    @media (max-width: 960px) {
+      .dt-menu-btn {
+        display: inline-flex;
+      }
+
+      .dt-layout.has-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding-top: 24px;
+      }
+
+      .dt-sidebar {
+        position: fixed;
+        top: var(--topbar-height);
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        width: min(300px, 85vw);
+        max-height: none;
+        border-radius: 0;
+        border-top: 0;
+        border-left: 0;
+        border-bottom: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+
+      .dt-sidebar.is-open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dt-topbar">
+    <div class="dt-topbar-inner">
+      <button class="dt-menu-btn" id="dt-menu-btn" type="button" aria-label="Toggle table of contents" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="15" y2="18"/></svg>
+        <span>Contents</span>
+      </button>
+      <div class="dt-topbar-crumb"><a class="dt-topbar-site" href="intro.html">DirectedType Tutorial</a><span class="dt-topbar-sep" aria-hidden="true">/</span><a class="dt-topbar-title" href="#">CLI Tools &amp; Developer Workflow</a></div>
+      <button class="dt-theme-btn" id="dt-theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="dt-theme-icon" aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+  <div class="dt-backdrop" id="dt-backdrop" hidden></div>
+  <div class="dt-layout has-sidebar">
+    <aside class="dt-sidebar" id="dt-sidebar" aria-label="Navigation and Table of Contents">
+  <details class="dt-chapter-switcher" id="dt-chapter-switcher">
+    <summary class="dt-chapter-summary" title="Switch chapter">
+      <span class="dt-chapter-summary-text">
+        <span class="dt-sidebar-eyebrow">Chapter 13 of 13</span>
+        <span class="dt-sidebar-title">CLI Tools &amp; Developer Workflow</span>
+      </span>
+      <svg class="dt-chapter-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <nav class="dt-chapter-menu" aria-label="Chapters">
+      <div class="dt-chapter-section-title">Part I: Core Language &amp; Layout</div>
+      <ul class="dt-chapter-list">
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="intro.html">DirectedType Tutorial</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="values_and_expressions.html">Values, Types, Expressions &amp; Scoping</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="modules_and_components.html">Modules, Components &amp; Composition Patterns</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="visual_primitives.html">Visual Primitives, Clipping &amp; Scrolling</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="text_fonts_and_paragraphs.html">Text, Fonts &amp; Paragraph Layout</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="inline_components.html">Inline Components, Text Flow &amp; Navigation</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="expressions_as_properties.html">Expressions as Properties (\Expr)</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="structural_match.html">Structural Switches &amp; Responsive Layouts (\match)</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="timers_and_transitions.html">Timers, Transitions &amp; Animation</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="reactive_state_and_companions.html">Reactive State, Events &amp; Companion Components</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="dom_transforms.html">DOM Transforms &amp; Prepare Hooks (on_prepare)</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="pagination.html">Page Layout &amp; Multi-Page Pagination</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link is-current" href="cli_tools.html" aria-current="page">CLI Tools &amp; Developer Workflow</a></li>
+      </ul>
+      <div class="dt-chapter-section-title">Reference</div>
+      <ul class="dt-chapter-list">
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="../components.pdf">Component Reference (PDF)</a></li>
+      </ul>
+    </nav>
+  </details>
+  <div class="dt-toc-section">
+    <div class="dt-sidebar-eyebrow dt-toc-eyebrow">On this page</div>
+    <nav class="dt-toc">
+      <ul class="dt-toc-list">
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#interactive-viewer-cargo-viewer" data-target="interactive-viewer-cargo-viewer">Interactive Viewer (cargo viewer)</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#viewer-options" data-target="viewer-options">Viewer Options</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#built-in-dom--dag-inspector" data-target="built-in-dom--dag-inspector">Built-In DOM / DAG Inspector</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#vector-pdf-compiler-cargo-dt2pdf" data-target="vector-pdf-compiler-cargo-dt2pdf">Vector PDF Compiler (cargo dt2pdf)</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#dt2pdf-options" data-target="dt2pdf-options">dt2pdf Options</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#component-reference-generator-cargo-dtdoc" data-target="component-reference-generator-cargo-dtdoc">Component Reference Generator (cargo dtdoc)</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#dtdoc-options" data-target="dtdoc-options">dtdoc Options</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#tutorial--doc-compiler-cargo-docgen" data-target="tutorial--doc-compiler-cargo-docgen">Tutorial &amp; Doc Compiler (cargo docgen)</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#code-fence-directives" data-target="code-fence-directives">Code Fence Directives</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#table-of-contents--multi-page-navigation-docgentoml" data-target="table-of-contents--multi-page-navigation-docgentoml">Table of Contents &amp; Multi-Page Navigation (docgen.toml)</a></li>
+      </ul>
+    </nav>
+  </div>
+</aside>
+
+    <main class="dt-content" id="dt-content">
+      <article class="dt-article">
+<h1 id="cli-tools--developer-workflow">CLI Tools &amp; Developer Workflow</h1>
+<nav class="dt-inline-toc" aria-label="Table of Contents">
+  <div class="dt-inline-toc-title">Table of Contents</div>
+  <ul>
+    <li class="dt-inline-toc-depth-0"><a href="#interactive-viewer-cargo-viewer">Interactive Viewer (cargo viewer)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#viewer-options">Viewer Options</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#built-in-dom--dag-inspector">Built-In DOM / DAG Inspector</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#vector-pdf-compiler-cargo-dt2pdf">Vector PDF Compiler (cargo dt2pdf)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#dt2pdf-options">dt2pdf Options</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#component-reference-generator-cargo-dtdoc">Component Reference Generator (cargo dtdoc)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#dtdoc-options">dtdoc Options</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#tutorial--doc-compiler-cargo-docgen">Tutorial &amp; Doc Compiler (cargo docgen)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#code-fence-directives">Code Fence Directives</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#table-of-contents--multi-page-navigation-docgentoml">Table of Contents &amp; Multi-Page Navigation (docgen.toml)</a></li>
+  </ul>
+</nav>
+<p>DirectedType ships with four command-line tools configured as Cargo aliases in <code>.cargo/config.toml</code>—covering interactive development, print-ready vector PDF publishing, automatic API reference generation, and live-verified tutorial authoring:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Command</th><th style="text-align:left">Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><strong><code>cargo viewer</code></strong></td><td style="text-align:left">Interactive GPU viewer with hot-reload, headless PNG rendering, DOM dump, and built-in DOM / DAG Inspector.</td></tr>
+<tr><td style="text-align:left"><strong><code>cargo dt2pdf</code></strong></td><td style="text-align:left">Vector PDF compiler with embedded fonts, images, internal/external links, and bookmarks.</td></tr>
+<tr><td style="text-align:left"><strong><code>cargo dtdoc</code></strong></td><td style="text-align:left">Automatic component reference PDF generator scanning <code>.dt</code> modules.</td></tr>
+<tr><td style="text-align:left"><strong><code>cargo docgen</code></strong></td><td style="text-align:left">Markdown + standalone HTML documentation compiler for <code>.dt.md</code> files (what builds this tutorial!).</td></tr>
+<tr><td style="text-align:left"><strong><code>cargo build-wasm</code></strong></td><td style="text-align:left">Compiles Rust companion <code>.rs</code> files into sibling <code>.wasm</code> binaries for sandboxed execution.</td></tr>
+</tbody>
+</table></div>
+<h2 id="interactive-viewer-cargo-viewer">Interactive Viewer (<code>cargo viewer</code>)<a class="dt-anchor" href="#interactive-viewer-cargo-viewer" aria-label="Link to section">#</a></h2>
+<p><code>cargo viewer</code> compiles a <code>.dt</code> document, opens a native GPU-accelerated Vello window, and watches the <code>.dt</code> file (plus imported modules and referenced image assets) for live hot-reload on save:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">bash</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-bash"># Open interactively at 1024x720
+cargo viewer examples/book_demo.dt -w 1024 -h 720
+
+# Render headlessly directly to a PNG image (ideal for CI or visual regression snapshots)
+cargo viewer examples/demo.dt -o preview.png -w 800 -h 600
+
+# Print the evaluated DOM tree and resolved coordinates to stdout and exit
+cargo viewer examples/demo.dt --dump-dom</code></pre>
+</div>
+<h3 id="viewer-options">Viewer Options<a class="dt-anchor" href="#viewer-options" aria-label="Link to section">#</a></h3>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Flag</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>-w, --width &lt;INT&gt;</code></td><td style="text-align:left">Initial viewport width in logical pixels (default: <code>800</code>).</td></tr>
+<tr><td style="text-align:left"><code>-h, --height &lt;INT&gt;</code></td><td style="text-align:left">Initial viewport height in logical pixels (default: <code>600</code>).</td></tr>
+<tr><td style="text-align:left"><code>-o, --output &lt;PATH&gt;</code></td><td style="text-align:left">Render headlessly to a PNG file and exit without opening a window.</td></tr>
+<tr><td style="text-align:left"><code>-d, --dump-dom</code></td><td style="text-align:left">Print the evaluated DOM tree to stdout and exit.</td></tr>
+<tr><td style="text-align:left"><code>--assert-level &lt;LEVEL&gt;</code></td><td style="text-align:left">Layout <code>\assert</code> verification mode: <code>off</code>, <code>geometric</code> <em>(default)</em>, <code>critical</code>, or <code>sample</code>.</td></tr>
+<tr><td style="text-align:left"><code>--strict-asserts</code></td><td style="text-align:left">Promote unverifiable layout assert warnings into hard errors.</td></tr>
+<tr><td style="text-align:left"><code>--assert-samples &lt;N&gt;</code></td><td style="text-align:left">Viewport sample count when using <code>--assert-level sample</code> (default: <code>9</code>).</td></tr>
+<tr><td style="text-align:left"><code>--assert-viewports &lt;LIST&gt;</code></td><td style="text-align:left">Extra comma-separated <code>WxH</code> viewports to verify (e.g., <code>320x480,1440x900</code>).</td></tr>
+</tbody>
+</table></div>
+<h3 id="built-in-dom--dag-inspector">Built-In DOM / DAG Inspector<a class="dt-anchor" href="#built-in-dom--dag-inspector" aria-label="Link to section">#</a></h3>
+<p>Click the <strong>Inspect</strong> toggle in the viewer's navigation bar to open the built-in <strong>DOM &amp; DAG Inspector</strong> side panel:</p>
+<ul>
+  <li><strong>Visual Element Picker:</strong> Hover and click any primitive on the canvas to highlight its exact bounding box and select it in the DOM tree.</li>
+  <li><strong>Live Property &amp; Source Inspection:</strong> Inspect every resolved port (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>, <code>baseline</code>, <code>color</code>, <code>clip</code>, <code>\state</code>) alongside its authored equation.</li>
+  <li><strong>Dependency Graph Navigation:</strong> Click any property in the inspector detail pane to trace its upstream dependencies and downstream dependents across the DAG—making layout debugging and cycle/alignment investigations immediate.</li>
+</ul>
+<h2 id="vector-pdf-compiler-cargo-dt2pdf">Vector PDF Compiler (<code>cargo dt2pdf</code>)<a class="dt-anchor" href="#vector-pdf-compiler-cargo-dt2pdf" aria-label="Link to section">#</a></h2>
+<p><code>cargo dt2pdf</code> compiles any <code>.dt</code> document (with <code>window.is_print</code> set to <code>true</code>) into a crisp, pure-vector PDF with embedded OpenType font subsets, lossless upright JPEG/PNG embedding, vector SVG paths, clickable internal/external links, and hierarchical <code>\Bookmark</code> outlines:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">bash</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-bash"># Compile to examples/book_demo.pdf
+cargo dt2pdf examples/book_demo.dt
+
+# Deterministic PDF 2.0 build with strict internal anchor verification
+cargo dt2pdf examples/alice/alice.dt -o alice.pdf --pdf-version 2.0 --deterministic --strict-links</code></pre>
+</div>
+<h3 id="dt2pdf-options"><code>dt2pdf</code> Options<a class="dt-anchor" href="#dt2pdf-options" aria-label="Link to section">#</a></h3>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Flag</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>-o, --output &lt;PATH&gt;</code></td><td style="text-align:left">Output PDF path (defaults to <code>&lt;input&gt;.pdf</code>).</td></tr>
+<tr><td style="text-align:left"><code>--pdf-version &lt;1.7|2.0&gt;</code></td><td style="text-align:left">Target PDF specification version (default: <code>1.7</code>).</td></tr>
+<tr><td style="text-align:left"><code>--compressed</code> / <code>--uncompressed</code></td><td style="text-align:left">Enable <em>(default)</em> or disable FlateDecode stream compression (handy when inspecting raw PDF operators).</td></tr>
+<tr><td style="text-align:left"><code>--width &lt;PT&gt;</code> / <code>--height &lt;PT&gt;</code></td><td style="text-align:left">Fallback page dimensions in PDF points for non-paginated documents.</td></tr>
+<tr><td style="text-align:left"><code>--deterministic</code></td><td style="text-align:left">Pin PDF metadata timestamps and IDs for byte-for-byte reproducible builds.</td></tr>
+<tr><td style="text-align:left"><code>--strict-links</code></td><td style="text-align:left">Fail compilation if any internal <code>#anchor</code> link is unresolved.</td></tr>
+<tr><td style="text-align:left"><code>--assert-level</code>, <code>--strict-asserts</code>, <code>--assert-samples</code>, <code>--assert-viewports</code></td><td style="text-align:left">Same layout <code>\assert</code> verification controls as <code>viewer</code>.</td></tr>
+</tbody>
+</table></div>
+<h2 id="component-reference-generator-cargo-dtdoc">Component Reference Generator (<code>cargo dtdoc</code>)<a class="dt-anchor" href="#component-reference-generator-cargo-dtdoc" aria-label="Link to section">#</a></h2>
+<p><code>cargo dtdoc</code> scans <code>.dt</code> files or directories, extracts public <code>\Component</code>, <code>\Span</code>, <code>\InlineBox</code>, <code>\Enum</code>, <code>\env</code>, and <code>\let</code> signatures (including all overloads and parameter defaults), and generates a single internally-linked PDF reference manual complete with a Table of Contents and PDF outlines:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">bash</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-bash"># Generate docs/components.pdf from components/ (default)
+cargo dtdoc
+
+# Document a custom package and also keep the generated .dt source
+cargo dtdoc my_pkg/ -o my_pkg_ref.pdf --title &quot;My UI Kit&quot; --emit-dt my_pkg_ref.dt</code></pre>
+</div>
+<h3 id="dtdoc-options"><code>dtdoc</code> Options<a class="dt-anchor" href="#dtdoc-options" aria-label="Link to section">#</a></h3>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Flag</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>[FILES_OR_DIRS...]</code></td><td style="text-align:left">One or more <code>.dt</code> files or directories to document (defaults to <code>components/</code>).</td></tr>
+<tr><td style="text-align:left"><code>-o, --output &lt;PATH&gt;</code></td><td style="text-align:left">Output PDF path (default: <code>docs/components.pdf</code>).</td></tr>
+<tr><td style="text-align:left"><code>--emit-dt &lt;PATH&gt;</code></td><td style="text-align:left">Also save the generated intermediate <code>.dt</code> document.</td></tr>
+<tr><td style="text-align:left"><code>--title &lt;TITLE&gt;</code> / <code>--subtitle &lt;TEXT&gt;</code></td><td style="text-align:left">Customize cover title and subtitle.</td></tr>
+<tr><td style="text-align:left"><code>--root &lt;DIR&gt;</code></td><td style="text-align:left">Base directory for resolving package imports (default: <code>.</code>).</td></tr>
+<tr><td style="text-align:left"><code>--pdf-version</code>, <code>--uncompressed</code>, <code>--deterministic</code></td><td style="text-align:left">Forwarded to the PDF backend.</td></tr>
+<tr><td style="text-align:left"><code>--no-strict-links</code></td><td style="text-align:left">Allow unresolved internal <code>#anchor</code> links (strict checking is on by default).</td></tr>
+</tbody>
+</table></div>
+<h2 id="tutorial--doc-compiler-cargo-docgen">Tutorial &amp; Doc Compiler (<code>cargo docgen</code>)<a class="dt-anchor" href="#tutorial--doc-compiler-cargo-docgen" aria-label="Link to section">#</a></h2>
+<p><code>cargo docgen</code> turns <code>.dt.md</code> Markdown templates into standard <code>.md</code> and standalone <code>.html</code> pages while <strong>compiling and live-rendering</strong> every annotated <code>```dt</code> code block so documentation can never drift out of sync with the compiler:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">bash</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-bash"># Compile all .dt.md files in docs/tutorial/
+cargo docgen docs/tutorial
+
+# Watch a chapter and recompile automatically on save
+cargo docgen docs/tutorial/intro.dt.md --watch
+
+# Emit HTML only, or Markdown only
+cargo docgen docs/tutorial --html
+cargo docgen docs/tutorial --md-only</code></pre>
+</div>
+<h3 id="code-fence-directives">Code Fence Directives<a class="dt-anchor" href="#code-fence-directives" aria-label="Link to section">#</a></h3>
+<p>Annotate any <code>```dt</code> fence in a <code>.dt.md</code> file with a compilation mode and optional render attributes:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Directive</th><th style="text-align:left">Behavior</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>```dt</code> <em>(plain)</em></td><td style="text-align:left">Emitted verbatim without compiling.</td></tr>
+<tr><td style="text-align:left"><code>```dt compiles</code></td><td style="text-align:left">Compiles the snippet and fails the build if it produces any error (no PNG rendered).</td></tr>
+<tr><td style="text-align:left"><code>```dt compile-error</code></td><td style="text-align:left">Compiles the snippet, asserts that it <strong>fails</strong>, and embeds the compiler's exact error output beneath the code block.</td></tr>
+<tr><td style="text-align:left"><code>```dt render</code></td><td style="text-align:left">Compiles and renders the snippet to a Retina PNG in <code>images/&lt;doc&gt;/</code> and embeds it in the generated <code>.md</code> and <code>.html</code>.</td></tr>
+</tbody>
+</table></div>
+<p>Additional options on <code>```dt render</code> fences:</p>
+<ul>
+  <li><strong>Layout:</strong> <code>side-by-side</code> (code left, render right), <code>hide-code</code> (image only—great for diagrams authored directly in DirectedType!), or stacked <em>(default)</em>.</li>
+  <li><strong>Canvas &amp; Framing:</strong> <code>width=N</code>, <code>height=N</code>, <code>padding=N</code>, <code>no-crop-marks</code> / <code>crop-marks=true|false</code>, <code>bg=#rrggbb</code> / <code>bg=transparent</code>, <code>scale=2.0</code>, <code>name=slug</code>, <code>alt=&quot;...&quot;</code>.</li>
+  <li><strong>Hidden preamble lines:</strong> Prefix setup lines with <code># </code> inside any compiled block (for example, <code># \use std:layout/VStack</code>) to compile them without cluttering the displayed code snippet.</li>
+</ul>
+<h3 id="table-of-contents--multi-page-navigation-docgentoml">Table of Contents &amp; Multi-Page Navigation (<code>docgen.toml</code>)<a class="dt-anchor" href="#table-of-contents--multi-page-navigation-docgentoml" aria-label="Link to section">#</a></h3>
+<ul>
+  <li>Place <code>&lt;!-- toc --&gt;</code> anywhere in a <code>.dt.md</code> file to expand an inline Table of Contents from its headings.</li>
+  <li>Standalone <code>.html</code> output automatically includes a floating sidebar TOC (disable with <code>--no-sidebar</code>).</li>
+  <li>Drop a <strong><code>docgen.toml</code></strong> manifest in your documentation folder to define cross-page sidebar navigation across all chapters and external reference links (such as <code>../components.pdf</code>):</li>
+</ul>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">toml</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-toml">title = &quot;DirectedType Tutorial&quot;
+
+[[sections]]
+title = &quot;Part I: Core Language &amp; Layout&quot;
+pages = [
+  &quot;intro.dt.md&quot;,
+  &quot;values_and_expressions.dt.md&quot;,
+]
+
+[[sections]]
+title = &quot;Reference&quot;
+pages = [
+  { title = &quot;Component Reference (PDF)&quot;, path = &quot;../components.pdf&quot; },
+]</code></pre>
+</div>
+<hr>
+<p>You now have the full tour of DirectedType—from the single-pass DAG model, types, modules, visual primitives, and Knuth–Plass typography to <code>\Expr</code>, structural <code>\match</code>, animations, Rust/WASM companions, <code>on_prepare</code> transforms, multi-page pagination, and CLI tooling. For quick lookups of component signatures and ports, consult the <a href="../components.pdf">Component Reference (PDF)</a> or run <code>cargo dtdoc</code>.</p>
+
+      </article>
+      <nav class="dt-pager" aria-label="Chapter navigation">
+        <a class="dt-pager-card dt-pager-prev" href="pagination.html"><span class="dt-pager-label">← Previous</span><span class="dt-pager-title">Page Layout &amp; Multi-Page Pagination</span></a>
+        <div class="dt-pager-spacer"></div>
+      </nav>
+
+    </main>
+  </div>
+  <script>
+    (function () {
+      // 1. Light/dark theme toggle
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('dt-theme-btn');
+      const storedTheme = (() => {
+        try { return localStorage.getItem('dt-doc-theme'); } catch (_) { return null; }
+      })();
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        root.setAttribute('data-theme', storedTheme);
+      }
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const current = root.getAttribute('data-theme') || (prefersDark ? 'dark' : 'light');
+          const next = current === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('dt-doc-theme', next); } catch (_) {}
+        });
+      }
+
+      // 2. Mobile drawer toggle
+      const sidebar = document.getElementById('dt-sidebar');
+      const menuBtn = document.getElementById('dt-menu-btn');
+      const backdrop = document.getElementById('dt-backdrop');
+      function setSidebarOpen(open) {
+        if (!sidebar) return;
+        sidebar.classList.toggle('is-open', open);
+        if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (backdrop) backdrop.hidden = !open;
+      }
+      if (menuBtn) {
+        menuBtn.addEventListener('click', () => {
+          setSidebarOpen(!sidebar.classList.contains('is-open'));
+        });
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', () => setSidebarOpen(false));
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setSidebarOpen(false);
+          const switcher = document.getElementById('dt-chapter-switcher');
+          if (switcher) switcher.removeAttribute('open');
+        }
+      });
+
+      // 3. Active-section scroll-spy for floating sidebar TOC
+      const tocLinks = Array.from(document.querySelectorAll('.dt-toc-link'));
+      if (tocLinks.length > 0) {
+        const sections = tocLinks
+          .map((link) => {
+            const id = link.getAttribute('data-target');
+            const el = id ? document.getElementById(id) : null;
+            return el ? { id, el, link } : null;
+          })
+          .filter(Boolean);
+
+        let activeId = null;
+        function setActive(id) {
+          if (id === activeId) return;
+          activeId = id;
+          for (const s of sections) {
+            const match = s.id === id;
+            s.link.classList.toggle('is-active', match);
+            if (match && sidebar) {
+              const linkRect = s.link.getBoundingClientRect();
+              const sideRect = sidebar.getBoundingClientRect();
+              if (linkRect.top < sideRect.top + 40 || linkRect.bottom > sideRect.bottom - 40) {
+                s.link.scrollIntoView({ block: 'nearest' });
+              }
+            }
+          }
+        }
+
+        function updateActiveFromScroll() {
+          const offset = 110;
+          let current = sections[0]?.id || null;
+          for (const s of sections) {
+            if (s.el.getBoundingClientRect().top <= offset) {
+              current = s.id;
+            } else {
+              break;
+            }
+          }
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+            current = sections[sections.length - 1]?.id || current;
+          }
+          setActive(current);
+        }
+
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(() => {
+              updateActiveFromScroll();
+              ticking = false;
+            });
+          }
+        }, { passive: true });
+        updateActiveFromScroll();
+
+        for (const s of sections) {
+          s.link.addEventListener('click', () => {
+            setActive(s.id);
+            setSidebarOpen(false);
+          });
+        }
+      }
+
+      // 4. Copy buttons on code blocks
+      for (const btn of document.querySelectorAll('.dt-copy-btn')) {
+        btn.addEventListener('click', async () => {
+          const block = btn.closest('.dt-code-block');
+          const code = block ? block.querySelector('pre code') : null;
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch (_) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

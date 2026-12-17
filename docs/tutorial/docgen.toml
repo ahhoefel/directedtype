@@ -15,6 +15,7 @@ pages = [
   "reactive_state_and_companions.dt.md",
   "dom_transforms.dt.md",
   "pagination.dt.md",
+  "cli_tools.dt.md",
 ]
 
 [[sections]]
