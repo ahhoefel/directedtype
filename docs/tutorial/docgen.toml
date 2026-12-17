@@ -10,6 +10,7 @@ pages = [
   "text_fonts_and_paragraphs.dt.md",
   "inline_components.dt.md",
   "expressions_as_properties.dt.md",
+  "structural_match.dt.md",
 ]
 
 [[sections]]
