@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DOM Transforms &amp; Prepare Hooks (on_prepare) — DirectedType Tutorial</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --surface: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --code-bg: #f8fafc;
+      --code-header-bg: #f1f5f9;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-text: #0f172a;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-header: #fee2e2;
+      --error-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+      --tok-keyword: #7c3aed;
+      --tok-component: #0369a1;
+      --tok-type: #0f766e;
+      --tok-prop: #1d4ed8;
+      --tok-fn: #b45309;
+      --tok-string: #15803d;
+      --tok-number: #c2410c;
+      --tok-color: #be185d;
+      --tok-comment: #64748b;
+      --sidebar-width: 272px;
+      --topbar-height: 54px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --bg-subtle: #0f172a;
+        --surface: #1e293b;
+        --text: #e2e8f0;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --code-bg: #0f172a;
+        --code-header-bg: #162033;
+        --inline-code-bg: #1e293b;
+        --inline-code-text: #e2e8f0;
+        --error-bg: rgba(127, 29, 29, 0.25);
+        --error-border: #7f1d1d;
+        --error-header: rgba(127, 29, 29, 0.45);
+        --error-text: #fecaca;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+        --tok-keyword: #c4b5fd;
+        --tok-component: #7dd3fc;
+        --tok-type: #5eead4;
+        --tok-prop: #93c5fd;
+        --tok-fn: #fcd34d;
+        --tok-string: #86efac;
+        --tok-number: #fdba74;
+        --tok-color: #f9a8d4;
+        --tok-comment: #64748b;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --code-bg: #0f172a;
+      --code-header-bg: #162033;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #e2e8f0;
+      --error-bg: rgba(127, 29, 29, 0.25);
+      --error-border: #7f1d1d;
+      --error-header: rgba(127, 29, 29, 0.45);
+      --error-text: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --tok-keyword: #c4b5fd;
+      --tok-component: #7dd3fc;
+      --tok-type: #5eead4;
+      --tok-prop: #93c5fd;
+      --tok-fn: #fcd34d;
+      --tok-string: #86efac;
+      --tok-number: #fdba74;
+      --tok-color: #f9a8d4;
+      --tok-comment: #64748b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    /* Top bar */
+    .dt-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--topbar-height);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-topbar-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dt-topbar-title {
+      font-weight: 650;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+      margin-right: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dt-menu-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .dt-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-theme-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Page layout */
+    .dt-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: grid;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .dt-layout.has-sidebar {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .dt-layout.no-sidebar {
+      grid-template-columns: minmax(0, 800px);
+      justify-content: center;
+    }
+
+    /* Floating sticky sidebar */
+    .dt-sidebar {
+      position: sticky;
+      top: calc(var(--topbar-height) + 24px);
+      max-height: calc(100vh - var(--topbar-height) - 48px);
+      overflow-y: auto;
+      padding: 16px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .dt-sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    .dt-sidebar-header {
+      padding: 0 8px 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-sidebar-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .dt-sidebar-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    /* Topbar site/chapter breadcrumb */
+    .dt-topbar-crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .dt-topbar-site {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .dt-topbar-site:hover {
+      color: var(--accent);
+    }
+
+    .dt-topbar-sep {
+      color: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Collapsible chapter switcher at the top of the left sidebar */
+    .dt-chapter-switcher {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-chapter-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-chapter-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .dt-chapter-summary:hover {
+      border-color: var(--accent);
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-summary {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-chapter-summary-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dt-chapter-summary .dt-sidebar-title {
+      line-height: 1.3;
+    }
+
+    .dt-chapter-chevron {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.15s;
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .dt-chapter-menu {
+      margin-top: 8px;
+      padding: 4px 2px 2px;
+    }
+
+    .dt-chapter-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 8px 8px 4px;
+    }
+
+    .dt-chapter-section-title:first-child {
+      padding-top: 2px;
+    }
+
+    .dt-chapter-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-chapter-item {
+      margin: 2px 0;
+    }
+
+    .dt-chapter-link {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 7px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-chapter-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-chapter-link.is-current {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .dt-toc-eyebrow {
+      padding: 0 10px 6px;
+    }
+
+    /* Previous / Next chapter footer */
+    .dt-pager {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .dt-pager-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-pager-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-pager-next {
+      text-align: right;
+    }
+
+    .dt-pager-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .dt-pager-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .dt-pager-card:hover .dt-pager-title {
+      color: var(--accent);
+    }
+
+    @media (max-width: 640px) {
+      .dt-pager {
+        grid-template-columns: 1fr;
+      }
+      .dt-topbar-site,
+      .dt-topbar-sep {
+        display: none;
+      }
+    }
+
+    .dt-toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-toc-item {
+      margin: 2px 0;
+    }
+
+    .dt-toc-link {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border-left: 2px solid transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.4;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dt-toc-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-toc-link.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dt-toc-depth-0 .dt-toc-link {
+      font-weight: 550;
+      margin-top: 6px;
+    }
+
+    .dt-toc-depth-0:first-child .dt-toc-link {
+      margin-top: 0;
+    }
+
+    .dt-toc-depth-1 .dt-toc-link {
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .dt-toc-depth-2 .dt-toc-link {
+      padding-left: 32px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .dt-toc-depth-3 .dt-toc-link {
+      padding-left: 42px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Inline TOC (when <!-- toc --> is used) */
+    .dt-inline-toc {
+      margin: 24px 0 32px;
+      padding: 18px 22px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .dt-inline-toc-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .dt-inline-toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-inline-toc li {
+      margin: 4px 0;
+    }
+
+    .dt-inline-toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14.5px;
+    }
+
+    .dt-inline-toc a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .dt-inline-toc-depth-1 { padding-left: 16px; }
+    .dt-inline-toc-depth-2 { padding-left: 32px; }
+    .dt-inline-toc-depth-3 { padding-left: 48px; }
+
+    /* Article typography */
+    .dt-content {
+      min-width: 0;
+    }
+
+    .dt-article {
+      max-width: 780px;
+    }
+
+    .dt-article h1,
+    .dt-article h2,
+    .dt-article h3,
+    .dt-article h4,
+    .dt-article h5,
+    .dt-article h6 {
+      scroll-margin-top: calc(var(--topbar-height) + 24px);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      position: relative;
+    }
+
+    .dt-article h1 {
+      font-size: 2.25rem;
+      font-weight: 750;
+      margin: 0 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin: 48px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h3 {
+      font-size: 1.28rem;
+      font-weight: 650;
+      margin: 34px 0 12px;
+    }
+
+    .dt-article h4 {
+      font-size: 1.08rem;
+      font-weight: 650;
+      margin: 26px 0 10px;
+    }
+
+    .dt-anchor {
+      margin-left: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+
+    .dt-article h2:hover .dt-anchor,
+    .dt-article h3:hover .dt-anchor,
+    .dt-article h4:hover .dt-anchor,
+    .dt-anchor:focus {
+      opacity: 1;
+    }
+
+    .dt-anchor:hover {
+      color: var(--accent);
+    }
+
+    .dt-article p {
+      margin: 0 0 16px;
+    }
+
+    .dt-article a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+
+    .dt-article ul,
+    .dt-article ol {
+      margin: 0 0 18px;
+      padding-left: 24px;
+    }
+
+    .dt-article li {
+      margin: 6px 0;
+    }
+
+    .dt-article hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 32px 0;
+    }
+
+    .dt-article blockquote {
+      margin: 20px 0;
+      padding: 12px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-secondary);
+    }
+
+    .dt-article blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Inline code */
+    .dt-article :not(pre) > code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.875em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      border: 1px solid var(--border);
+    }
+
+    /* Code blocks */
+    .dt-code-block {
+      margin: 18px 0 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--code-header-bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dt-code-lang {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 11px;
+    }
+
+    .dt-copy-btn {
+      padding: 2px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-copy-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-code-block pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .dt-code-block code {
+      font-family: inherit;
+    }
+
+    /* Error code block */
+    .dt-error-block {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .dt-error-block .dt-code-header {
+      background: var(--error-header);
+      border-bottom-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .dt-error-block pre {
+      color: var(--error-text);
+    }
+
+    /* Syntax tokens */
+    .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+    .tok-component { color: var(--tok-component); font-weight: 600; }
+    .tok-type { color: var(--tok-type); font-weight: 500; }
+    .tok-prop { color: var(--tok-prop); }
+    .tok-fn { color: var(--tok-fn); }
+    .tok-string { color: var(--tok-string); }
+    .tok-number { color: var(--tok-number); }
+    .tok-color { color: var(--tok-color); }
+    .tok-comment { color: var(--tok-comment); font-style: italic; }
+
+    .tok-swatch {
+      display: inline-block;
+      width: 0.72em;
+      height: 0.72em;
+      margin-right: 4px;
+      vertical-align: -1px;
+      border-radius: 2px;
+      border: 1px solid rgba(128, 128, 128, 0.45);
+    }
+
+    /* Rendered DirectedType output figures */
+    .dt-figure {
+      margin: 14px 0 26px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    .dt-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Side-by-side docgen tables */
+    .dt-side-by-side {
+      margin: 18px 0 24px;
+      overflow-x: auto;
+    }
+
+    .dt-side-by-side > table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 16px 0;
+      margin: 0 -16px;
+    }
+
+    .dt-side-by-side > table > tbody > tr > td,
+    .dt-side-by-side > table > tr > td {
+      vertical-align: top;
+      width: 50%;
+    }
+
+    /* GFM data tables */
+    .dt-table-wrap {
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .dt-table-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .dt-table-wrap th,
+    .dt-table-wrap td {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .dt-table-wrap th {
+      background: var(--bg-subtle);
+      font-weight: 650;
+    }
+
+    /* Responsive drawer on narrower screens */
+    .dt-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    @media (max-width: 960px) {
+      .dt-menu-btn {
+        display: inline-flex;
+      }
+
+      .dt-layout.has-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding-top: 24px;
+      }
+
+      .dt-sidebar {
+        position: fixed;
+        top: var(--topbar-height);
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        width: min(300px, 85vw);
+        max-height: none;
+        border-radius: 0;
+        border-top: 0;
+        border-left: 0;
+        border-bottom: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+
+      .dt-sidebar.is-open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dt-topbar">
+    <div class="dt-topbar-inner">
+      <button class="dt-menu-btn" id="dt-menu-btn" type="button" aria-label="Toggle table of contents" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="15" y2="18"/></svg>
+        <span>Contents</span>
+      </button>
+      <div class="dt-topbar-crumb"><a class="dt-topbar-site" href="intro.html">DirectedType Tutorial</a><span class="dt-topbar-sep" aria-hidden="true">/</span><a class="dt-topbar-title" href="#">DOM Transforms &amp; Prepare Hooks (on_prepare)</a></div>
+      <button class="dt-theme-btn" id="dt-theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="dt-theme-icon" aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+  <div class="dt-backdrop" id="dt-backdrop" hidden></div>
+  <div class="dt-layout has-sidebar">
+    <aside class="dt-sidebar" id="dt-sidebar" aria-label="Navigation and Table of Contents">
+  <details class="dt-chapter-switcher" id="dt-chapter-switcher">
+    <summary class="dt-chapter-summary" title="Switch chapter">
+      <span class="dt-chapter-summary-text">
+        <span class="dt-sidebar-eyebrow">Chapter 11 of 11</span>
+        <span class="dt-sidebar-title">DOM Transforms &amp; Prepare Hooks (on_prepare)</span>
+      </span>
+      <svg class="dt-chapter-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <nav class="dt-chapter-menu" aria-label="Chapters">
+      <div class="dt-chapter-section-title">Part I: Core Language &amp; Layout</div>
+      <ul class="dt-chapter-list">
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="intro.html">DirectedType Tutorial</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="values_and_expressions.html">Values, Types, Expressions &amp; Scoping</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="modules_and_components.html">Modules, Components &amp; Composition Patterns</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="visual_primitives.html">Visual Primitives, Clipping &amp; Scrolling</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="text_fonts_and_paragraphs.html">Text, Fonts &amp; Paragraph Layout</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="inline_components.html">Inline Components, Text Flow &amp; Navigation</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="expressions_as_properties.html">Expressions as Properties (\Expr)</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="structural_match.html">Structural Switches &amp; Responsive Layouts (\match)</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="timers_and_transitions.html">Timers, Transitions &amp; Animation</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="reactive_state_and_companions.html">Reactive State, Events &amp; Companion Components</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link is-current" href="dom_transforms.html" aria-current="page">DOM Transforms &amp; Prepare Hooks (on_prepare)</a></li>
+      </ul>
+      <div class="dt-chapter-section-title">Reference</div>
+      <ul class="dt-chapter-list">
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="../components.pdf">Component Reference (PDF)</a></li>
+      </ul>
+    </nav>
+  </details>
+  <div class="dt-toc-section">
+    <div class="dt-sidebar-eyebrow dt-toc-eyebrow">On this page</div>
+    <nav class="dt-toc">
+      <ul class="dt-toc-list">
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#static-dom-rewriting-before-expansion" data-target="static-dom-rewriting-before-expansion">Static DOM Rewriting Before Expansion</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#the-preparecontext--transaction-api" data-target="the-preparecontext--transaction-api">The PrepareContext &amp; Transaction API</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#querying--reading-the-component-dom" data-target="querying--reading-the-component-dom">Querying &amp; Reading the Component DOM</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#mutating-the-component-dom" data-target="mutating-the-component-dom">Mutating the Component DOM</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#case-studies-from-the-standard-library" data-target="case-studies-from-the-standard-library">Case Studies from the Standard Library</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#1-auto-generated-tableofcontents-componentsdocumenttableofcontentsrs" data-target="1-auto-generated-tableofcontents-componentsdocumenttableofcontentsrs">1. Auto-Generated TableOfContents (components/document/TableOfContents.rs)</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#2-bibliography--citation-resolution-componentsdocumentbibliographyrs" data-target="2-bibliography--citation-resolution-componentsdocumentbibliographyrs">2. Bibliography &amp; Citation Resolution (components/document/Bibliography.rs)</a></li>
+      </ul>
+    </nav>
+  </div>
+</aside>
+
+    <main class="dt-content" id="dt-content">
+      <article class="dt-article">
+<h1 id="dom-transforms--prepare-hooks-on_prepare">DOM Transforms &amp; Prepare Hooks (<code>on_prepare</code>)</h1>
+<nav class="dt-inline-toc" aria-label="Table of Contents">
+  <div class="dt-inline-toc-title">Table of Contents</div>
+  <ul>
+    <li class="dt-inline-toc-depth-0"><a href="#static-dom-rewriting-before-expansion">Static DOM Rewriting Before Expansion</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#the-preparecontext--transaction-api">The PrepareContext &amp; Transaction API</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#querying--reading-the-component-dom">Querying &amp; Reading the Component DOM</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#mutating-the-component-dom">Mutating the Component DOM</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#case-studies-from-the-standard-library">Case Studies from the Standard Library</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#1-auto-generated-tableofcontents-componentsdocumenttableofcontentsrs">1. Auto-Generated TableOfContents (components/document/TableOfContents.rs)</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#2-bibliography--citation-resolution-componentsdocumentbibliographyrs">2. Bibliography &amp; Citation Resolution (components/document/Bibliography.rs)</a></li>
+  </ul>
+</nav>
+<p>In <a href="reactive_state_and_companions.html">Reactive State, Events &amp; Companion Components</a>, companion methods ran <em>after</em> layout in response to user input, mutating <code>\state</code> values inside a fixed component tree.</p>
+<p>Some document features, however, need to inspect the whole document and <strong>generate or rewrite DOM nodes before expansion and layout ever begin</strong>—for example, scanning all headings to build a Table of Contents, or parsing a BibTeX file to number inline <code>\Cite</code> markers and populate a sorted <code>References</code> section. For those tasks, DirectedType provides the <strong><code>on_prepare</code></strong> companion hook and the transactional Component DOM API.</p>
+<h2 id="static-dom-rewriting-before-expansion">Static DOM Rewriting Before Expansion<a class="dt-anchor" href="#static-dom-rewriting-before-expansion" aria-label="Link to section">#</a></h2>
+<p>Every document flows through two distinct tree phases:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">text</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-text">Source (.dt) ──▶ Component DOM ──▶ on_prepare hooks (transactional rewrites) ──▶ DAG Expansion &amp; Layout ──▶ Pixels / PDF</code></pre>
+</div>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Use <code>on_prepare</code> (DOM Transform) When…</th><th style="text-align:left">Use <code>\state</code> / <code>\match</code> (Runtime Reactive) When…</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left">The structure depends on the document's authored markup or static assets (headings, citations, indexes, syntax-highlighted code blocks).</td><td style="text-align:left">The structure or styling changes dynamically in response to clicks, hovers, drags, or viewport resizes.</td></tr>
+<tr><td style="text-align:left">You need to query across the entire document tree (<code>query_by_tag</code>) and synthesize an arbitrary number of children or wrapper nodes (<code>\Anchor</code>, <code>\TocEntry</code>, <code>\BibEntry</code>).</td><td style="text-align:left">The set of possible subtrees is known at compile time and driven by interactive state or <code>window.width</code>.</td></tr>
+<tr><td style="text-align:left">The generated markup should participate natively in DAG expansion, pagination, and PDF link generation.</td><td style="text-align:left">You want sub-millisecond incremental re-evaluation on every user interaction.</td></tr>
+</tbody>
+</table></div>
+<p>All <code>on_prepare</code> edits execute inside a <strong>transactional</strong> DOM layer (<code>DomTransaction</code>) with a transform budget to prevent runaway infinite rewrites: if any hook returns an error, its mutations roll back cleanly and report a compile-time diagnostic.</p>
+<h2 id="the-preparecontext--transaction-api">The <code>PrepareContext</code> &amp; <code>Transaction</code> API<a class="dt-anchor" href="#the-preparecontext--transaction-api" aria-label="Link to section">#</a></h2>
+<p>To opt a Rust/WASM companion into pre-expansion rewriting, add an <code>on_prepare</code> method inside its <code>#[component]</code> block:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">rust</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-rust">#[component]
+impl MyTransform {
+    pub fn on_prepare(&amp;mut self, ctx: &amp;mut PrepareContext&lt;'_&gt;) -&gt; Result&lt;(), DispatchError&gt; {
+        let me = ctx.self_handle();
+        let targets = ctx.query_by_tag(None, &amp;[&quot;Section&quot;, &quot;H1&quot;])?;
+        // Inspect ports, wrap nodes, or append synthesized children...
+        Ok(())
+    }
+}</code></pre>
+</div>
+<h3 id="querying--reading-the-component-dom">Querying &amp; Reading the Component DOM<a class="dt-anchor" href="#querying--reading-the-component-dom" aria-label="Link to section">#</a></h3>
+<p><code>PrepareContext</code> identifies every node with an opaque generational <strong><code>NodeHandle</code></strong> and exposes read-only tree queries:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Method</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>self_handle()</code></td><td style="text-align:left">Returns the <code>NodeHandle</code> of the component instance being prepared.</td></tr>
+<tr><td style="text-align:left"><code>roots()</code> / <code>parent(node)</code> / <code>children(node)</code> / <code>siblings(node)</code></td><td style="text-align:left">Navigate the pre-expansion Component DOM hierarchy.</td></tr>
+<tr><td style="text-align:left"><code>ancestors(node)</code></td><td style="text-align:left">Returns the ancestor chain of <code>node</code> (useful for avoiding self-recursion, e.g., skipping headings inside a TOC).</td></tr>
+<tr><td style="text-align:left"><code>query_by_tag(scope, &amp;[...])</code></td><td style="text-align:left">Pre-order scan for all elements matching any of the given tag names (<code>scope: None</code> scans the entire document).</td></tr>
+<tr><td style="text-align:left"><code>tag_name(node)</code></td><td style="text-align:left">Returns the element's tag name (such as <code>&quot;Chapter&quot;</code>, <code>&quot;Cite&quot;</code>, <code>&quot;Anchor&quot;</code>).</td></tr>
+<tr><td style="text-align:left"><code>get_port_literal(node, port)</code></td><td style="text-align:left">Reads a statically authored literal port value (<code>String</code>, <code>Integer</code>, <code>Float</code>, <code>Boolean</code>, etc.).</td></tr>
+<tr><td style="text-align:left"><code>get_subtree_text(node)</code></td><td style="text-align:left">Collects the plain text inside <code>node</code>'s subtree (ideal for extracting heading titles).</td></tr>
+<tr><td style="text-align:left"><code>document_links(scope)</code></td><td style="text-align:left">Summarizes all <code>\Anchor</code> and <code>\Link</code> nodes in <code>scope</code>.</td></tr>
+<tr><td style="text-align:left"><code>read_asset(path)</code></td><td style="text-align:left">Reads a sandboxed document-relative asset file (such as a <code>.bib</code> file) via the compiler's <code>FileResolver</code>.</td></tr>
+</tbody>
+</table></div>
+<h3 id="mutating-the-component-dom">Mutating the Component DOM<a class="dt-anchor" href="#mutating-the-component-dom" aria-label="Link to section">#</a></h3>
+<p>All structural edits go through the active <code>Transaction</code> behind <code>PrepareContext</code>:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Method</th><th style="text-align:left">Description</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><code>create_element(tag, key, ports)</code></td><td style="text-align:left">Allocates a new component node with optional key and literal ports.</td></tr>
+<tr><td style="text-align:left"><code>create_text(text, ports)</code> / <code>set_text(node, text)</code></td><td style="text-align:left">Creates a <code>\Text</code> node or replaces an element's text content.</td></tr>
+<tr><td style="text-align:left"><code>parse_fragment(dtml)</code></td><td style="text-align:left">Parses a <code>.dt</code> markup snippet directly into DOM nodes.</td></tr>
+<tr><td style="text-align:left"><code>append_child(parent, child)</code> / <code>insert_before(parent, before, child)</code></td><td style="text-align:left">Inserts generated children into a container.</td></tr>
+<tr><td style="text-align:left"><code>remove_child(parent, child)</code> / <code>replace_child(parent, old, new)</code></td><td style="text-align:left">Removes or replaces an existing node in place (for example, turning <code>\Cite</code> into <code>\Link</code>).</td></tr>
+<tr><td style="text-align:left"><code>wrap_node(target, wrapper)</code></td><td style="text-align:left">Replaces <code>target</code> in its parent with <code>wrapper</code> and moves <code>target</code> inside <code>wrapper</code> (for example, wrapping a heading in an <code>\Anchor</code>).</td></tr>
+<tr><td style="text-align:left"><code>set_port_literal(node, port, val)</code> / <code>remove_port(node, port)</code></td><td style="text-align:left">Sets or removes a literal port on a node.</td></tr>
+<tr><td style="text-align:left"><code>set_port_node_ref(node, port, target_handle)</code></td><td style="text-align:left">Wires a typed node reference port—such as <code>\Link(to: anchor)</code> or <code>\TocEntry(target: anchor)</code>—directly to another DOM node!</td></tr>
+</tbody>
+</table></div>
+<h2 id="case-studies-from-the-standard-library">Case Studies from the Standard Library<a class="dt-anchor" href="#case-studies-from-the-standard-library" aria-label="Link to section">#</a></h2>
+<p>Two built-in publishing components demonstrate how cleanly <code>on_prepare</code> composes with the rest of DirectedType's DAG and typography engine:</p>
+<h3 id="1-auto-generated-tableofcontents-componentsdocumenttableofcontentsrs">1. Auto-Generated <code>TableOfContents</code> (<code>components/document/TableOfContents.rs</code>)<a class="dt-anchor" href="#1-auto-generated-tableofcontents-componentsdocumenttableofcontentsrs" aria-label="Link to section">#</a></h3>
+<p>When you drop <code>\TableOfContents</code> into a document, its <code>on_prepare</code> hook:</p>
+<ol>
+  <li>Reads <code>max_depth</code> (default <code>2</code>) via <code>ctx.get_port_literal(toc_handle, &quot;max_depth&quot;)</code>.</li>
+  <li>Calls <code>ctx.query_by_tag(None, &amp;[&quot;Chapter&quot;, &quot;Section&quot;, &quot;H1&quot;, &quot;H2&quot;, &quot;H3&quot;])</code> to collect all headings in document order, skipping any inside <code>toc_handle</code> via <code>ctx.ancestors(heading)</code>.</li>
+  <li>Extracts each heading's <code>title</code> and <code>number</code> ports (falling back to <code>ctx.get_subtree_text(heading)</code>).</li>
+  <li>Checks whether the heading is already wrapped in an <code>\Anchor</code>; if not, creates a deterministic slugged <code>\Anchor(name: &quot;toc-...&quot;)</code> and calls <code>ctx.wrap_node(heading, anchor)</code>.</li>
+  <li>Creates a <code>\TocEntry(number, title, level)</code>, wires its typed <code>target</code> port to the anchor via <code>ctx.set_port_node_ref(entry, &quot;target&quot;, anchor)</code>, and appends it to <code>\TableOfContents</code>.</li>
+</ol>
+<p>Inside <code>TableOfContents.dt</code>, each <code>\TocEntry</code> simply renders <code>\Link(to: target) { \(display_title) }</code>, a hairline dot/rule leader <code>\Line</code>, and <code>\Link(to: target) { \(target.page) }</code>—so clickable links and cross-page numbers work automatically with zero manual plumbing!</p>
+<h3 id="2-bibliography--citation-resolution-componentsdocumentbibliographyrs">2. <code>Bibliography</code> &amp; Citation Resolution (<code>components/document/Bibliography.rs</code>)<a class="dt-anchor" href="#2-bibliography--citation-resolution-componentsdocumentbibliographyrs" aria-label="Link to section">#</a></h3>
+<p><code>\Bibliography</code> (<code>std:document/Bibliography</code>) resolves inline <code>\Cite(key: &quot;...&quot;)</code> spans against either an external BibTeX file (<code>src: &quot;refs.bib&quot;</code>, read safely via <code>ctx.read_asset</code>) or an inline <code>data:</code> string:</p>
+<ol>
+  <li>Parses the BibTeX entries (<code>author</code>, <code>title</code>, <code>journal</code>/<code>booktitle</code>, <code>year</code>).</li>
+  <li>Scans the document with <code>ctx.query_by_tag(None, &amp;[&quot;Cite&quot;])</code> to collect cited keys in order of first appearance (or sorts alphabetically when <code>sort: &quot;alpha&quot;</code>).</li>
+  <li>For each cited reference, creates an <code>\Anchor(name: &quot;bib-&lt;key&gt;&quot;)</code> wrapping a <code>\BibEntry(label: &quot;[1]&quot;, author, title, venue, year)</code> and appends it to <code>\Bibliography</code>.</li>
+  <li>Replaces every <code>\Cite(key: &quot;...&quot;)</code> node in place using <code>ctx.replace_child(parent, cite_handle, link)</code> with a clickable <code>\Link(to: target_anchor) { [1] }</code>.</li>
+</ol>
+<p>Here is how <code>\Bibliography</code> and <code>\Cite</code> look in an article document (the generated <code>\BibEntry</code> and <code>\Link</code> components are imported so the rewritten nodes resolve in scope):</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:document/Article
+<span class="tok-keyword">\use</span> { Cite, BibEntry, Bibliography } from <span class="tok-prop">std</span>:document/Bibliography
+<span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:text/Link
+
+<span class="tok-component">\Article</span>(
+    <span class="tok-prop">x</span>: <span class="tok-number">0</span>,
+    <span class="tok-prop">y</span>: <span class="tok-number">0</span>,
+    <span class="tok-prop">title</span>: <span class="tok-string">&quot;Reactive Typesetting&quot;</span>,
+    <span class="tok-prop">page_width</span>: <span class="tok-number">8.5in</span>,
+    <span class="tok-prop">page_height</span>: <span class="tok-number">11in</span>,
+    <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">15pt</span>)
+) {
+    <span class="tok-component">\Text</span>(<span class="tok-prop">width</span>: <span class="tok-keyword">parent</span>.width) {
+        Optimal paragraph breaking was introduced by Knuth and Plass <span class="tok-component">\Cite</span>(<span class="tok-prop">key</span>: <span class="tok-string">&quot;knuth81&quot;</span>),
+        building on digital typography concepts later collected in The TeXbook <span class="tok-component">\Cite</span>(<span class="tok-prop">key</span>: <span class="tok-string">&quot;knuth84&quot;</span>).
+        Re-citing an earlier source reuses the same number <span class="tok-component">\Cite</span>(<span class="tok-prop">key</span>: <span class="tok-string">&quot;knuth81&quot;</span>).
+    }
+
+    <span class="tok-component">\Bibliography</span>(
+        <span class="tok-prop">title</span>: <span class="tok-string">&quot;References&quot;</span>,
+        <span class="tok-prop">sort</span>: <span class="tok-string">&quot;citation&quot;</span>,
+        <span class="tok-prop">data</span>: <span class="tok-string">&quot;@article{knuth81, author={D. E. Knuth and M. F. Plass}, title={Breaking Paragraphs into Lines}, journal={Software: Practice and Experience}, year={1981}} @book{knuth84, author={D. E. Knuth}, title={The TeXbook}, journal={Addison-Wesley}, year={1984}}&quot;</span>
+    )
+}</code></pre>
+</div>
+<hr>
+<p>Now that we've seen how <code>on_prepare</code> generates Tables of Contents and Bibliographies, let's look at DirectedType's multi-page pagination engine—turning flowing documents into print-ready books, articles, running headers, footnotes, sidenotes, and PDFs.</p>
+
+      </article>
+      <nav class="dt-pager" aria-label="Chapter navigation">
+        <a class="dt-pager-card dt-pager-prev" href="reactive_state_and_companions.html"><span class="dt-pager-label">← Previous</span><span class="dt-pager-title">Reactive State, Events &amp; Companion Components</span></a>
+        <div class="dt-pager-spacer"></div>
+      </nav>
+
+    </main>
+  </div>
+  <script>
+    (function () {
+      // 1. Light/dark theme toggle
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('dt-theme-btn');
+      const storedTheme = (() => {
+        try { return localStorage.getItem('dt-doc-theme'); } catch (_) { return null; }
+      })();
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        root.setAttribute('data-theme', storedTheme);
+      }
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const current = root.getAttribute('data-theme') || (prefersDark ? 'dark' : 'light');
+          const next = current === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('dt-doc-theme', next); } catch (_) {}
+        });
+      }
+
+      // 2. Mobile drawer toggle
+      const sidebar = document.getElementById('dt-sidebar');
+      const menuBtn = document.getElementById('dt-menu-btn');
+      const backdrop = document.getElementById('dt-backdrop');
+      function setSidebarOpen(open) {
+        if (!sidebar) return;
+        sidebar.classList.toggle('is-open', open);
+        if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (backdrop) backdrop.hidden = !open;
+      }
+      if (menuBtn) {
+        menuBtn.addEventListener('click', () => {
+          setSidebarOpen(!sidebar.classList.contains('is-open'));
+        });
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', () => setSidebarOpen(false));
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setSidebarOpen(false);
+          const switcher = document.getElementById('dt-chapter-switcher');
+          if (switcher) switcher.removeAttribute('open');
+        }
+      });
+
+      // 3. Active-section scroll-spy for floating sidebar TOC
+      const tocLinks = Array.from(document.querySelectorAll('.dt-toc-link'));
+      if (tocLinks.length > 0) {
+        const sections = tocLinks
+          .map((link) => {
+            const id = link.getAttribute('data-target');
+            const el = id ? document.getElementById(id) : null;
+            return el ? { id, el, link } : null;
+          })
+          .filter(Boolean);
+
+        let activeId = null;
+        function setActive(id) {
+          if (id === activeId) return;
+          activeId = id;
+          for (const s of sections) {
+            const match = s.id === id;
+            s.link.classList.toggle('is-active', match);
+            if (match && sidebar) {
+              const linkRect = s.link.getBoundingClientRect();
+              const sideRect = sidebar.getBoundingClientRect();
+              if (linkRect.top < sideRect.top + 40 || linkRect.bottom > sideRect.bottom - 40) {
+                s.link.scrollIntoView({ block: 'nearest' });
+              }
+            }
+          }
+        }
+
+        function updateActiveFromScroll() {
+          const offset = 110;
+          let current = sections[0]?.id || null;
+          for (const s of sections) {
+            if (s.el.getBoundingClientRect().top <= offset) {
+              current = s.id;
+            } else {
+              break;
+            }
+          }
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+            current = sections[sections.length - 1]?.id || current;
+          }
+          setActive(current);
+        }
+
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(() => {
+              updateActiveFromScroll();
+              ticking = false;
+            });
+          }
+        }, { passive: true });
+        updateActiveFromScroll();
+
+        for (const s of sections) {
+          s.link.addEventListener('click', () => {
+            setActive(s.id);
+            setSidebarOpen(false);
+          });
+        }
+      }
+
+      // 4. Copy buttons on code blocks
+      for (const btn of document.querySelectorAll('.dt-copy-btn')) {
+        btn.addEventListener('click', async () => {
+          const block = btn.closest('.dt-code-block');
+          const code = block ? block.querySelector('pre code') : null;
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch (_) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
