@@ -781,6 +781,23 @@ pub fn load_site_nav_for_file(input_path: &Path) -> Result<Option<SiteNav>, Stri
         .to_string();
 
     let current_abs = canonical_or_normalized(input_path);
+    let mut home_href: Option<String> = None;
+    let mut is_home = false;
+    if let Some(index_rel) = parsed
+        .get("index")
+        .or_else(|| parsed.get("home"))
+        .and_then(|v| v.as_str())
+    {
+        let index_src = manifest_dir.join(index_rel);
+        is_home = canonical_or_normalized(&index_src) == current_abs;
+        let index_target = if index_rel.ends_with(".dt.md") {
+            default_output_html_path(&index_src)
+        } else {
+            index_src
+        };
+        home_href = Some(relative_posix_path(input_dir, &index_target));
+    }
+
     let mut sections: Vec<SiteNavSection> = Vec::new();
     let mut flat_chapters: Vec<SiteNavPage> = Vec::new();
 
@@ -875,11 +892,19 @@ pub fn load_site_nav_for_file(input_path: &Path) -> Result<Option<SiteNav>, Stri
     }
 
     let cur_idx = flat_chapters.iter().position(|p| p.is_current);
-    let prev = cur_idx.and_then(|idx| idx.checked_sub(1).and_then(|i| flat_chapters.get(i).cloned()));
-    let next = cur_idx.and_then(|idx| flat_chapters.get(idx + 1).cloned());
+    let (prev, next) = if is_home {
+        (None, flat_chapters.first().cloned())
+    } else {
+        let prev =
+            cur_idx.and_then(|idx| idx.checked_sub(1).and_then(|i| flat_chapters.get(i).cloned()));
+        let next = cur_idx.and_then(|idx| flat_chapters.get(idx + 1).cloned());
+        (prev, next)
+    };
 
     Ok(Some(SiteNav {
         site_title,
+        home_href,
+        is_home,
         sections,
         prev,
         next,

@@ -48,6 +48,10 @@ pub struct SiteNavSection {
 pub struct SiteNav {
     /// Overall documentation/book title (e.g. `"DirectedType Tutorial"`).
     pub site_title: String,
+    /// Optional relative URL to the top-level site index/home page (e.g. `index.html`).
+    pub home_href: Option<String>,
+    /// True when the page currently being rendered is the site index/home page itself.
+    pub is_home: bool,
     /// Ordered sections and chapters displayed inside the collapsible chapter switcher.
     pub sections: Vec<SiteNavSection>,
     /// Previous sequential chapter, if any.
@@ -253,19 +257,30 @@ pub fn render_markdown_to_html_page(markdown: &str, opts: &HtmlOptions) -> Strin
         .unwrap_or_default();
 
     let topbar_title_html = if let Some(nav) = &opts.site_nav {
-        let home_href = nav
-            .sections
-            .iter()
-            .flat_map(|s| s.pages.iter())
-            .find(|p| p.is_chapter)
-            .map(|p| p.href.as_str())
-            .unwrap_or("#");
-        format!(
-            "<div class=\"dt-topbar-crumb\"><a class=\"dt-topbar-site\" href=\"{home}\">{site}</a><span class=\"dt-topbar-sep\" aria-hidden=\"true\">/</span><a class=\"dt-topbar-title\" href=\"#\">{page}</a></div>",
-            home = escape_html(home_href),
-            site = escape_html(&nav.site_title),
-            page = escape_html(&page_title),
-        )
+        if nav.is_home {
+            format!(
+                "<div class=\"dt-topbar-crumb\"><a class=\"dt-topbar-title\" href=\"#\">{site}</a></div>",
+                site = escape_html(&nav.site_title),
+            )
+        } else {
+            let home_href = nav
+                .home_href
+                .as_deref()
+                .or_else(|| {
+                    nav.sections
+                        .iter()
+                        .flat_map(|s| s.pages.iter())
+                        .find(|p| p.is_chapter)
+                        .map(|p| p.href.as_str())
+                })
+                .unwrap_or("#");
+            format!(
+                "<div class=\"dt-topbar-crumb\"><a class=\"dt-topbar-site\" href=\"{home}\">{site}</a><span class=\"dt-topbar-sep\" aria-hidden=\"true\">/</span><a class=\"dt-topbar-title\" href=\"#\">{page}</a></div>",
+                home = escape_html(home_href),
+                site = escape_html(&nav.site_title),
+                page = escape_html(&page_title),
+            )
+        }
     } else {
         format!(
             "<a class=\"dt-topbar-title\" href=\"#\">{page}</a>",
@@ -274,7 +289,11 @@ pub fn render_markdown_to_html_page(markdown: &str, opts: &HtmlOptions) -> Strin
     };
 
     let doc_title_tag = if let Some(nav) = &opts.site_nav {
-        format!("{page_title} — {}", nav.site_title)
+        if nav.is_home || page_title == nav.site_title {
+            nav.site_title.clone()
+        } else {
+            format!("{page_title} — {}", nav.site_title)
+        }
     } else {
         page_title.clone()
     };
@@ -371,10 +390,14 @@ fn render_sidebar_nav(entries: &[&TocEntry], title: &str, site_nav: Option<&Site
             .map(|idx| idx + 1);
         let eyebrow = match current_chapter_num {
             Some(n) if total_chapters > 0 => format!("Chapter {n} of {total_chapters}"),
+            _ if nav.is_home && total_chapters > 0 => format!("{total_chapters} Chapters"),
             _ => nav.site_title.clone(),
         };
 
-        out.push_str("  <details class=\"dt-chapter-switcher\" id=\"dt-chapter-switcher\">\n");
+        let open_attr = if nav.is_home { " open" } else { "" };
+        out.push_str(&format!(
+            "  <details class=\"dt-chapter-switcher\" id=\"dt-chapter-switcher\"{open_attr}>\n"
+        ));
         out.push_str("    <summary class=\"dt-chapter-summary\" title=\"Switch chapter\">\n");
         out.push_str("      <span class=\"dt-chapter-summary-text\">\n");
         out.push_str(&format!(
@@ -2687,6 +2710,8 @@ Paragraph with **bold**, *italic*, `\\Text`, and `snake_case_name` plus a [link]
         };
         let nav = SiteNav {
             site_title: "DirectedType Tutorial".to_string(),
+            home_href: Some("index.html".to_string()),
+            is_home: false,
             sections: vec![SiteNavSection {
                 title: Some("Part I".to_string()),
                 pages: vec![prev.clone(), curr, next.clone()],

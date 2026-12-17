@@ -146,9 +146,9 @@ Additional options on ```` ```dt render ```` fences:
 
 ```toml
 title = "DirectedType Tutorial"
+index = "index.dt.md"
 
 [[sections]]
-title = "Part I: Core Language & Layout"
 pages = [
   "intro.dt.md",
   "values_and_expressions.dt.md",

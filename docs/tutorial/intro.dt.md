@@ -1,4 +1,4 @@
-# DirectedType Tutorial
+# Introduction
 
 <!-- toc -->
 

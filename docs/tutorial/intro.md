@@ -1,4 +1,4 @@
-# DirectedType Tutorial
+# Introduction
 
 - [Properties](#properties)
   - [Types](#types)
