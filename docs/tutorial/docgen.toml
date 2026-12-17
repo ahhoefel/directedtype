@@ -14,6 +14,7 @@ pages = [
   "timers_and_transitions.dt.md",
   "reactive_state_and_companions.dt.md",
   "dom_transforms.dt.md",
+  "pagination.dt.md",
 ]
 
 [[sections]]

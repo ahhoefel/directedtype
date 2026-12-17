@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page Layout &amp; Multi-Page Pagination — DirectedType Tutorial</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --surface: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --code-bg: #f8fafc;
+      --code-header-bg: #f1f5f9;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-text: #0f172a;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-header: #fee2e2;
+      --error-text: #991b1b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+      --tok-keyword: #7c3aed;
+      --tok-component: #0369a1;
+      --tok-type: #0f766e;
+      --tok-prop: #1d4ed8;
+      --tok-fn: #b45309;
+      --tok-string: #15803d;
+      --tok-number: #c2410c;
+      --tok-color: #be185d;
+      --tok-comment: #64748b;
+      --sidebar-width: 272px;
+      --topbar-height: 54px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --bg-subtle: #0f172a;
+        --surface: #1e293b;
+        --text: #e2e8f0;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --code-bg: #0f172a;
+        --code-header-bg: #162033;
+        --inline-code-bg: #1e293b;
+        --inline-code-text: #e2e8f0;
+        --error-bg: rgba(127, 29, 29, 0.25);
+        --error-border: #7f1d1d;
+        --error-header: rgba(127, 29, 29, 0.45);
+        --error-text: #fecaca;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+        --tok-keyword: #c4b5fd;
+        --tok-component: #7dd3fc;
+        --tok-type: #5eead4;
+        --tok-prop: #93c5fd;
+        --tok-fn: #fcd34d;
+        --tok-string: #86efac;
+        --tok-number: #fdba74;
+        --tok-color: #f9a8d4;
+        --tok-comment: #64748b;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --code-bg: #0f172a;
+      --code-header-bg: #162033;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #e2e8f0;
+      --error-bg: rgba(127, 29, 29, 0.25);
+      --error-border: #7f1d1d;
+      --error-header: rgba(127, 29, 29, 0.45);
+      --error-text: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --tok-keyword: #c4b5fd;
+      --tok-component: #7dd3fc;
+      --tok-type: #5eead4;
+      --tok-prop: #93c5fd;
+      --tok-fn: #fcd34d;
+      --tok-string: #86efac;
+      --tok-number: #fdba74;
+      --tok-color: #f9a8d4;
+      --tok-comment: #64748b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    /* Top bar */
+    .dt-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--topbar-height);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-topbar-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dt-topbar-title {
+      font-weight: 650;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+      margin-right: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dt-menu-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .dt-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-theme-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Page layout */
+    .dt-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: grid;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .dt-layout.has-sidebar {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .dt-layout.no-sidebar {
+      grid-template-columns: minmax(0, 800px);
+      justify-content: center;
+    }
+
+    /* Floating sticky sidebar */
+    .dt-sidebar {
+      position: sticky;
+      top: calc(var(--topbar-height) + 24px);
+      max-height: calc(100vh - var(--topbar-height) - 48px);
+      overflow-y: auto;
+      padding: 16px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .dt-sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    .dt-sidebar-header {
+      padding: 0 8px 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-sidebar-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .dt-sidebar-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    /* Topbar site/chapter breadcrumb */
+    .dt-topbar-crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .dt-topbar-site {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .dt-topbar-site:hover {
+      color: var(--accent);
+    }
+
+    .dt-topbar-sep {
+      color: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Collapsible chapter switcher at the top of the left sidebar */
+    .dt-chapter-switcher {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-chapter-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-chapter-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .dt-chapter-summary:hover {
+      border-color: var(--accent);
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-summary {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-chapter-summary-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dt-chapter-summary .dt-sidebar-title {
+      line-height: 1.3;
+    }
+
+    .dt-chapter-chevron {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.15s;
+    }
+
+    .dt-chapter-switcher[open] .dt-chapter-chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .dt-chapter-menu {
+      margin-top: 8px;
+      padding: 4px 2px 2px;
+    }
+
+    .dt-chapter-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 8px 8px 4px;
+    }
+
+    .dt-chapter-section-title:first-child {
+      padding-top: 2px;
+    }
+
+    .dt-chapter-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-chapter-item {
+      margin: 2px 0;
+    }
+
+    .dt-chapter-link {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 7px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.35;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-chapter-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-chapter-link.is-current {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .dt-toc-eyebrow {
+      padding: 0 10px 6px;
+    }
+
+    /* Previous / Next chapter footer */
+    .dt-pager {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .dt-pager-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dt-pager-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dt-pager-next {
+      text-align: right;
+    }
+
+    .dt-pager-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .dt-pager-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .dt-pager-card:hover .dt-pager-title {
+      color: var(--accent);
+    }
+
+    @media (max-width: 640px) {
+      .dt-pager {
+        grid-template-columns: 1fr;
+      }
+      .dt-topbar-site,
+      .dt-topbar-sep {
+        display: none;
+      }
+    }
+
+    .dt-toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-toc-item {
+      margin: 2px 0;
+    }
+
+    .dt-toc-link {
+      display: block;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border-left: 2px solid transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      line-height: 1.4;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dt-toc-link:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-toc-link.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dt-toc-depth-0 .dt-toc-link {
+      font-weight: 550;
+      margin-top: 6px;
+    }
+
+    .dt-toc-depth-0:first-child .dt-toc-link {
+      margin-top: 0;
+    }
+
+    .dt-toc-depth-1 .dt-toc-link {
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .dt-toc-depth-2 .dt-toc-link {
+      padding-left: 32px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .dt-toc-depth-3 .dt-toc-link {
+      padding-left: 42px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Inline TOC (when <!-- toc --> is used) */
+    .dt-inline-toc {
+      margin: 24px 0 32px;
+      padding: 18px 22px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .dt-inline-toc-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .dt-inline-toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dt-inline-toc li {
+      margin: 4px 0;
+    }
+
+    .dt-inline-toc a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14.5px;
+    }
+
+    .dt-inline-toc a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .dt-inline-toc-depth-1 { padding-left: 16px; }
+    .dt-inline-toc-depth-2 { padding-left: 32px; }
+    .dt-inline-toc-depth-3 { padding-left: 48px; }
+
+    /* Article typography */
+    .dt-content {
+      min-width: 0;
+    }
+
+    .dt-article {
+      max-width: 780px;
+    }
+
+    .dt-article h1,
+    .dt-article h2,
+    .dt-article h3,
+    .dt-article h4,
+    .dt-article h5,
+    .dt-article h6 {
+      scroll-margin-top: calc(var(--topbar-height) + 24px);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      position: relative;
+    }
+
+    .dt-article h1 {
+      font-size: 2.25rem;
+      font-weight: 750;
+      margin: 0 0 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h2 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin: 48px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dt-article h3 {
+      font-size: 1.28rem;
+      font-weight: 650;
+      margin: 34px 0 12px;
+    }
+
+    .dt-article h4 {
+      font-size: 1.08rem;
+      font-weight: 650;
+      margin: 26px 0 10px;
+    }
+
+    .dt-anchor {
+      margin-left: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+
+    .dt-article h2:hover .dt-anchor,
+    .dt-article h3:hover .dt-anchor,
+    .dt-article h4:hover .dt-anchor,
+    .dt-anchor:focus {
+      opacity: 1;
+    }
+
+    .dt-anchor:hover {
+      color: var(--accent);
+    }
+
+    .dt-article p {
+      margin: 0 0 16px;
+    }
+
+    .dt-article a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+
+    .dt-article ul,
+    .dt-article ol {
+      margin: 0 0 18px;
+      padding-left: 24px;
+    }
+
+    .dt-article li {
+      margin: 6px 0;
+    }
+
+    .dt-article hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 32px 0;
+    }
+
+    .dt-article blockquote {
+      margin: 20px 0;
+      padding: 12px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-secondary);
+    }
+
+    .dt-article blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Inline code */
+    .dt-article :not(pre) > code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.875em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      border: 1px solid var(--border);
+    }
+
+    /* Code blocks */
+    .dt-code-block {
+      margin: 18px 0 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dt-code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--code-header-bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dt-code-lang {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 11px;
+    }
+
+    .dt-copy-btn {
+      padding: 2px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dt-copy-btn:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .dt-code-block pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .dt-code-block code {
+      font-family: inherit;
+    }
+
+    /* Error code block */
+    .dt-error-block {
+      border-color: var(--error-border);
+      background: var(--error-bg);
+    }
+
+    .dt-error-block .dt-code-header {
+      background: var(--error-header);
+      border-bottom-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .dt-error-block pre {
+      color: var(--error-text);
+    }
+
+    /* Syntax tokens */
+    .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+    .tok-component { color: var(--tok-component); font-weight: 600; }
+    .tok-type { color: var(--tok-type); font-weight: 500; }
+    .tok-prop { color: var(--tok-prop); }
+    .tok-fn { color: var(--tok-fn); }
+    .tok-string { color: var(--tok-string); }
+    .tok-number { color: var(--tok-number); }
+    .tok-color { color: var(--tok-color); }
+    .tok-comment { color: var(--tok-comment); font-style: italic; }
+
+    .tok-swatch {
+      display: inline-block;
+      width: 0.72em;
+      height: 0.72em;
+      margin-right: 4px;
+      vertical-align: -1px;
+      border-radius: 2px;
+      border: 1px solid rgba(128, 128, 128, 0.45);
+    }
+
+    /* Rendered DirectedType output figures */
+    .dt-figure {
+      margin: 14px 0 26px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    .dt-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Side-by-side docgen tables */
+    .dt-side-by-side {
+      margin: 18px 0 24px;
+      overflow-x: auto;
+    }
+
+    .dt-side-by-side > table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 16px 0;
+      margin: 0 -16px;
+    }
+
+    .dt-side-by-side > table > tbody > tr > td,
+    .dt-side-by-side > table > tr > td {
+      vertical-align: top;
+      width: 50%;
+    }
+
+    /* GFM data tables */
+    .dt-table-wrap {
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .dt-table-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .dt-table-wrap th,
+    .dt-table-wrap td {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .dt-table-wrap th {
+      background: var(--bg-subtle);
+      font-weight: 650;
+    }
+
+    /* Responsive drawer on narrower screens */
+    .dt-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    @media (max-width: 960px) {
+      .dt-menu-btn {
+        display: inline-flex;
+      }
+
+      .dt-layout.has-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding-top: 24px;
+      }
+
+      .dt-sidebar {
+        position: fixed;
+        top: var(--topbar-height);
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        width: min(300px, 85vw);
+        max-height: none;
+        border-radius: 0;
+        border-top: 0;
+        border-left: 0;
+        border-bottom: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+
+      .dt-sidebar.is-open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dt-topbar">
+    <div class="dt-topbar-inner">
+      <button class="dt-menu-btn" id="dt-menu-btn" type="button" aria-label="Toggle table of contents" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="15" y2="18"/></svg>
+        <span>Contents</span>
+      </button>
+      <div class="dt-topbar-crumb"><a class="dt-topbar-site" href="intro.html">DirectedType Tutorial</a><span class="dt-topbar-sep" aria-hidden="true">/</span><a class="dt-topbar-title" href="#">Page Layout &amp; Multi-Page Pagination</a></div>
+      <button class="dt-theme-btn" id="dt-theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="dt-theme-icon" aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+  <div class="dt-backdrop" id="dt-backdrop" hidden></div>
+  <div class="dt-layout has-sidebar">
+    <aside class="dt-sidebar" id="dt-sidebar" aria-label="Navigation and Table of Contents">
+  <details class="dt-chapter-switcher" id="dt-chapter-switcher">
+    <summary class="dt-chapter-summary" title="Switch chapter">
+      <span class="dt-chapter-summary-text">
+        <span class="dt-sidebar-eyebrow">Chapter 12 of 12</span>
+        <span class="dt-sidebar-title">Page Layout &amp; Multi-Page Pagination</span>
+      </span>
+      <svg class="dt-chapter-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <nav class="dt-chapter-menu" aria-label="Chapters">
+      <div class="dt-chapter-section-title">Part I: Core Language &amp; Layout</div>
+      <ul class="dt-chapter-list">
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="intro.html">DirectedType Tutorial</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="values_and_expressions.html">Values, Types, Expressions &amp; Scoping</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="modules_and_components.html">Modules, Components &amp; Composition Patterns</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="visual_primitives.html">Visual Primitives, Clipping &amp; Scrolling</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="text_fonts_and_paragraphs.html">Text, Fonts &amp; Paragraph Layout</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="inline_components.html">Inline Components, Text Flow &amp; Navigation</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="expressions_as_properties.html">Expressions as Properties (\Expr)</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="structural_match.html">Structural Switches &amp; Responsive Layouts (\match)</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="timers_and_transitions.html">Timers, Transitions &amp; Animation</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="reactive_state_and_companions.html">Reactive State, Events &amp; Companion Components</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="dom_transforms.html">DOM Transforms &amp; Prepare Hooks (on_prepare)</a></li>
+        <li class="dt-chapter-item"><a class="dt-chapter-link is-current" href="pagination.html" aria-current="page">Page Layout &amp; Multi-Page Pagination</a></li>
+      </ul>
+      <div class="dt-chapter-section-title">Reference</div>
+      <ul class="dt-chapter-list">
+        <li class="dt-chapter-item"><a class="dt-chapter-link" href="../components.pdf">Component Reference (PDF)</a></li>
+      </ul>
+    </nav>
+  </details>
+  <div class="dt-toc-section">
+    <div class="dt-sidebar-eyebrow dt-toc-eyebrow">On this page</div>
+    <nav class="dt-toc">
+      <ul class="dt-toc-list">
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#pagination-primitives" data-target="pagination-primitives">Pagination Primitives</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#composable-cross-page-buckets" data-target="composable-cross-page-buckets">Composable Cross-Page Buckets</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#running-headers-footers--two-sided-spreads" data-target="running-headers-footers--two-sided-spreads">Running Headers, Footers &amp; Two-Sided Spreads</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#footnotes--sidenotes" data-target="footnotes--sidenotes">Footnotes &amp; Sidenotes</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#transactional-footnote-packing" data-target="transactional-footnote-packing">Transactional Footnote Packing</a></li>
+        <li class="dt-toc-item dt-toc-depth-1"><a class="dt-toc-link" href="#baseline-aligned-non-overlapping-sidenotes" data-target="baseline-aligned-non-overlapping-sidenotes">Baseline-Aligned Non-Overlapping Sidenotes</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#pdf-outlines--navigation-bookmark" data-target="pdf-outlines--navigation-bookmark">PDF Outlines &amp; Navigation (\Bookmark)</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#authoring-with-bookdt--articledt" data-target="authoring-with-bookdt--articledt">Authoring with Book.dt &amp; Article.dt</a></li>
+        <li class="dt-toc-item dt-toc-depth-0"><a class="dt-toc-link" href="#single-source-screen--print-windowis_print" data-target="single-source-screen--print-windowis_print">Single-Source Screen + Print (window.is_print)</a></li>
+      </ul>
+    </nav>
+  </div>
+</aside>
+
+    <main class="dt-content" id="dt-content">
+      <article class="dt-article">
+<h1 id="page-layout--multi-page-pagination">Page Layout &amp; Multi-Page Pagination</h1>
+<nav class="dt-inline-toc" aria-label="Table of Contents">
+  <div class="dt-inline-toc-title">Table of Contents</div>
+  <ul>
+    <li class="dt-inline-toc-depth-0"><a href="#pagination-primitives">Pagination Primitives</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#composable-cross-page-buckets">Composable Cross-Page Buckets</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#running-headers-footers--two-sided-spreads">Running Headers, Footers &amp; Two-Sided Spreads</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#footnotes--sidenotes">Footnotes &amp; Sidenotes</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#transactional-footnote-packing">Transactional Footnote Packing</a></li>
+    <li class="dt-inline-toc-depth-1"><a href="#baseline-aligned-non-overlapping-sidenotes">Baseline-Aligned Non-Overlapping Sidenotes</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#pdf-outlines--navigation-bookmark">PDF Outlines &amp; Navigation (\Bookmark)</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#authoring-with-bookdt--articledt">Authoring with Book.dt &amp; Article.dt</a></li>
+    <li class="dt-inline-toc-depth-0"><a href="#single-source-screen--print-windowis_print">Single-Source Screen + Print (window.is_print)</a></li>
+  </ul>
+</nav>
+<p>DirectedType treats print publishing as a first-class target alongside interactive screen applications. Rather than bolting CSS print stylesheets onto a single infinite scroll view, DirectedType models every page as a declarative component inside a <strong><code>\PagedFlow</code></strong>—giving you full DAG control over margins, running headers, two-sided spreads, bottom-anchored footnotes, margin sidenotes, and PDF outlines.</p>
+<h2 id="pagination-primitives">Pagination Primitives<a class="dt-anchor" href="#pagination-primitives" aria-label="Link to section">#</a></h2>
+<p>Five built-in primitives form the pagination kernel:</p>
+<div class="dt-table-wrap"><table>
+<thead>
+<tr><th style="text-align:left">Primitive</th><th style="text-align:left">Role</th><th style="text-align:left">Key Ports</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:left"><strong><code>\PagedFlow</code></strong></td><td style="text-align:left">Paginates flowing children across generated page instances.</td><td style="text-align:left"><code>page</code> <em>(page template node)</em>, <code>orphans: Integer = 2</code>, <code>widows: Integer = 2</code>, <code>gap: Distance = 0px</code>, <code>start_page: Integer = 1</code>; outputs <code>end_page</code>, <code>page_count</code>.</td></tr>
+<tr><td style="text-align:left"><strong><code>page</code></strong> <em>(ambient inside page template)</em></td><td style="text-align:left">Exposes per-page metadata and predecessor links.</td><td style="text-align:left"><code>page.number</code>, <code>page.count</code>, <code>page.is_first</code>, <code>page.is_last</code>, <code>page.is_odd</code>, <code>page.is_even</code>, <code>page.is_recto</code>, <code>page.is_verso</code>, <code>page.prev</code>, <code>page.width</code>, <code>page.height</code>, <code>page.dpi</code>.</td></tr>
+<tr><td style="text-align:left"><strong><code>\FlowBody</code></strong></td><td style="text-align:left">Marks the rectangular region inside a page template where flowing content lands.</td><td style="text-align:left"><code>width</code>, <code>height</code>, <code>x</code>, <code>y</code>.</td></tr>
+<tr><td style="text-align:left"><strong><code>\PageBreak</code></strong></td><td style="text-align:left">Forces an explicit break inside a <code>\PagedFlow</code>.</td><td style="text-align:left"><code>to: Break = Break.Page</code> (<code>Break.Auto</code>, <code>Break.Page</code>, <code>Break.Recto</code>, <code>Break.Verso</code>).</td></tr>
+<tr><td style="text-align:left"><strong><code>\Pagination</code></strong></td><td style="text-align:left">Per-element breakability and keep-together rules (passed via <code>pagination:</code> on any primitive or component).</td><td style="text-align:left"><code>breakable: Boolean = false</code> <em>(defaults <code>true</code> on <code>\Text</code>)</em>, <code>keep_with_next: Boolean = false</code>, <code>break_before: Break = Break.Auto</code>.</td></tr>
+</tbody>
+</table></div>
+<p>When prose crosses the bottom of <code>\FlowBody</code>, the pagination engine slices <code>\Text</code> blocks line by line across page boundaries while honoring <code>orphans</code> (minimum lines left at the bottom of a page) and <code>widows</code> (minimum lines carried onto the top of the next page). Setting <code>pagination: \Pagination(breakable: false, keep_with_next: true)</code> on headings ensures titles never strand alone at the bottom of a page.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Component</span> SimplePage(
+    <span class="tok-prop">width</span>: <span class="tok-type">Distance</span> = <span class="tok-number">8.5in</span>,
+    <span class="tok-prop">height</span>: <span class="tok-type">Distance</span> = <span class="tok-number">11in</span>,
+    <span class="tok-prop">x</span>: <span class="tok-type">Distance</span> = page.left,
+    <span class="tok-prop">y</span>: <span class="tok-type">Distance</span> = page.top,
+    <span class="tok-keyword">env</span> <span class="tok-prop">font</span>: <span class="tok-type">Font</span>
+) {
+    <span class="tok-component">\Rect</span>(x, y, width, height, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ffffff"></span>#ffffff</span>)
+
+    <span class="tok-comment">// Region where flowing children are paginated</span>
+    <span class="tok-component">\FlowBody</span>(
+        <span class="tok-prop">x</span>: x + <span class="tok-number">1in</span>,
+        <span class="tok-prop">y</span>: y + <span class="tok-number">1in</span>,
+        <span class="tok-prop">width</span>: width - <span class="tok-number">2in</span>,
+        <span class="tok-prop">height</span>: height - <span class="tok-number">2in</span>
+    )
+
+    <span class="tok-comment">// Centered page folio at the bottom</span>
+    <span class="tok-keyword">\let</span> folio = <span class="tok-component">\Text</span>(
+        <span class="tok-prop">x</span>: x + (width - folio.width) / <span class="tok-number">2</span>,
+        <span class="tok-prop">y</span>: y + height - <span class="tok-number">0.6in</span>,
+        <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: font, <span class="tok-prop">size</span>: <span class="tok-number">9pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#64748b"></span>#64748b</span>)
+    ) { \(page.number) / \(page.<span class="tok-fn">count</span>) };
+}
+
+<span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">11pt</span>, <span class="tok-prop">line_height</span>: <span class="tok-number">16pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+
+<span class="tok-component">\PagedFlow</span>(<span class="tok-prop">page</span>: <span class="tok-component">\SimplePage</span>(), <span class="tok-prop">gap</span>: <span class="tok-number">12pt</span>) {
+    First flowing paragraph in a paginated document.
+
+    <span class="tok-component">\PageBreak</span>(<span class="tok-prop">to</span>: Break.Page)
+
+    This paragraph starts cleanly on page two.
+}</code></pre>
+</div>
+<h2 id="composable-cross-page-buckets">Composable Cross-Page Buckets<a class="dt-anchor" href="#composable-cross-page-buckets" aria-label="Link to section">#</a></h2>
+<p>Traditional publishing tools hard-code running headers, footnotes, and margin notes inside the layout engine. DirectedType instead exposes <strong>four composable kernel primitives</strong> so any document class can define its own cross-page mechanics in ordinary <code>.dt</code> code:</p>
+<ul>
+  <li><strong><code>\PageValue()</code></strong> — a single-valued per-page bucket (for example, the chapter title starting on a page).</li>
+  <li><strong><code>\PageList()</code></strong> — an ordered multi-valued per-page bucket (for example, all footnotes or sidenotes referenced on a page).</li>
+  <li><strong><code>\Deposit(into: bucket) { \Payload(...) }</code></strong> — placed anywhere inside flowing content (even inline inside <code>\Text</code>); deposits its single payload element into <code>bucket</code> for whichever page the deposit ultimately lands on.</li>
+  <li><strong><code>\Collect(from: list_bucket[page])</code></strong> — placed inside a container in the page template; materializes every payload deposited into <code>list_bucket</code> on the current <code>page</code>.</li>
+</ul>
+<p>To inspect a <code>\PageValue</code> inside a page template, index it by <code>page</code>:</p>
+<ul>
+  <li><code>bucket[page].has_value</code> — <code>Boolean</code> indicating whether a deposit landed on <code>page</code>.</li>
+  <li><code>bucket[page].value</code> — the deposited payload node (so you can read <code>chapter_meta[page].value.title</code>).</li>
+</ul>
+<h2 id="running-headers-footers--two-sided-spreads">Running Headers, Footers &amp; Two-Sided Spreads<a class="dt-anchor" href="#running-headers-footers--two-sided-spreads" aria-label="Link to section">#</a></h2>
+<p>Because pages evaluate sequentially from page <code>1</code> to <code>N</code>, any public <strong><code>\alias</code></strong> exported by a page template can be read from the previous page via <strong><code>page.prev</code></strong>—rolling running chapter titles forward across pages cleanly without cycles!</p>
+<p>Here is the exact pattern used in <code>components/document/Book.dt</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-comment">// Inside BookPage:</span>
+<span class="tok-keyword">\let</span> is_verso = two_sided &amp;&amp; page.is_verso;
+<span class="tok-keyword">\let</span> body_x = is_verso ? (x + margin_outer) : (x + margin_inner);
+
+<span class="tok-comment">// Exported via `\alias` (not `\let`) so the next page can read `page.prev.running_chapter`</span>
+<span class="tok-keyword">\let</span> has_chapter_start = chapter_meta[page].has_value;
+<span class="tok-keyword">\alias</span> <span class="tok-prop">running_chapter</span>: <span class="tok-type">String</span> = has_chapter_start
+    ? chapter_meta[page].value.title
+    : (page.<span class="tok-keyword">prev</span> ? page.<span class="tok-keyword">prev</span>.<span class="tok-prop">running_chapter</span> : <span class="tok-string">&quot;&quot;</span>);
+
+<span class="tok-comment">// Suppress running headers on chapter opener pages and before Chapter 1</span>
+<span class="tok-keyword">\let</span> show_header = !has_chapter_start &amp;&amp; running_chapter != <span class="tok-string">&quot;&quot;</span>;</code></pre>
+</div>
+<p>Notice how cleanly every classic book-design rule falls out of ordinary DAG expressions:</p>
+<ul>
+  <li><strong>Two-sided mirrored margins:</strong> <code>page.is_verso</code> (even pages) places <code>margin_outer</code> on the left and <code>margin_inner</code> along the right spine; <code>page.is_recto</code> (odd pages) mirrors them.</li>
+  <li><strong>Recto chapter openings:</strong> <code>\Chapter</code> sets <code>pagination: \Pagination(breakable: true, break_before: Break.Recto)</code>, advancing to an odd right-hand page automatically.</li>
+  <li><strong>Opener-page suppression:</strong> <code>!has_chapter_start</code> hides the running header on the first page of each chapter while still updating <code>running_chapter</code> for page <code>N + 1</code>.</li>
+  <li><strong>Total page counts (<code>page.count</code>):</strong> Forward references like <code>page.count</code> and <code>target.page</code> (for Table of Contents entries) converge automatically in a fixed-point pagination pass.</li>
+</ul>
+<h2 id="footnotes--sidenotes">Footnotes &amp; Sidenotes<a class="dt-anchor" href="#footnotes--sidenotes" aria-label="Link to section">#</a></h2>
+<h3 id="transactional-footnote-packing">Transactional Footnote Packing<a class="dt-anchor" href="#transactional-footnote-packing" aria-label="Link to section">#</a></h3>
+<p>In a book page template, the bottom footnote container wraps <code>\Collect(from: footnotes[page])</code>, and <code>\FlowBody</code>'s <code>height</code> shrinks dynamically by the footnote block's height plus its separator rule.</p>
+<p>When a line containing a <code>\Footnote { ... }</code> callout lands on page <code>p</code>:</p>
+<ol>
+  <li>Its <code>\Deposit(into: footnotes)</code> adds the footnote entry to <code>footnotes[p]</code>.</li>
+  <li><code>FlowBody.height</code> on page <code>p</code> contracts upward to make room for the footnote.</li>
+  <li><strong>Transactional rollback:</strong> If that contraction pushes the callout line itself off the bottom of page <code>p</code>, the engine rolls back the deposit from page <code>p</code> and replays the line (and its footnote) cleanly onto page <code>p + 1</code>—guaranteeing a footnote never lands on a different page than its callout!</li>
+</ol>
+<h3 id="baseline-aligned-non-overlapping-sidenotes">Baseline-Aligned Non-Overlapping Sidenotes<a class="dt-anchor" href="#baseline-aligned-non-overlapping-sidenotes" aria-label="Link to section">#</a></h3>
+<p>In <code>Book.dt</code>, <code>\Sidenote</code> is an <code>\InlineBox</code> that deposits its text together with its inline <code>anchor_y: baseline</code> into <code>env sidenotes: PageList</code>. Inside the page template, <code>\SidenoteColumn</code> collects <code>sidenotes[page]</code> into the outer margin and positions each note with a single sibling recurrence:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\Children</span>(
+    <span class="tok-prop">x</span>: x,
+    <span class="tok-prop">width</span>: width,
+    <span class="tok-prop">y</span>: <span class="tok-keyword">prev</span> ? <span class="tok-fn">max</span>(<span class="tok-keyword">self</span>.target_y, <span class="tok-keyword">prev</span>.bottom + gap) : <span class="tok-fn">max</span>(y, <span class="tok-keyword">self</span>.target_y)
+)</code></pre>
+</div>
+<p>Each sidenote aligns right to the baseline of its callout line in the prose, and whenever two callouts sit close together, the second note nudges cleanly downward to avoid overlapping the first.</p>
+<h2 id="pdf-outlines--navigation-bookmark">PDF Outlines &amp; Navigation (<code>\Bookmark</code>)<a class="dt-anchor" href="#pdf-outlines--navigation-bookmark" aria-label="Link to section">#</a></h2>
+<p>Use <strong><code>\Bookmark(title: &quot;...&quot;, level: 1)</code></strong> (either wrapping a heading/chapter or standalone) to emit hierarchical PDF outline bookmarks (table-of-contents sidebar entries in PDF readers). You can also add <code>outline_title</code> and <code>outline_level</code> directly on an <code>\Anchor</code>.</p>
+<p>Internal <code>\Link(to: anchor)</code> and <code>\Link(url: &quot;#name&quot;)</code> references automatically resolve to cross-page PDF destination annotations when exported with <code>cargo dt2pdf</code>.</p>
+<h2 id="authoring-with-bookdt--articledt">Authoring with <code>Book.dt</code> &amp; <code>Article.dt</code><a class="dt-anchor" href="#authoring-with-bookdt--articledt" aria-label="Link to section">#</a></h2>
+<p>For most publications, you don't need to build a page template from scratch—import <strong><code>std:document/Book</code></strong> (two-sided book with chapters, running headers, footnotes, and Tufte-style margin sidenotes) or <strong><code>std:document/Article</code></strong> (single-sided academic/technical paper):</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\use</span> <span class="tok-prop">std</span>:Align
+<span class="tok-keyword">\use</span> { Chapter, Footnote, Sidenote, Book } from <span class="tok-prop">std</span>:document/Book
+
+<span class="tok-keyword">\env</span> paragraph_style = <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Justify, <span class="tok-prop">line_break</span>: LineBreak.Optimal);
+
+<span class="tok-component">\Book</span>(
+    <span class="tok-prop">x</span>: <span class="tok-number">0</span>,
+    <span class="tok-prop">y</span>: <span class="tok-number">0</span>,
+    <span class="tok-prop">title</span>: <span class="tok-string">&quot;Elements of Reactive Typography&quot;</span>,
+    <span class="tok-prop">two_sided</span>: <span class="tok-keyword">true</span>,
+    <span class="tok-prop">page_width</span>: <span class="tok-number">8.5in</span>,
+    <span class="tok-prop">page_height</span>: <span class="tok-number">11in</span>,
+    <span class="tok-prop">margin_inner</span>: <span class="tok-number">0.9in</span>,
+    <span class="tok-prop">margin_outer</span>: <span class="tok-number">2.3in</span>,
+    <span class="tok-prop">sidenote_width</span>: <span class="tok-number">1.55in</span>,
+    <span class="tok-prop">show_total_pages</span>: <span class="tok-keyword">true</span>
+) {
+    <span class="tok-component">\Bookmark</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Chapter 1: Single-Pass Pagination&quot;</span>)
+    <span class="tok-component">\Chapter</span>(<span class="tok-prop">number</span>: <span class="tok-string">&quot;1&quot;</span>, <span class="tok-prop">title</span>: <span class="tok-string">&quot;Single-Pass Pagination&quot;</span>) {
+        <span class="tok-component">\Text</span>(<span class="tok-prop">width</span>: <span class="tok-keyword">parent</span>.width) {
+            Every page in DirectedType is a declarative node.<span class="tok-component">\Footnote</span>(<span class="tok-prop">marker</span>: <span class="tok-string">&quot;1&quot;</span>) {
+                Footnotes pack transactionally at the bottom of the page.
+            } Margin commentary aligns to the callout line.<span class="tok-component">\Sidenote</span>(<span class="tok-prop">marker</span>: <span class="tok-string">&quot;a&quot;</span>) {
+                Sidenotes collect in the outer margin without overlapping.
+            }
+        }
+    }
+}</code></pre>
+</div>
+<p>For full-length publishing walkthroughs in the repository, see:</p>
+<ul>
+  <li><strong><code>examples/book_demo.dt</code></strong> — a multi-chapter editorial showcase exercising <code>\Book</code>, <code>\Chapter</code>, <code>\Footnote</code>, <code>\Sidenote</code>, <code>\Bookmark</code>, two-sided spreads, and total page counts.</li>
+  <li><strong><code>examples/alice/</code></strong> — a complete typeset Crown Octavo reproduction of <em>Alice's Adventures in Wonderland</em> (<code>alice.dt</code> + <code>AliceStyle.dt</code> + 12 chapters + 190 DPI wood engravings + Knuth–Plass justification).</li>
+</ul>
+<h2 id="single-source-screen--print-windowis_print">Single-Source Screen + Print (<code>window.is_print</code>)<a class="dt-anchor" href="#single-source-screen--print-windowis_print" aria-label="Link to section">#</a></h2>
+<p>Because <code>window.is_print</code> is <code>false</code> in the interactive viewer and <code>true</code> when compiling with <code>cargo dt2pdf</code>, a single <code>.dt</code> document can render as a responsive scrollable web/desktop layout on screen and switch to a paginated <code>\PagedFlow</code> or <code>\Book</code> for print using structural <code>\match</code>:</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\match</span> window.is_print {
+    <span class="tok-keyword">true</span> =&gt; <span class="tok-component">\Book</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">title</span>: <span class="tok-string">&quot;Annual Report&quot;</span>) { <span class="tok-component">\ReportContent</span> },
+    <span class="tok-keyword">false</span> =&gt; <span class="tok-component">\Pad</span>(<span class="tok-prop">x</span>: <span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0</span>, <span class="tok-prop">width</span>: window.width, <span class="tok-prop">padding</span>: <span class="tok-number">32px</span>) {
+        <span class="tok-component">\MaxWidth</span>(<span class="tok-prop">max_width</span>: <span class="tok-number">760px</span>) { <span class="tok-component">\ReportContent</span> }
+    },
+}</code></pre>
+</div>
+<hr>
+<p>Now that we've covered the entire DirectedType language—from expressions and components to typography, reactivity, DOM transforms, and pagination—our final chapter tours the CLI tools and developer workflow (<code>viewer</code>, <code>dt2pdf</code>, <code>dtdoc</code>, and <code>docgen</code>).</p>
+
+      </article>
+      <nav class="dt-pager" aria-label="Chapter navigation">
+        <a class="dt-pager-card dt-pager-prev" href="dom_transforms.html"><span class="dt-pager-label">← Previous</span><span class="dt-pager-title">DOM Transforms &amp; Prepare Hooks (on_prepare)</span></a>
+        <div class="dt-pager-spacer"></div>
+      </nav>
+
+    </main>
+  </div>
+  <script>
+    (function () {
+      // 1. Light/dark theme toggle
+      const root = document.documentElement;
+      const themeBtn = document.getElementById('dt-theme-btn');
+      const storedTheme = (() => {
+        try { return localStorage.getItem('dt-doc-theme'); } catch (_) { return null; }
+      })();
+      if (storedTheme === 'light' || storedTheme === 'dark') {
+        root.setAttribute('data-theme', storedTheme);
+      }
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const current = root.getAttribute('data-theme') || (prefersDark ? 'dark' : 'light');
+          const next = current === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('dt-doc-theme', next); } catch (_) {}
+        });
+      }
+
+      // 2. Mobile drawer toggle
+      const sidebar = document.getElementById('dt-sidebar');
+      const menuBtn = document.getElementById('dt-menu-btn');
+      const backdrop = document.getElementById('dt-backdrop');
+      function setSidebarOpen(open) {
+        if (!sidebar) return;
+        sidebar.classList.toggle('is-open', open);
+        if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (backdrop) backdrop.hidden = !open;
+      }
+      if (menuBtn) {
+        menuBtn.addEventListener('click', () => {
+          setSidebarOpen(!sidebar.classList.contains('is-open'));
+        });
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', () => setSidebarOpen(false));
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setSidebarOpen(false);
+          const switcher = document.getElementById('dt-chapter-switcher');
+          if (switcher) switcher.removeAttribute('open');
+        }
+      });
+
+      // 3. Active-section scroll-spy for floating sidebar TOC
+      const tocLinks = Array.from(document.querySelectorAll('.dt-toc-link'));
+      if (tocLinks.length > 0) {
+        const sections = tocLinks
+          .map((link) => {
+            const id = link.getAttribute('data-target');
+            const el = id ? document.getElementById(id) : null;
+            return el ? { id, el, link } : null;
+          })
+          .filter(Boolean);
+
+        let activeId = null;
+        function setActive(id) {
+          if (id === activeId) return;
+          activeId = id;
+          for (const s of sections) {
+            const match = s.id === id;
+            s.link.classList.toggle('is-active', match);
+            if (match && sidebar) {
+              const linkRect = s.link.getBoundingClientRect();
+              const sideRect = sidebar.getBoundingClientRect();
+              if (linkRect.top < sideRect.top + 40 || linkRect.bottom > sideRect.bottom - 40) {
+                s.link.scrollIntoView({ block: 'nearest' });
+              }
+            }
+          }
+        }
+
+        function updateActiveFromScroll() {
+          const offset = 110;
+          let current = sections[0]?.id || null;
+          for (const s of sections) {
+            if (s.el.getBoundingClientRect().top <= offset) {
+              current = s.id;
+            } else {
+              break;
+            }
+          }
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+            current = sections[sections.length - 1]?.id || current;
+          }
+          setActive(current);
+        }
+
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(() => {
+              updateActiveFromScroll();
+              ticking = false;
+            });
+          }
+        }, { passive: true });
+        updateActiveFromScroll();
+
+        for (const s of sections) {
+          s.link.addEventListener('click', () => {
+            setActive(s.id);
+            setSidebarOpen(false);
+          });
+        }
+      }
+
+      // 4. Copy buttons on code blocks
+      for (const btn of document.querySelectorAll('.dt-copy-btn')) {
+        btn.addEventListener('click', async () => {
+          const block = btn.closest('.dt-code-block');
+          const code = block ? block.querySelector('pre code') : null;
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch (_) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
