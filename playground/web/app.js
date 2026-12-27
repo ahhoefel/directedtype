@@ -240,14 +240,10 @@ const EXAMPLES = [
 
 const editor = document.getElementById("editor");
 const exampleSelect = document.getElementById("example-select");
-const statusEl = document.getElementById("compile-status");
 const diagnosticsEl = document.getElementById("diagnostics");
-const metricsEl = document.getElementById("metrics");
 const stage = document.getElementById("stage");
 const canvas = document.getElementById("dt-canvas");
 const overlay = document.getElementById("dt-overlay");
-const fontUpload = document.getElementById("font-upload");
-const resetScrollBtn = document.getElementById("reset-scroll-btn");
 const splitter = document.getElementById("splitter");
 const editorPane = document.querySelector(".editor-pane");
 
@@ -260,17 +256,9 @@ let scrollX = 0;
 let scrollY = 0;
 let contentWidth = 0;
 let contentHeight = 0;
-let lastCompileMs = 0;
-let lastRenderMs = 0;
-let loadedFontNames = [];
 let rafId = null;
 let lastTickTs = 0;
 let compileDebounce = null;
-
-function setStatus(kind, text) {
-  statusEl.className = `status-pill status-${kind}`;
-  statusEl.textContent = text;
-}
 
 function showDiagnostics(error, warnings) {
   const parts = [];
@@ -301,13 +289,10 @@ function writeWasmBytes(bytes) {
   return ptr;
 }
 
-function registerFontBytes(uint8Array, role, label) {
+function registerFontBytes(uint8Array, role) {
   const ptr = writeWasmBytes(uint8Array);
   wasm.pg_register_font(ptr, uint8Array.length, role);
   wasm.pg_dealloc(ptr, uint8Array.length);
-  if (label && !loadedFontNames.includes(label)) {
-    loadedFontNames.push(label);
-  }
 }
 
 function getViewportSize() {
@@ -332,11 +317,6 @@ function clampScroll() {
   scrollY = Math.min(Math.max(0, scrollY), maxY);
 }
 
-function updateMetrics() {
-  const { logicalW, logicalH, dpr } = getViewportSize();
-  metricsEl.textContent = `${logicalW}×${logicalH} @${dpr}x · compile ${lastCompileMs.toFixed(1)}ms · render ${lastRenderMs.toFixed(1)}ms · fonts: ${loadedFontNames.join(", ")}`;
-}
-
 function renderFrame() {
   if (!wasm) return;
   const { physW, physH, dpr } = getViewportSize();
@@ -347,7 +327,6 @@ function renderFrame() {
     overlay.height = physH;
   }
 
-  const t0 = performance.now();
   const ptr = wasm.pg_render(physW, physH, dpr);
   const pixelBytes = new Uint8ClampedArray(
     wasm.memory.buffer,
@@ -357,8 +336,6 @@ function renderFrame() {
   // Copy into an ImageData backed by an unshared Uint8ClampedArray for putImageData
   const imgData = new ImageData(new Uint8ClampedArray(pixelBytes), physW, physH);
   ctx2d.putImageData(imgData, 0, 0);
-  lastRenderMs = performance.now() - t0;
-  updateMetrics();
 }
 
 function ensureTimerLoop(hasActiveTimers) {
@@ -392,11 +369,9 @@ function compileSource(resetScroll = false) {
   }
   const { logicalW, logicalH } = getViewportSize();
   const srcBytes = encoder.encode(editor.value);
-  const t0 = performance.now();
   const ptr = writeWasmBytes(srcBytes);
   wasm.pg_compile(ptr, srcBytes.length, logicalW, logicalH);
   wasm.pg_dealloc(ptr, srcBytes.length);
-  lastCompileMs = performance.now() - t0;
 
   const res = readResultJson();
   contentWidth = res.content_width || logicalW;
@@ -405,12 +380,10 @@ function compileSource(resetScroll = false) {
   wasm.pg_set_scroll(scrollX, scrollY);
 
   if (res.ok) {
-    setStatus("ok", "Compiled");
     showDiagnostics(null, res.warnings);
     renderFrame();
     ensureTimerLoop(res.has_active_timers);
   } else {
-    setStatus("err", "Error");
     showDiagnostics(res.error, res.warnings);
   }
 }
@@ -527,24 +500,6 @@ function initEvents() {
     { passive: false }
   );
 
-  resetScrollBtn.addEventListener("click", () => {
-    scrollX = 0;
-    scrollY = 0;
-    if (wasm) {
-      wasm.pg_set_scroll(0, 0);
-      renderFrame();
-    }
-  });
-
-  fontUpload.addEventListener("change", async (ev) => {
-    const file = ev.target.files?.[0];
-    if (!file || !wasm) return;
-    const buf = new Uint8Array(await file.arrayBuffer());
-    registerFontBytes(buf, 0, file.name.replace(/\.(ttf|otf|ttc)$/i, ""));
-    compileSource(false);
-    fontUpload.value = "";
-  });
-
   const resizeObserver = new ResizeObserver(() => handleResize());
   resizeObserver.observe(stage);
 
@@ -571,13 +526,13 @@ function initEvents() {
   });
 }
 
-async function loadFont(url, role, label) {
+async function loadFont(url, role) {
   const resp = await fetch(url);
   if (!resp.ok) {
     throw new Error(`Failed to fetch font ${url}: ${resp.status}`);
   }
   const bytes = new Uint8Array(await resp.arrayBuffer());
-  registerFontBytes(bytes, role, label);
+  registerFontBytes(bytes, role);
 }
 
 async function boot() {
@@ -585,27 +540,24 @@ async function boot() {
   initEvents();
 
   try {
-    setStatus("loading", "Loading WASM…");
     const wasmResp = await fetch("./directedtype_playground.wasm");
     if (!wasmResp.ok) {
       throw new Error(
-        `Could not load directedtype_playground.wasm (${wasmResp.status}). Run 'cargo xtask build-playground' first.`
+        `Could not load directedtype_playground.wasm (${wasmResp.status}). Run 'cargo build-playground' first.`
       );
     }
     const wasmBytes = await wasmResp.arrayBuffer();
     const { instance } = await WebAssembly.instantiate(wasmBytes, {});
     wasm = instance.exports;
 
-    setStatus("loading", "Loading Fonts…");
     await Promise.all([
-      loadFont("./fonts/Inter-Variable.ttf", 1, "Inter"),
-      loadFont("./fonts/Inter-Italic-Variable.ttf", 0, null),
-      loadFont("./fonts/JetBrainsMono-Variable.ttf", 2, "JetBrains Mono"),
+      loadFont("./fonts/Inter-Variable.ttf", 1),
+      loadFont("./fonts/Inter-Italic-Variable.ttf", 0),
+      loadFont("./fonts/JetBrainsMono-Variable.ttf", 2),
     ]);
 
     compileSource(true);
   } catch (err) {
-    setStatus("err", "Init Failed");
     showDiagnostics(err?.message || String(err), []);
     console.error(err);
   }
