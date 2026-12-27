@@ -37,6 +37,11 @@
           <div id="file-empty" class="file-empty hidden">
             No saved files yet. Click Save to store this document.
           </div>
+          <div id="popover-footer" class="popover-footer hidden">
+            <button id="restore-examples-btn" class="btn-subtle" type="button">
+              Restore missing examples
+            </button>
+          </div>
         </div>
       </div>
 
@@ -64,7 +69,7 @@
 
     <section class="pane preview-pane">
       <div id="stage" class="stage">
-        <canvas id="dt-canvas" class="dt-canvas"></canvas>
+        <canvas id="dt-canvas" class="dt-canvas" tabindex="0" aria-label="DirectedType interactive canvas"></canvas>
         <canvas id="dt-overlay" class="dt-overlay"></canvas>
       </div>
     </section>

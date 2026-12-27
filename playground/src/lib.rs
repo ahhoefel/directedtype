@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::path::Path;
 
 use directedtype::compiler::expanded::NodeId;
+use directedtype::compiler::graph::VarId;
 use directedtype::compiler::module::VirtualResolver;
 use directedtype::compiler::text::register_font_bytes_with_generics;
 use directedtype::compiler::CompiledDocument;
@@ -22,7 +23,7 @@ name = "playground"
 version = "0.1.0"
 
 [dependencies]
-material = { path = "material" }
+material = { path = "components/material" }
 "#;
 
 /// Build a virtual filesystem pre-populated with the `material:` package so playground snippets
@@ -31,7 +32,7 @@ pub fn build_virtual_resolver() -> VirtualResolver {
     let mut resolver = VirtualResolver::new();
     resolver.insert("dt.toml", VIRTUAL_ROOT_DT_TOML);
     for &(rel_path, contents) in embedded_material::EMBEDDED_MATERIAL_FILES {
-        resolver.insert(format!("material/{rel_path}"), contents);
+        resolver.insert(format!("components/material/{rel_path}"), contents);
     }
     resolver
 }
@@ -43,6 +44,10 @@ struct CompileResponse {
     warnings: Vec<String>,
     content_width: f64,
     content_height: f64,
+    scroll_x: f64,
+    scroll_y: f64,
+    max_scroll_x: f64,
+    max_scroll_y: f64,
     has_active_timers: bool,
 }
 
@@ -53,12 +58,21 @@ struct InteractionResponse {
     has_active_timers: bool,
     content_width: f64,
     content_height: f64,
+    scroll_x: f64,
+    scroll_y: f64,
+    max_scroll_x: f64,
+    max_scroll_y: f64,
+    open_url: Option<String>,
 }
 
 #[derive(Serialize)]
 struct TickResponse {
     dirty: bool,
     has_active_timers: bool,
+    scroll_x: f64,
+    scroll_y: f64,
+    max_scroll_x: f64,
+    max_scroll_y: f64,
 }
 
 pub struct PlaygroundSession {
@@ -71,6 +85,7 @@ pub struct PlaygroundSession {
     window_width: f64,
     window_height: f64,
     hovered_path: Vec<NodeId>,
+    pressed_node: Option<(NodeId, MouseButton)>,
     captured_node: Option<NodeId>,
     last_result: Vec<u8>,
     pixel_buf: Vec<u8>,
@@ -94,6 +109,7 @@ impl PlaygroundSession {
             window_width: 800.0,
             window_height: 600.0,
             hovered_path: Vec::new(),
+            pressed_node: None,
             captured_node: None,
             last_result: Vec::new(),
             pixel_buf: Vec::new(),
@@ -123,6 +139,7 @@ impl PlaygroundSession {
         self.window_width = width.max(1.0);
         self.window_height = height.max(1.0);
         self.hovered_path.clear();
+        self.pressed_node = None;
         self.captured_node = None;
 
         let resp = match parse_document(source) {
@@ -134,6 +151,10 @@ impl PlaygroundSession {
                     warnings: Vec::new(),
                     content_width: self.window_width,
                     content_height: self.window_height,
+                    scroll_x: 0.0,
+                    scroll_y: 0.0,
+                    max_scroll_x: 0.0,
+                    max_scroll_y: 0.0,
                     has_active_timers: false,
                 }
             }
@@ -153,25 +174,34 @@ impl PlaygroundSession {
                         warnings: Vec::new(),
                         content_width: self.window_width,
                         content_height: self.window_height,
+                        scroll_x: 0.0,
+                        scroll_y: 0.0,
+                        max_scroll_x: 0.0,
+                        max_scroll_y: 0.0,
                         has_active_timers: false,
                     }
                 }
-                Ok(mut compiled) => {
-                    if self.scroll_x != 0.0 || self.scroll_y != 0.0 {
-                        let _ = compiled.set_window_scroll(self.scroll_x, self.scroll_y);
-                    }
-                    let (cw, ch) = content_bounds(&compiled);
-                    let warnings: Vec<String> =
-                        compiled.warnings().iter().map(|w| w.to_string()).collect();
-                    let has_active_timers = compiled.has_active_timers();
+                Ok(compiled) => {
                     self.compiled = Some(compiled);
+                    self.clamp_and_sync_scroll();
+                    let (cw, ch, max_sx, max_sy) = self.scroll_bounds();
+                    let compiled_ref = self.compiled.as_ref().unwrap();
+                    let warnings: Vec<String> = compiled_ref
+                        .warnings()
+                        .iter()
+                        .map(|w| w.to_string())
+                        .collect();
                     CompileResponse {
                         ok: true,
                         error: None,
                         warnings,
                         content_width: cw,
                         content_height: ch,
-                        has_active_timers,
+                        scroll_x: self.scroll_x,
+                        scroll_y: self.scroll_y,
+                        max_scroll_x: max_sx,
+                        max_scroll_y: max_sy,
+                        has_active_timers: compiled_ref.has_active_timers(),
                     }
                 }
             },
@@ -186,14 +216,22 @@ impl PlaygroundSession {
         let resp = if let Some(compiled) = self.compiled.as_mut() {
             match compiled.resize_window(self.window_width, self.window_height) {
                 Ok(_) => {
-                    let (cw, ch) = content_bounds(compiled);
+                    self.clamp_and_sync_scroll();
+                    let (cw, ch, max_sx, max_sy) = self.scroll_bounds();
                     CompileResponse {
                         ok: true,
                         error: None,
                         warnings: Vec::new(),
                         content_width: cw,
                         content_height: ch,
-                        has_active_timers: compiled.has_active_timers(),
+                        scroll_x: self.scroll_x,
+                        scroll_y: self.scroll_y,
+                        max_scroll_x: max_sx,
+                        max_scroll_y: max_sy,
+                        has_active_timers: self
+                            .compiled
+                            .as_ref()
+                            .is_some_and(|c| c.has_active_timers()),
                     }
                 }
                 Err(err) => CompileResponse {
@@ -202,6 +240,10 @@ impl PlaygroundSession {
                     warnings: Vec::new(),
                     content_width: self.window_width,
                     content_height: self.window_height,
+                    scroll_x: self.scroll_x,
+                    scroll_y: self.scroll_y,
+                    max_scroll_x: 0.0,
+                    max_scroll_y: 0.0,
                     has_active_timers: false,
                 },
             }
@@ -212,18 +254,38 @@ impl PlaygroundSession {
                 warnings: Vec::new(),
                 content_width: self.window_width,
                 content_height: self.window_height,
+                scroll_x: 0.0,
+                scroll_y: 0.0,
+                max_scroll_x: 0.0,
+                max_scroll_y: 0.0,
                 has_active_timers: false,
             }
         };
         serde_json::to_string(&resp).unwrap_or_else(|_| "{\"ok\":false}".into())
     }
 
-    pub fn set_scroll(&mut self, scroll_x: f64, scroll_y: f64) {
-        self.scroll_x = scroll_x.max(0.0);
-        self.scroll_y = scroll_y.max(0.0);
-        if let Some(compiled) = self.compiled.as_mut() {
-            let _ = compiled.set_window_scroll(self.scroll_x, self.scroll_y);
-        }
+    /// Sets the outer viewport scroll offset directly (e.g. from dragging a viewport scrollbar),
+    /// clamping to active scroll bounds and returning updated scroll metrics as JSON.
+    pub fn set_scroll(&mut self, scroll_x: f64, scroll_y: f64) -> String {
+        let old_x = self.scroll_x;
+        let old_y = self.scroll_y;
+        self.scroll_x = scroll_x;
+        self.scroll_y = scroll_y;
+        self.clamp_and_sync_scroll();
+        let dirty = (self.scroll_x - old_x).abs() > 0.001 || (self.scroll_y - old_y).abs() > 0.001;
+        let (_, _, max_sx, max_sy) = self.scroll_bounds();
+        serde_json::to_string(&TickResponse {
+            dirty,
+            has_active_timers: self
+                .compiled
+                .as_ref()
+                .is_some_and(|c| c.has_active_timers()),
+            scroll_x: self.scroll_x,
+            scroll_y: self.scroll_y,
+            max_scroll_x: max_sx,
+            max_scroll_y: max_sy,
+        })
+        .unwrap()
     }
 
     pub fn render(&mut self, phys_w: u32, phys_h: u32, scale_factor: f64) -> &[u8] {
@@ -251,14 +313,13 @@ impl PlaygroundSession {
         &self.pixel_buf
     }
 
-    /// Handles pointer/wheel interaction events from the browser canvas.
+    /// Handles pointer and wheel interaction events from the browser canvas.
     ///
     /// `kind`:
     /// - `0` = PointerMove
     /// - `1` = PointerDown
-    /// - `2` = PointerUp
-    /// - `3` = Click
-    /// - `4` = Scroll (wheel)
+    /// - `2` = PointerUp (synthesizes `Click` matching `viewer.rs` capture/ancestor rules)
+    /// - `4` = Scroll (wheel; `delta_y > 0` scrolls up / content down, matching winit/ScrollView)
     /// - `5` = PointerLeave (canvas exit)
     pub fn pointer_event(
         &mut self,
@@ -270,16 +331,21 @@ impl PlaygroundSession {
         delta_x: f64,
         delta_y: f64,
     ) -> String {
-        let Some(compiled) = self.compiled.as_mut() else {
+        if self.compiled.is_none() {
             return serde_json::to_string(&InteractionResponse {
                 dirty: false,
                 cursor: "default",
                 has_active_timers: false,
                 content_width: self.window_width,
                 content_height: self.window_height,
+                scroll_x: 0.0,
+                scroll_y: 0.0,
+                max_scroll_x: 0.0,
+                max_scroll_y: 0.0,
+                open_url: None,
             })
             .unwrap();
-        };
+        }
 
         let doc_pt = Point::new(logical_x + self.scroll_x, logical_y + self.scroll_y);
         let button = match button_code {
@@ -287,18 +353,15 @@ impl PlaygroundSession {
             2 => MouseButton::Right,
             _ => MouseButton::Left,
         };
-        let modifiers = Modifiers {
-            shift: (mods_bits & 1) != 0,
-            ctrl: (mods_bits & 2) != 0,
-            alt: (mods_bits & 4) != 0,
-            meta: (mods_bits & 8) != 0,
-        };
+        let modifiers = decode_modifiers(mods_bits);
 
         let mut dirty = false;
+        let mut open_url: Option<String> = None;
 
         // Canvas leave: fire PointerLeave on all currently hovered nodes
         if kind == 5 {
-            for &node_id in &self.hovered_path {
+            let prev_hovered = std::mem::take(&mut self.hovered_path);
+            for node_id in prev_hovered {
                 let mut ev = Event::new(
                     EventKind::PointerLeave,
                     doc_pt,
@@ -307,149 +370,409 @@ impl PlaygroundSession {
                     node_id,
                 )
                 .with_bubble_path(vec![node_id]);
-                if let Ok(changed) = compiled.dispatch_event(&mut ev) {
-                    if !changed.is_empty() {
+                let (d, url) = self.dispatch_and_drain(&mut ev);
+                dirty |= d;
+                if url.is_some() {
+                    open_url = url;
+                }
+            }
+            return self.make_interaction_response(dirty, "default", open_url);
+        }
+
+        let hit = self.compiled.as_ref().unwrap().layout().hit_test(doc_pt);
+
+        match kind {
+            // PointerMove
+            0 => {
+                if let Some(cap_id) = self.captured_node {
+                    if let Some((local_pt, bubble)) = self.node_local_and_bubble(cap_id, doc_pt) {
+                        let mut ev = Event::new(
+                            EventKind::PointerMove,
+                            doc_pt,
+                            local_pt,
+                            modifiers,
+                            cap_id,
+                        )
+                        .with_bubble_path(bubble);
+                        let (d, url) = self.dispatch_and_drain(&mut ev);
+                        dirty |= d;
+                        if url.is_some() {
+                            open_url = url;
+                        }
+                    }
+                } else {
+                    let new_path = hit
+                        .as_ref()
+                        .map(|h| h.bubble_path.clone())
+                        .unwrap_or_default();
+                    let old_path = self.hovered_path.clone();
+
+                    for &old_id in &old_path {
+                        if !new_path.contains(&old_id) {
+                            let mut ev = Event::new(
+                                EventKind::PointerLeave,
+                                doc_pt,
+                                Point::default(),
+                                modifiers,
+                                old_id,
+                            )
+                            .with_bubble_path(vec![old_id]);
+                            let (d, url) = self.dispatch_and_drain(&mut ev);
+                            dirty |= d;
+                            if url.is_some() {
+                                open_url = url;
+                            }
+                        }
+                    }
+                    for &new_id in &new_path {
+                        if !old_path.contains(&new_id) {
+                            let mut ev = Event::new(
+                                EventKind::PointerEnter,
+                                doc_pt,
+                                Point::default(),
+                                modifiers,
+                                new_id,
+                            )
+                            .with_bubble_path(vec![new_id]);
+                            let (d, url) = self.dispatch_and_drain(&mut ev);
+                            dirty |= d;
+                            if url.is_some() {
+                                open_url = url;
+                            }
+                        }
+                    }
+                    self.hovered_path = new_path;
+
+                    if let Some(ref h) = hit {
+                        let mut ev = Event::new(
+                            EventKind::PointerMove,
+                            h.global_point,
+                            h.local_point,
+                            modifiers,
+                            h.target,
+                        )
+                        .with_bubble_path(h.bubble_path.clone());
+                        let (d, url) = self.dispatch_and_drain(&mut ev);
+                        dirty |= d;
+                        if url.is_some() {
+                            open_url = url;
+                        }
+                    }
+                }
+            }
+
+            // PointerDown
+            1 => {
+                // Focus the nearest focusable ancestor (or clear focus if clicking empty/unfocusable area)
+                let focus_target = hit.as_ref().and_then(|h| {
+                    let layout = self.compiled.as_ref()?.layout();
+                    h.bubble_path.iter().copied().find(|&id| {
+                        layout.get_node(id).is_some_and(|n| {
+                            if let Some(v) = n.properties.get("tabindex").and_then(|t| t.as_f64()) {
+                                return v >= 0.0;
+                            }
+                            n.event_handlers.contains_key("on_focus")
+                        })
+                    })
+                });
+                if let Some(compiled) = self.compiled.as_mut() {
+                    if let Ok(changed) = compiled.set_focused_node(focus_target) {
+                        if !changed.is_empty() {
+                            dirty = true;
+                        }
+                    }
+                }
+
+                if let Some(ref h) = hit {
+                    self.pressed_node = Some((h.target, button));
+                    let mut ev = Event::new(
+                        EventKind::PointerDown { button },
+                        h.global_point,
+                        h.local_point,
+                        modifiers,
+                        h.target,
+                    )
+                    .with_bubble_path(h.bubble_path.clone());
+                    let (d, url) = self.dispatch_and_drain(&mut ev);
+                    dirty |= d;
+                    if url.is_some() {
+                        open_url = url;
+                    }
+                } else {
+                    self.pressed_node = None;
+                }
+            }
+
+            // PointerUp (also synthesizes Click matching viewer.rs semantics)
+            2 => {
+                if let Some(cap_id) = self.captured_node.take() {
+                    self.pressed_node = None;
+                    if let Some((local_pt, bubble)) = self.node_local_and_bubble(cap_id, doc_pt) {
+                        let mut up_ev = Event::new(
+                            EventKind::PointerUp { button },
+                            doc_pt,
+                            local_pt,
+                            modifiers,
+                            cap_id,
+                        )
+                        .with_bubble_path(bubble.clone());
+                        let (d, url) = self.dispatch_and_drain(&mut up_ev);
+                        dirty |= d;
+                        if url.is_some() {
+                            open_url = url;
+                        }
+
+                        if let Some(ref h) = hit {
+                            if h.bubble_path.contains(&cap_id) {
+                                let mut click_ev = Event::new(
+                                    EventKind::Click { button },
+                                    doc_pt,
+                                    local_pt,
+                                    modifiers,
+                                    cap_id,
+                                )
+                                .with_bubble_path(bubble);
+                                let (cd, curl) = self.dispatch_and_drain(&mut click_ev);
+                                dirty |= cd;
+                                if curl.is_some() {
+                                    open_url = curl;
+                                }
+                            }
+                        }
+                    }
+                } else if let Some((pressed_id, pressed_btn)) = self.pressed_node.take() {
+                    if let Some(ref h) = hit {
+                        let mut up_ev = Event::new(
+                            EventKind::PointerUp { button },
+                            h.global_point,
+                            h.local_point,
+                            modifiers,
+                            h.target,
+                        )
+                        .with_bubble_path(h.bubble_path.clone());
+                        let (d, url) = self.dispatch_and_drain(&mut up_ev);
+                        dirty |= d;
+                        if url.is_some() {
+                            open_url = url;
+                        }
+
+                        if pressed_btn == button {
+                            let pressed_bubble = self
+                                .compiled
+                                .as_ref()
+                                .unwrap()
+                                .layout()
+                                .bubble_path_for_node(pressed_id);
+                            if let Some(common_idx) = h
+                                .bubble_path
+                                .iter()
+                                .position(|id| !id.is_window() && pressed_bubble.contains(id))
+                            {
+                                let click_bubble = h.bubble_path[common_idx..].to_vec();
+                                let mut click_ev = Event::new(
+                                    EventKind::Click { button },
+                                    h.global_point,
+                                    h.local_point,
+                                    modifiers,
+                                    click_bubble[0],
+                                )
+                                .with_bubble_path(click_bubble);
+                                let (cd, curl) = self.dispatch_and_drain(&mut click_ev);
+                                dirty |= cd;
+                                if curl.is_some() {
+                                    open_url = curl;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Scroll (wheel / trackpad)
+            4 => {
+                let mut handled_inner = false;
+                if let Some(ref h) = hit {
+                    let mut ev = Event::new(
+                        EventKind::Scroll { delta_x, delta_y },
+                        h.global_point,
+                        h.local_point,
+                        modifiers,
+                        h.target,
+                    )
+                    .with_bubble_path(h.bubble_path.clone());
+                    let (d, url) = self.dispatch_and_drain(&mut ev);
+                    if d {
+                        handled_inner = true;
+                        dirty = true;
+                    }
+                    if url.is_some() {
+                        open_url = url;
+                    }
+                }
+
+                // Only scroll the outer viewport when no inner container (e.g. \ScrollView) consumed it
+                if !handled_inner {
+                    if self.apply_window_scroll_delta(-delta_x, -delta_y) {
                         dirty = true;
                     }
                 }
             }
-            self.hovered_path.clear();
-            let (cw, ch) = content_bounds(compiled);
-            return serde_json::to_string(&InteractionResponse {
-                dirty,
-                cursor: "default",
-                has_active_timers: compiled.has_active_timers(),
-                content_width: cw,
-                content_height: ch,
-            })
-            .unwrap();
+
+            _ => {}
         }
 
-        let hit = compiled.layout().hit_test(doc_pt);
-
-        // Update hover chain on move
-        if kind == 0 {
-            let new_path = hit.as_ref().map(|h| h.bubble_path.clone()).unwrap_or_default();
-            for &old_id in &self.hovered_path {
-                if !new_path.contains(&old_id) {
-                    let mut ev = Event::new(
-                        EventKind::PointerLeave,
-                        doc_pt,
-                        Point::default(),
-                        modifiers,
-                        old_id,
-                    )
-                    .with_bubble_path(vec![old_id]);
-                    if let Ok(changed) = compiled.dispatch_event(&mut ev) {
-                        if !changed.is_empty() {
-                            dirty = true;
-                        }
-                    }
-                }
-            }
-            for &new_id in &new_path {
-                if !self.hovered_path.contains(&new_id) {
-                    let mut ev = Event::new(
-                        EventKind::PointerEnter,
-                        doc_pt,
-                        Point::default(),
-                        modifiers,
-                        new_id,
-                    )
-                    .with_bubble_path(vec![new_id]);
-                    if let Ok(changed) = compiled.dispatch_event(&mut ev) {
-                        if !changed.is_empty() {
-                            dirty = true;
-                        }
-                    }
-                }
-            }
-            self.hovered_path = new_path;
+        if dirty {
+            self.clamp_and_sync_scroll();
         }
 
-        let ev_kind = match kind {
-            0 => EventKind::PointerMove,
-            1 => EventKind::PointerDown { button },
-            2 => EventKind::PointerUp { button },
-            3 => EventKind::Click { button },
-            4 => EventKind::Scroll { delta_x, delta_y },
-            _ => EventKind::PointerMove,
+        let cursor = if let Some(cap_id) = self.captured_node {
+            let compiled = self.compiled.as_ref().unwrap();
+            let bubble = compiled.layout().bubble_path_for_node(cap_id);
+            resolve_cursor(compiled, &bubble)
+        } else {
+            hit.as_ref()
+                .map(|h| resolve_cursor(self.compiled.as_ref().unwrap(), &h.bubble_path))
+                .unwrap_or("default")
         };
 
-        // Route to captured node if pointer capture is active (e.g. Slider drag)
-        if let Some(cap_id) = self.captured_node {
-            if matches!(kind, 0 | 2) {
-                let local_pt = compiled
-                    .layout()
-                    .get_node(cap_id)
-                    .map(|n| Point::new(doc_pt.x - n.rect.x, doc_pt.y - n.rect.y))
-                    .unwrap_or_default();
-                let mut ev = Event::new(ev_kind.clone(), doc_pt, local_pt, modifiers, cap_id)
-                    .with_bubble_path(vec![cap_id]);
-                if let Ok(changed) = compiled.dispatch_event(&mut ev) {
-                    if !changed.is_empty() {
+        self.make_interaction_response(dirty, cursor, open_url)
+    }
+
+    /// Handles keyboard navigation & activation when the preview canvas has focus.
+    ///
+    /// `key_code`:
+    /// - `0` = Tab (`Shift` reverses direction)
+    /// - `1` = Enter
+    /// - `2` = Space
+    /// - `3` = ArrowDown
+    /// - `4` = ArrowUp
+    /// - `5` = PageDown
+    /// - `6` = PageUp
+    /// - `7` = Home
+    /// - `8` = End
+    /// - `9` = Escape
+    /// - `10` = ArrowRight
+    /// - `11` = ArrowLeft
+    pub fn key_event(&mut self, key_code: u32, mods_bits: u32) -> String {
+        if self.compiled.is_none() {
+            return self.make_interaction_response(false, "default", None);
+        }
+
+        let modifiers = decode_modifiers(mods_bits);
+        let mut dirty = false;
+        let mut open_url: Option<String> = None;
+
+        match key_code {
+            // Tab / Shift+Tab focus traversal
+            0 => {
+                let target = if modifiers.shift {
+                    self.focus_adjacent(false)
+                } else {
+                    self.focus_adjacent(true)
+                };
+                if let Some(next_id) = target {
+                    if let Some(compiled) = self.compiled.as_mut() {
+                        if let Ok(changed) = compiled.set_focused_node(Some(next_id)) {
+                            if !changed.is_empty() {
+                                dirty = true;
+                            }
+                        }
+                    }
+                    if self.scroll_into_view(next_id) {
                         dirty = true;
                     }
                 }
-                if kind == 2 {
-                    self.captured_node = None;
-                }
             }
-        } else if let Some(ref h) = hit {
-            let mut ev = Event::new(
-                ev_kind,
-                h.global_point,
-                h.local_point,
-                modifiers,
-                h.target,
-            )
-            .with_bubble_path(h.bubble_path.clone());
-            if let Ok(changed) = compiled.dispatch_event(&mut ev) {
-                if !changed.is_empty() {
-                    dirty = true;
-                }
-            }
-        }
 
-        // Drain and execute emitted context actions (callbacks, pointer capture, focus)
-        let actions = compiled.take_actions();
-        for action in actions {
-            match action {
-                ContextAction::CapturePointer(id) => {
-                    self.captured_node = Some(id);
+            // Enter / Space: activate currently focused node
+            1 | 2 => {
+                if let Some(target_id) = self.compiled.as_ref().and_then(|c| c.focused_node()) {
+                    let bubble = self
+                        .compiled
+                        .as_ref()
+                        .unwrap()
+                        .layout()
+                        .bubble_path_for_node(target_id);
+                    let doc_pt = self
+                        .compiled
+                        .as_ref()
+                        .unwrap()
+                        .layout()
+                        .get_node(target_id)
+                        .map(|n| {
+                            if !n.fragments.is_empty() {
+                                Point::new(n.fragments[0].x, n.fragments[0].y)
+                            } else {
+                                Point::new(n.rect.x, n.rect.y)
+                            }
+                        })
+                        .unwrap_or_default();
+                    let mut click_ev = Event::new(
+                        EventKind::Click {
+                            button: MouseButton::Left,
+                        },
+                        doc_pt,
+                        Point::default(),
+                        modifiers,
+                        target_id,
+                    )
+                    .with_bubble_path(bubble);
+                    let (d, url) = self.dispatch_and_drain(&mut click_ev);
+                    dirty |= d;
+                    open_url = url;
                 }
-                ContextAction::ReleasePointer => {
-                    self.captured_node = None;
-                }
-                other => {
-                    if let Ok(changed) = compiled.execute_action(other) {
+            }
+
+            // Viewport scrolling shortcuts
+            3 => dirty |= self.apply_window_scroll_delta(0.0, 40.0),
+            4 => dirty |= self.apply_window_scroll_delta(0.0, -40.0),
+            5 => dirty |= self.apply_window_scroll_delta(0.0, self.window_height * 0.8),
+            6 => dirty |= self.apply_window_scroll_delta(0.0, -self.window_height * 0.8),
+            7 => {
+                let old_y = self.scroll_y;
+                self.scroll_y = 0.0;
+                self.clamp_and_sync_scroll();
+                dirty |= (self.scroll_y - old_y).abs() > 0.001;
+            }
+            8 => {
+                let (_, _, _, max_sy) = self.scroll_bounds();
+                let old_y = self.scroll_y;
+                self.scroll_y = max_sy;
+                self.clamp_and_sync_scroll();
+                dirty |= (self.scroll_y - old_y).abs() > 0.001;
+            }
+            9 => {
+                if let Some(compiled) = self.compiled.as_mut() {
+                    if let Ok(changed) = compiled.set_focused_node(None) {
                         if !changed.is_empty() {
                             dirty = true;
                         }
                     }
                 }
             }
+            10 => dirty |= self.apply_window_scroll_delta(40.0, 0.0),
+            11 => dirty |= self.apply_window_scroll_delta(-40.0, 0.0),
+            _ => {}
         }
 
-        let cursor = hit
-            .as_ref()
-            .map(|h| resolve_cursor(compiled, &h.bubble_path))
-            .unwrap_or("default");
-        let (cw, ch) = content_bounds(compiled);
+        if dirty {
+            self.clamp_and_sync_scroll();
+        }
 
-        serde_json::to_string(&InteractionResponse {
-            dirty,
-            cursor,
-            has_active_timers: compiled.has_active_timers(),
-            content_width: cw,
-            content_height: ch,
-        })
-        .unwrap()
+        self.make_interaction_response(dirty, "default", open_url)
     }
 
     pub fn tick(&mut self, dt_micros: f64) -> String {
         let Some(compiled) = self.compiled.as_mut() else {
-            return "{\"dirty\":false,\"has_active_timers\":false}".into();
+            return serde_json::to_string(&TickResponse {
+                dirty: false,
+                has_active_timers: false,
+                scroll_x: 0.0,
+                scroll_y: 0.0,
+                max_scroll_x: 0.0,
+                max_scroll_y: 0.0,
+            })
+            .unwrap();
         };
         let dt = dt_micros.max(0.0).round() as i64;
         let dirty = if compiled.has_active_timers() && dt > 0 {
@@ -460,32 +783,407 @@ impl PlaygroundSession {
         } else {
             false
         };
+        if dirty {
+            self.clamp_and_sync_scroll();
+        }
+        let (_, _, max_sx, max_sy) = self.scroll_bounds();
         serde_json::to_string(&TickResponse {
             dirty,
-            has_active_timers: compiled.has_active_timers(),
+            has_active_timers: self
+                .compiled
+                .as_ref()
+                .is_some_and(|c| c.has_active_timers()),
+            scroll_x: self.scroll_x,
+            scroll_y: self.scroll_y,
+            max_scroll_x: max_sx,
+            max_scroll_y: max_sy,
+        })
+        .unwrap()
+    }
+
+    // -------------------------------------------------------------------------
+    // Internal helpers matching viewer.rs semantics
+    // -------------------------------------------------------------------------
+
+    fn node_local_and_bubble(
+        &self,
+        node_id: NodeId,
+        doc_pt: Point,
+    ) -> Option<(Point, Vec<NodeId>)> {
+        let layout = self.compiled.as_ref()?.layout();
+        let node = layout.get_node(node_id)?;
+        let (sx, sy) = layout.clip_scroll_offset(node.clip);
+        let local_pt = Point::new(doc_pt.x + sx - node.rect.x, doc_pt.y + sy - node.rect.y);
+        let bubble = layout.bubble_path_for_node(node_id);
+        Some((local_pt, bubble))
+    }
+
+    fn dispatch_and_drain(&mut self, ev: &mut Event) -> (bool, Option<String>) {
+        let mut dirty = false;
+        let mut open_url = None;
+
+        if let Some(compiled) = self.compiled.as_mut() {
+            if let Ok(changed) = compiled.dispatch_event(ev) {
+                if !changed.is_empty() {
+                    dirty = true;
+                }
+            }
+        }
+
+        // Drain emitted ContextActions recursively (callbacks can enqueue further actions)
+        for _ in 0..32 {
+            let actions = match self.compiled.as_mut() {
+                Some(c) => c.take_actions(),
+                None => break,
+            };
+            if actions.is_empty() {
+                break;
+            }
+            for action in actions {
+                match action {
+                    ContextAction::CapturePointer(id) => {
+                        self.captured_node = Some(id);
+                    }
+                    ContextAction::ReleasePointer => {
+                        self.captured_node = None;
+                    }
+                    ContextAction::SetFocus { target } => {
+                        if let Some(compiled) = self.compiled.as_mut() {
+                            if let Ok(changed) = compiled.set_focused_node(target) {
+                                if !changed.is_empty() {
+                                    dirty = true;
+                                }
+                            }
+                        }
+                    }
+                    ContextAction::ScrollToNode { target, container } => {
+                        if let Some(pane_id) = container {
+                            if let Some(compiled) = self.compiled.as_mut() {
+                                if let Ok(changed) =
+                                    compiled.scroll_container_to_node(pane_id, target)
+                                {
+                                    if !changed.is_empty() {
+                                        dirty = true;
+                                    }
+                                }
+                                if let Ok(changed) = compiled.set_focused_node(Some(target)) {
+                                    if !changed.is_empty() {
+                                        dirty = true;
+                                    }
+                                }
+                            }
+                        } else {
+                            if let Some(compiled) = self.compiled.as_mut() {
+                                if let Ok(changed) = compiled.set_focused_node(Some(target)) {
+                                    if !changed.is_empty() {
+                                        dirty = true;
+                                    }
+                                }
+                            }
+                            if self.scroll_to_node(target) {
+                                dirty = true;
+                            }
+                        }
+                    }
+                    ContextAction::OpenUrl { url } => {
+                        if url.starts_with('#') {
+                            let target = self
+                                .compiled
+                                .as_ref()
+                                .and_then(|c| c.resolve_anchor(ev.target, &url))
+                                .map(|(id, _)| id);
+                            if let Some(target_id) = target {
+                                if let Some(compiled) = self.compiled.as_mut() {
+                                    if let Ok(changed) = compiled.set_focused_node(Some(target_id))
+                                    {
+                                        if !changed.is_empty() {
+                                            dirty = true;
+                                        }
+                                    }
+                                }
+                                if self.scroll_to_node(target_id) {
+                                    dirty = true;
+                                }
+                            }
+                        } else if url.starts_with("http://") || url.starts_with("https://") {
+                            open_url = Some(url);
+                        }
+                    }
+                    ContextAction::InvokeCallback {
+                        target,
+                        method,
+                        payload,
+                    } => {
+                        if let Some(compiled) = self.compiled.as_mut() {
+                            if let Ok(changed) = compiled.dispatch_callback(target, &method, payload)
+                            {
+                                if !changed.is_empty() {
+                                    dirty = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        (dirty, open_url)
+    }
+
+    fn is_vscroll_active(&self) -> bool {
+        let Some(compiled) = self.compiled.as_ref() else {
+            return false;
+        };
+        let enabled = compiled
+            .layout()
+            .values
+            .get(&VarId::new(NodeId::WINDOW, "vscroll"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        enabled || self.window_height + 0.5 < compiled.window_min_height()
+    }
+
+    fn is_hscroll_active(&self) -> bool {
+        let Some(compiled) = self.compiled.as_ref() else {
+            return false;
+        };
+        let enabled = compiled
+            .layout()
+            .values
+            .get(&VarId::new(NodeId::WINDOW, "hscroll"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        enabled || self.window_width + 0.5 < compiled.window_min_width()
+    }
+
+    fn scroll_bounds(&self) -> (f64, f64, f64, f64) {
+        let Some(compiled) = self.compiled.as_ref() else {
+            return (self.window_width, self.window_height, 0.0, 0.0);
+        };
+        let (cw, ch) = content_bounds(compiled);
+        let max_sx = if self.is_hscroll_active() {
+            (cw - self.window_width).max(0.0)
+        } else {
+            0.0
+        };
+        let max_sy = if self.is_vscroll_active() {
+            (ch - self.window_height).max(0.0)
+        } else {
+            0.0
+        };
+        (cw, ch, max_sx, max_sy)
+    }
+
+    fn clamp_and_sync_scroll(&mut self) {
+        let (_, _, max_sx, max_sy) = self.scroll_bounds();
+        self.scroll_x = self.scroll_x.clamp(0.0, max_sx);
+        self.scroll_y = self.scroll_y.clamp(0.0, max_sy);
+        if let Some(compiled) = self.compiled.as_mut() {
+            let _ = compiled.set_window_scroll(self.scroll_x, self.scroll_y);
+        }
+    }
+
+    fn apply_window_scroll_delta(&mut self, dx: f64, dy: f64) -> bool {
+        let (_, _, max_sx, max_sy) = self.scroll_bounds();
+        let old_x = self.scroll_x;
+        let old_y = self.scroll_y;
+        if self.is_hscroll_active() {
+            self.scroll_x = (self.scroll_x + dx).clamp(0.0, max_sx);
+        }
+        if self.is_vscroll_active() {
+            self.scroll_y = (self.scroll_y + dy).clamp(0.0, max_sy);
+        }
+        let changed =
+            (self.scroll_x - old_x).abs() > 0.001 || (self.scroll_y - old_y).abs() > 0.001;
+        if changed {
+            if let Some(compiled) = self.compiled.as_mut() {
+                let _ = compiled.set_window_scroll(self.scroll_x, self.scroll_y);
+            }
+        }
+        changed
+    }
+
+    fn scroll_to_node(&mut self, node_id: NodeId) -> bool {
+        let Some(node) = self
+            .compiled
+            .as_ref()
+            .and_then(|c| c.layout().get_node(node_id))
+        else {
+            return false;
+        };
+        let target_y = if !node.fragments.is_empty() {
+            node.fragments[0].y
+        } else {
+            node.rect.y
+        };
+        let (_, _, _, max_sy) = self.scroll_bounds();
+        let next_y = (target_y - 24.0).clamp(0.0, max_sy);
+        if (next_y - self.scroll_y).abs() > 0.001 {
+            self.scroll_y = next_y;
+            self.clamp_and_sync_scroll();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn scroll_into_view(&mut self, node_id: NodeId) -> bool {
+        let Some(node) = self
+            .compiled
+            .as_ref()
+            .and_then(|c| c.layout().get_node(node_id))
+        else {
+            return false;
+        };
+        let (node_y, node_h) = if !node.fragments.is_empty() {
+            (node.fragments[0].y, node.fragments[0].height)
+        } else {
+            (node.rect.y, node.rect.height)
+        };
+        let (_, _, _, max_sy) = self.scroll_bounds();
+        let pad = 20.0;
+        let next_y = if node_y < self.scroll_y + pad {
+            (node_y - pad).clamp(0.0, max_sy)
+        } else if node_y + node_h > self.scroll_y + self.window_height - pad {
+            (node_y + node_h + pad - self.window_height).clamp(0.0, max_sy)
+        } else {
+            return false;
+        };
+        if (next_y - self.scroll_y).abs() > 0.001 {
+            self.scroll_y = next_y;
+            self.clamp_and_sync_scroll();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn focus_adjacent(&self, forward: bool) -> Option<NodeId> {
+        let compiled = self.compiled.as_ref()?;
+        let layout = compiled.layout();
+        let mut focusable: Vec<_> = layout
+            .nodes
+            .iter()
+            .filter(|n| {
+                if !n.active || n.id.is_window() {
+                    return false;
+                }
+                if let Some(v) = n.properties.get("tabindex").and_then(|t| t.as_f64()) {
+                    return v >= 0.0;
+                }
+                n.event_handlers.contains_key("on_focus")
+            })
+            .collect();
+        if focusable.is_empty() {
+            return None;
+        }
+        focusable.sort_by(|a, b| {
+            let ay = if !a.fragments.is_empty() {
+                a.fragments[0].y
+            } else {
+                a.rect.y
+            };
+            let by = if !b.fragments.is_empty() {
+                b.fragments[0].y
+            } else {
+                b.rect.y
+            };
+            ay.partial_cmp(&by)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    let ax = if !a.fragments.is_empty() {
+                        a.fragments[0].x
+                    } else {
+                        a.rect.x
+                    };
+                    let bx = if !b.fragments.is_empty() {
+                        b.fragments[0].x
+                    } else {
+                        b.rect.x
+                    };
+                    ax.partial_cmp(&bx).unwrap_or(std::cmp::Ordering::Equal)
+                })
+        });
+        let ids: Vec<NodeId> = focusable.into_iter().map(|n| n.id).collect();
+        let idx = match compiled.focused_node() {
+            Some(curr) => match ids.iter().position(|&id| id == curr) {
+                Some(pos) => {
+                    if forward {
+                        (pos + 1) % ids.len()
+                    } else if pos == 0 {
+                        ids.len() - 1
+                    } else {
+                        pos - 1
+                    }
+                }
+                None => {
+                    if forward {
+                        0
+                    } else {
+                        ids.len() - 1
+                    }
+                }
+            },
+            None => {
+                if forward {
+                    0
+                } else {
+                    ids.len() - 1
+                }
+            }
+        };
+        Some(ids[idx])
+    }
+
+    fn make_interaction_response(
+        &self,
+        dirty: bool,
+        cursor: &'static str,
+        open_url: Option<String>,
+    ) -> String {
+        let (cw, ch, max_sx, max_sy) = self.scroll_bounds();
+        serde_json::to_string(&InteractionResponse {
+            dirty,
+            cursor,
+            has_active_timers: self
+                .compiled
+                .as_ref()
+                .is_some_and(|c| c.has_active_timers()),
+            content_width: cw,
+            content_height: ch,
+            scroll_x: self.scroll_x,
+            scroll_y: self.scroll_y,
+            max_scroll_x: max_sx,
+            max_scroll_y: max_sy,
+            open_url,
         })
         .unwrap()
     }
 }
 
+fn decode_modifiers(mods_bits: u32) -> Modifiers {
+    Modifiers {
+        shift: (mods_bits & 1) != 0,
+        ctrl: (mods_bits & 2) != 0,
+        alt: (mods_bits & 4) != 0,
+        meta: (mods_bits & 8) != 0,
+    }
+}
+
+/// Computes content dimensions across active, unclipped, non-scroll-dependent layout nodes
+/// (matching `viewer.rs::content_width` / `content_height`).
 fn content_bounds(compiled: &CompiledDocument) -> (f64, f64) {
     let layout = compiled.layout();
-    let mut max_w = layout
-        .get_value(NodeId::WINDOW, "width")
-        .and_then(|v| v.as_f64())
-        .unwrap_or(0.0);
-    let mut max_h = layout
-        .get_value(NodeId::WINDOW, "height")
-        .and_then(|v| v.as_f64())
-        .unwrap_or(0.0);
+    let mut max_w: f64 = 0.0;
+    let mut max_h: f64 = 0.0;
     for node in &layout.nodes {
-        if !node.active {
+        if !node.active || node.clip.is_some() {
             continue;
         }
-        if node.rect.width > 0.0 {
+        if !node.scroll_x_dependent && node.rect.width > 0.0 {
             max_w = max_w.max(node.rect.x + node.rect.width);
         }
-        if node.rect.height > 0.0 {
+        if !node.scroll_y_dependent && node.rect.height > 0.0 {
             max_h = max_h.max(node.rect.y + node.rect.height);
         }
     }
@@ -583,8 +1281,9 @@ pub extern "C" fn pg_resize(width: f64, height: f64) -> u32 {
 }
 
 #[no_mangle]
-pub extern "C" fn pg_set_scroll(scroll_x: f64, scroll_y: f64) {
-    SESSION.with(|s| s.borrow_mut().set_scroll(scroll_x, scroll_y));
+pub extern "C" fn pg_set_scroll(scroll_x: f64, scroll_y: f64) -> u32 {
+    let json = SESSION.with(|s| s.borrow_mut().set_scroll(scroll_x, scroll_y));
+    store_result(json)
 }
 
 #[no_mangle]
@@ -616,6 +1315,12 @@ pub extern "C" fn pg_pointer_event(
             delta_y,
         )
     });
+    store_result(json)
+}
+
+#[no_mangle]
+pub extern "C" fn pg_key_event(key_code: u32, mods_bits: u32) -> u32 {
+    let json = SESSION.with(|s| s.borrow_mut().key_event(key_code, mods_bits));
     store_result(json)
 }
 
@@ -657,9 +1362,10 @@ mod tests {
         assert!(json.contains("\"ok\":true"), "compile failed: {json}");
         let pixels = session.render(400, 300, 1.0);
         assert_eq!(pixels.len(), 400 * 300 * 4);
-        // Should contain non-white pixels from rendered text and button
         assert!(
-            pixels.chunks_exact(4).any(|px| px[0] < 240 || px[1] < 240 || px[2] < 240),
+            pixels
+                .chunks_exact(4)
+                .any(|px| px[0] < 240 || px[1] < 240 || px[2] < 240),
             "expected non-white rendered content"
         );
     }
@@ -675,6 +1381,95 @@ mod tests {
         assert!(
             move_json.contains("\"dirty\":false"),
             "moving over a static rect should not trigger a redraw: {move_json}"
+        );
+    }
+
+    #[test]
+    fn test_switch_click_triggers_timer_animation_and_ticks() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"
+            \use { Switch } from material:Switch
+            \Switch("sw"; x: 20px, y: 20px)
+        "#;
+        let compile_json = session.compile(src, 300.0, 200.0);
+        assert!(compile_json.contains("\"ok\":true"), "{compile_json}");
+
+        // Press and release inside Switch (58x38 at 20,20 -> center ~49,39)
+        let _ = session.pointer_event(1, 49.0, 39.0, 0, 0, 0.0, 0.0);
+        let up_json = session.pointer_event(2, 49.0, 39.0, 0, 0, 0.0, 0.0);
+        assert!(up_json.contains("\"dirty\":true"), "click should mutate switch: {up_json}");
+        assert!(
+            up_json.contains("\"has_active_timers\":true"),
+            "Switch toggle should activate animation timer: {up_json}"
+        );
+
+        let tick1 = session.tick(16_000.0);
+        assert!(tick1.contains("\"dirty\":true"), "mid-flight tick should be dirty: {tick1}");
+
+        // Advance past animation duration (150ms) so timer settles
+        let _ = session.tick(250_000.0);
+        let tick_done = session.tick(16_000.0);
+        assert!(
+            tick_done.contains("\"has_active_timers\":false"),
+            "Switch timer should finish: {tick_done}"
+        );
+    }
+
+    #[test]
+    fn test_scrollview_consumes_wheel_without_scrolling_window() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"
+            \use std:layout/ScrollView
+            \use std:layout/VStack
+
+            \ScrollView("sv"; x: 20px, y: 20px, width: 220px, height: 120px) {
+                \VStack(gap: 12px) {
+                    \Rect(width: 180px, height: 80px, color: #3b82f6)
+                    \Rect(width: 180px, height: 80px, color: #10b981)
+                    \Rect(width: 180px, height: 80px, color: #f59e0b)
+                }
+            }
+            \Rect(x: 20px, y: 400px, width: 100px, height: 100px, color: #64748b)
+        "#;
+        let compile_json = session.compile(src, 300.0, 260.0);
+        assert!(compile_json.contains("\"ok\":true"), "{compile_json}");
+
+        // Wheel DOWN (negative delta_y in DirectedType convention) inside ScrollView -> ScrollView scrolls, window stays at 0
+        let inside = session.pointer_event(4, 80.0, 60.0, 0, 0, 0.0, -40.0);
+        assert!(inside.contains("\"dirty\":true"), "{inside}");
+        assert!(
+            inside.contains("\"scroll_y\":0.0"),
+            "outer window should NOT scroll when ScrollView consumes wheel: {inside}"
+        );
+
+        // Wheel DOWN outside ScrollView -> outer window scrolls
+        let outside = session.pointer_event(4, 270.0, 200.0, 0, 0, 0.0, -40.0);
+        assert!(outside.contains("\"dirty\":true"), "{outside}");
+        assert!(
+            outside.contains("\"scroll_y\":40.0"),
+            "outer window should scroll when wheeling outside ScrollView: {outside}"
+        );
+    }
+
+    #[test]
+    fn test_tab_focus_and_enter_activation() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"
+            \use { Switch } from material:Switch
+            \Switch("sw1"; x: 20px, y: 20px)
+        "#;
+        let compile_json = session.compile(src, 300.0, 200.0);
+        assert!(compile_json.contains("\"ok\":true"), "{compile_json}");
+
+        // Tab focuses the Switch
+        let tab_json = session.key_event(0, 0);
+        assert!(tab_json.contains("\"dirty\":true"), "Tab should focus Switch: {tab_json}");
+
+        // Enter activates the focused Switch (triggering its animation timer)
+        let enter_json = session.key_event(1, 0);
+        assert!(
+            enter_json.contains("\"has_active_timers\":true"),
+            "Enter should toggle focused Switch: {enter_json}"
         );
     }
 }

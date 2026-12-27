@@ -234,6 +234,178 @@ const STARTER_FILES = [
 ) { Span = b.right - a.left = \\((b.right - a.left).to_px().to_fixed(0))px }
 `,
   },
+  {
+    name: "animations_and_scroll.dt",
+    source: `\\use std:Align
+\\use std:layout/VStack
+\\use std:layout/VStackStretch
+\\use std:layout/HStack
+\\use std:layout/ScrollView
+\\use { LinkStyle, Link } from std:text/Link
+\\use { Switch } from material:Switch
+\\use { Paper } from material:Paper
+\\use { H5, Subtitle2, Body2 } from material:Typography
+\\use { material_primary, material_text_secondary } from material:Palette
+
+\\env link_style = \\LinkStyle(
+    color: #2563eb,
+    underline: false,
+    bg: #00000000,
+    hover_color: #1d4ed8,
+    hover_underline: true,
+    hover_bg: #dbeafe66,
+    focused_color: #1e40af,
+    focused_underline: true,
+    focused_bg: #bfdbfe99
+);
+
+\\Component MorphGlyph(progress: Float, bar_color: Color, x: Distance, y: Distance) {
+    \\alias width = 72px;
+    \\alias height = 60px;
+
+    \\let cx = x + 36px;
+    \\let cy = y + 30px;
+    \\let half = 16px;
+    \\let angle = progress * 0.78539816;
+    \\let dx = half * cos(angle);
+    \\let dy_rot = half * sin(angle);
+    \\let sep = (1.0 - progress) * 11px;
+
+    \\Rect(
+        x: x,
+        y: y,
+        width: 72px,
+        height: 60px,
+        color: #0f172a,
+        radius: 10px
+    )
+    \\Line(
+        x1: cx - dx,
+        y1: (cy - sep) - dy_rot,
+        x2: cx + dx,
+        y2: (cy - sep) + dy_rot,
+        thickness: 6px,
+        cap: LineCap.Round,
+        color: bar_color
+    )
+    \\Line(
+        x1: cx - half,
+        y1: cy,
+        x2: cx + half,
+        y2: cy,
+        thickness: 6px,
+        cap: LineCap.Round,
+        color: bar_color,
+        opacity: clamp(1.0 - progress, 0.0, 1.0)
+    )
+    \\Line(
+        x1: cx - dx,
+        y1: (cy + sep) + dy_rot,
+        x2: cx + dx,
+        y2: (cy + sep) - dy_rot,
+        thickness: 6px,
+        cap: LineCap.Round,
+        color: bar_color
+    )
+}
+
+\\Rect(
+    x: 0,
+    y: 0,
+    width: max(window.width, page.right + 32px),
+    height: max(window.height, page.bottom + 32px),
+    color: #f8fafc
+)
+
+\\let panel_w = min(max(window.width - 64px, 340px), 620px);
+
+\\let page = \\VStack(x: 32px, y: 28px, gap: 18px) {
+    \\H5(color: material_primary.main) {
+        Transitions & ScrollView
+    }
+    \\Body2(color: material_text_secondary) {
+        Toggle the switch for a spring-animated morph, or scroll inside the clipped pane and click section links.
+    }
+
+    \\Paper("anim_card"; elevation: 1, radius: 10px, padding_x: 20px, padding_y: 18px) {
+        \\VStack(min_width: panel_w - 40px, gap: 14px) {
+            \\Subtitle2(color: material_text_secondary) { SPRING TRANSITION (BOUNCE) }
+            \\HStack(gap: 24px, align: Align.Center) {
+                \\let toggle = \\Switch("morph_sw";) { Morph Glyph };
+                \\let progress = \\Transition(
+                    target: toggle.active_checked ? 1.0 : 0.0,
+                    duration: 500ms,
+                    bounce: 0.45
+                );
+                \\let bar_color = \\Transition(
+                    target: toggle.active_checked ? #f472b6 : #38bdf8,
+                    duration: 500ms,
+                    bounce: 0.45
+                );
+                \\MorphGlyph(progress: progress, bar_color: bar_color)
+            }
+        }
+    }
+
+    \\Paper("scroll_card"; elevation: 1, radius: 10px, padding_x: 20px, padding_y: 18px) {
+        \\VStack(min_width: panel_w - 40px, gap: 10px) {
+            \\HStack(gap: 16px, align: Align.Center) {
+                \\Subtitle2(color: material_text_secondary) { SCROLLVIEW }
+                \\Text(font: \\Font(size: 13px, color: #2563eb)) {
+                    \\Link(url: "#sec1", view: demo_pane) { Section 1 }
+                }
+                \\Text(font: \\Font(size: 13px, color: #2563eb)) {
+                    \\Link(url: "#sec2", view: demo_pane) { Section 2 }
+                }
+                \\Text(font: \\Font(size: 13px, color: #2563eb)) {
+                    \\Link(url: "#sec3", view: demo_pane) { Section 3 }
+                }
+            }
+
+            \\let demo_pane = \\ScrollView(
+                "demo_scroll";
+                width: panel_w - 40px,
+                height: 210px,
+                padding: 16px,
+                radius: 8px,
+                border_width: 1px,
+                border_color: #cbd5e1,
+                bg: #ffffff
+            ) {
+                \\VStackStretch(width: panel_w - 88px, gap: 16px) {
+                    \\Anchor(name: "sec1") {
+                        \\Text(font: \\Font(size: 16px, weight: 700, color: #0f172a)) {
+                            1. Hardware-Clipped Scroll Pane
+                        }
+                    }
+                    \\Text(font: \\Font(size: 14px, line_height: 22px, color: #475569)) {
+                        Wheel events over this pane scroll only the inner ScrollView without scrolling the outer viewport. You can also drag the inner scrollbar thumb directly.
+                    }
+
+                    \\Anchor(name: "sec2") {
+                        \\Text(font: \\Font(size: 16px, weight: 700, color: #0f172a)) {
+                            2. Targeted Anchor Navigation
+                        }
+                    }
+                    \\Text(font: \\Font(size: 14px, line_height: 22px, color: #475569)) {
+                        Clicking Section 1, 2, or 3 above emits a ScrollToNode action bound to demo_pane, jumping this ScrollView straight to the anchor node.
+                    }
+
+                    \\Anchor(name: "sec3") {
+                        \\Text(font: \\Font(size: 16px, weight: 700, color: #0f172a)) {
+                            3. Keyboard Focus & Activation
+                        }
+                    }
+                    \\Text(font: \\Font(size: 14px, line_height: 22px, color: #475569)) {
+                        Click the preview canvas and press Tab or Shift+Tab to cycle focus through controls, and Enter or Space to activate them.
+                    }
+                }
+            };
+        }
+    }
+}
+`,
+  },
 ];
 
 const editor = document.getElementById("editor");
@@ -250,6 +422,8 @@ const dirtyDot = document.getElementById("dirty-dot");
 const filePopover = document.getElementById("file-popover");
 const fileListEl = document.getElementById("file-list");
 const fileEmptyEl = document.getElementById("file-empty");
+const popoverFooterEl = document.getElementById("popover-footer");
+const restoreExamplesBtn = document.getElementById("restore-examples-btn");
 const newFileBtn = document.getElementById("new-file-btn");
 const saveBtn = document.getElementById("save-btn");
 
@@ -265,18 +439,29 @@ const confirmCancelBtn = document.getElementById("confirm-cancel-btn");
 const confirmDiscardBtn = document.getElementById("confirm-discard-btn");
 
 const ctx2d = canvas.getContext("2d", { alpha: false });
+const overlayCtx = overlay.getContext("2d");
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 let wasm = null;
 let scrollX = 0;
 let scrollY = 0;
+let maxScrollX = 0;
+let maxScrollY = 0;
 let contentWidth = 0;
 let contentHeight = 0;
 let rafId = null;
 let lastTickTs = 0;
 let compileDebounce = null;
 let saveFeedbackTimer = null;
+
+// Viewport overlay scrollbar interaction state
+const SB_THICKNESS = 8;
+const SB_MARGIN = 3;
+const SB_HIT_PAD = 6;
+const SB_MIN_THUMB = 28;
+let hoveredScrollbar = null; // "v" | "h" | null
+let scrollbarDrag = null; // { axis: "v" | "h", grabOffset: number } | null
 
 // File store state
 let files = [];
@@ -285,6 +470,7 @@ let suggestedUnsavedName = "untitled.dt";
 let isDirty = false;
 let renamingFileId = null;
 let confirmingDeleteId = null;
+let confirmingRevertId = null;
 let pendingDiscardCallback = null;
 
 function generateId() {
@@ -316,11 +502,74 @@ function loadStore() {
   files = STARTER_FILES.map((f, idx) => ({
     id: generateId(),
     name: f.name,
+    starterId: f.name,
     source: f.source,
     updatedAt: now - idx * 1000,
   }));
   activeFileId = files[0]?.id ?? null;
   persistStore();
+}
+
+function findStarterForFile(file) {
+  if (!file) return null;
+  if (file.starterId) {
+    const byId = STARTER_FILES.find((s) => s.name === file.starterId);
+    if (byId) return byId;
+  }
+  return STARTER_FILES.find((s) => s.name === file.name) || null;
+}
+
+function isFileModifiedFromStarter(file) {
+  const starter = findStarterForFile(file);
+  if (!starter) return false;
+  const currentSrc = file.id === activeFileId ? editor.value : file.source;
+  return currentSrc !== starter.source;
+}
+
+function getMissingStarters() {
+  return STARTER_FILES.filter(
+    (s) => !files.some((f) => f.starterId === s.name || f.name === s.name)
+  );
+}
+
+function revertStarterFile(fileId) {
+  const file = files.find((f) => f.id === fileId);
+  const starter = findStarterForFile(file);
+  confirmingRevertId = null;
+  if (!file || !starter) {
+    renderFileList();
+    return;
+  }
+  file.starterId = starter.name;
+  file.source = starter.source;
+  file.updatedAt = Date.now();
+  persistStore();
+
+  if (activeFileId === file.id) {
+    isDirty = false;
+    editor.value = starter.source;
+    updateFileChrome();
+    compileSource(true);
+  }
+  renderFileList();
+}
+
+function restoreMissingStarters() {
+  const missing = getMissingStarters();
+  if (missing.length === 0) return;
+  const now = Date.now();
+  for (let i = 0; i < missing.length; i++) {
+    const s = missing[i];
+    files.push({
+      id: generateId(),
+      name: makeUniqueName(s.name),
+      starterId: s.name,
+      source: s.source,
+      updatedAt: now - i * 1000,
+    });
+  }
+  persistStore();
+  renderFileList();
 }
 
 function persistStore() {
@@ -493,6 +742,7 @@ function toggleFilePopover(forceState) {
   if (next) {
     renamingFileId = null;
     confirmingDeleteId = null;
+    confirmingRevertId = null;
     renderFileList();
   }
 }
@@ -552,6 +802,7 @@ function deleteSavedFile(fileId) {
 function renderFileList() {
   fileListEl.innerHTML = "";
   fileEmptyEl.classList.toggle("hidden", files.length > 0);
+  popoverFooterEl.classList.toggle("hidden", getMissingStarters().length === 0);
 
   for (const file of files) {
     const li = document.createElement("li");
@@ -559,7 +810,7 @@ function renderFileList() {
     if (file.id === activeFileId) {
       li.classList.add("active");
     }
-    if (file.id === confirmingDeleteId) {
+    if (file.id === confirmingDeleteId || file.id === confirmingRevertId) {
       li.classList.add("confirming");
     }
 
@@ -613,7 +864,35 @@ function renderFileList() {
         deleteSavedFile(file.id);
       });
       actions.appendChild(confirmBtn);
+    } else if (file.id === confirmingRevertId) {
+      const confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.className = "confirm-revert-btn";
+      confirmBtn.textContent = "Revert?";
+      confirmBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        revertStarterFile(file.id);
+      });
+      actions.appendChild(confirmBtn);
     } else {
+      if (isFileModifiedFromStarter(file)) {
+        const revertBtn = document.createElement("button");
+        revertBtn.type = "button";
+        revertBtn.className = "icon-btn";
+        revertBtn.title = "Revert to default example";
+        revertBtn.setAttribute("aria-label", `Revert ${file.name} to default`);
+        revertBtn.innerHTML =
+          '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h4.2M3.5 6.5V2.3M3.7 6.3A5 5 0 1 1 3.5 10"/></svg>';
+        revertBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          renamingFileId = null;
+          confirmingDeleteId = null;
+          confirmingRevertId = file.id;
+          renderFileList();
+        });
+        actions.appendChild(revertBtn);
+      }
+
       const renameBtn = document.createElement("button");
       renameBtn.type = "button";
       renameBtn.className = "icon-btn";
@@ -624,6 +903,7 @@ function renderFileList() {
       renameBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         confirmingDeleteId = null;
+        confirmingRevertId = null;
         renamingFileId = file.id;
         renderFileList();
       });
@@ -638,6 +918,7 @@ function renderFileList() {
       deleteBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         renamingFileId = null;
+        confirmingRevertId = null;
         confirmingDeleteId = file.id;
         renderFileList();
       });
@@ -710,12 +991,124 @@ function getViewportSize() {
   };
 }
 
-function clampScroll() {
+function syncScrollMetrics(res) {
+  if (typeof res.content_width === "number") contentWidth = res.content_width;
+  if (typeof res.content_height === "number") contentHeight = res.content_height;
+  if (typeof res.scroll_x === "number") scrollX = res.scroll_x;
+  if (typeof res.scroll_y === "number") scrollY = res.scroll_y;
+  if (typeof res.max_scroll_x === "number") maxScrollX = res.max_scroll_x;
+  if (typeof res.max_scroll_y === "number") maxScrollY = res.max_scroll_y;
+}
+
+function getViewportScrollbarRects() {
   const { logicalW, logicalH } = getViewportSize();
-  const maxX = Math.max(0, contentWidth - logicalW);
-  const maxY = Math.max(0, contentHeight - logicalH);
-  scrollX = Math.min(Math.max(0, scrollX), maxX);
-  scrollY = Math.min(Math.max(0, scrollY), maxY);
+  const hasV = maxScrollY > 0.5;
+  const hasH = maxScrollX > 0.5;
+  const cornerGap = hasV && hasH ? SB_THICKNESS + SB_MARGIN * 2 : 0;
+
+  let v = null;
+  if (hasV) {
+    const trackLen = Math.max(1, logicalH - SB_MARGIN * 2 - cornerGap);
+    const totalH = logicalH + maxScrollY;
+    const thumbLen = Math.min(trackLen, Math.max(SB_MIN_THUMB, trackLen * (logicalH / totalH)));
+    const usable = Math.max(0, trackLen - thumbLen);
+    const ratio = maxScrollY > 0 ? Math.min(1, Math.max(0, scrollY / maxScrollY)) : 0;
+    const thumbY = SB_MARGIN + ratio * usable;
+    v = {
+      trackX: logicalW - SB_THICKNESS - SB_MARGIN,
+      trackY: SB_MARGIN,
+      trackW: SB_THICKNESS,
+      trackH: trackLen,
+      thumbX: logicalW - SB_THICKNESS - SB_MARGIN,
+      thumbY,
+      thumbW: SB_THICKNESS,
+      thumbH: thumbLen,
+      usable,
+    };
+  }
+
+  let h = null;
+  if (hasH) {
+    const trackLen = Math.max(1, logicalW - SB_MARGIN * 2 - cornerGap);
+    const totalW = logicalW + maxScrollX;
+    const thumbLen = Math.min(trackLen, Math.max(SB_MIN_THUMB, trackLen * (logicalW / totalW)));
+    const usable = Math.max(0, trackLen - thumbLen);
+    const ratio = maxScrollX > 0 ? Math.min(1, Math.max(0, scrollX / maxScrollX)) : 0;
+    const thumbX = SB_MARGIN + ratio * usable;
+    h = {
+      trackX: SB_MARGIN,
+      trackY: logicalH - SB_THICKNESS - SB_MARGIN,
+      trackW: trackLen,
+      trackH: SB_THICKNESS,
+      thumbX,
+      thumbY: logicalH - SB_THICKNESS - SB_MARGIN,
+      thumbW: thumbLen,
+      thumbH: SB_THICKNESS,
+      usable,
+    };
+  }
+
+  return { v, h };
+}
+
+function hitTestViewportScrollbar(x, y) {
+  const { v, h } = getViewportScrollbarRects();
+  if (
+    v &&
+    x >= v.trackX - SB_HIT_PAD &&
+    x <= v.trackX + v.trackW + SB_MARGIN &&
+    y >= v.trackY &&
+    y <= v.trackY + v.trackH
+  ) {
+    return { axis: "v", bar: v };
+  }
+  if (
+    h &&
+    y >= h.trackY - SB_HIT_PAD &&
+    y <= h.trackY + h.trackH + SB_MARGIN &&
+    x >= h.trackX &&
+    x <= h.trackX + h.trackW
+  ) {
+    return { axis: "h", bar: h };
+  }
+  return null;
+}
+
+function drawRoundedPill(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function renderOverlay() {
+  const { physW, physH, dpr } = getViewportSize();
+  if (overlay.width !== physW || overlay.height !== physH) {
+    overlay.width = physW;
+    overlay.height = physH;
+  }
+  overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+  overlayCtx.clearRect(0, 0, physW, physH);
+
+  const { v, h } = getViewportScrollbarRects();
+  if (!v && !h) return;
+
+  overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (v) {
+    const active = scrollbarDrag?.axis === "v" || hoveredScrollbar === "v";
+    overlayCtx.fillStyle = active ? "rgba(15, 23, 42, 0.45)" : "rgba(15, 23, 42, 0.24)";
+    drawRoundedPill(overlayCtx, v.thumbX, v.thumbY, v.thumbW, v.thumbH, v.thumbW / 2);
+  }
+  if (h) {
+    const active = scrollbarDrag?.axis === "h" || hoveredScrollbar === "h";
+    overlayCtx.fillStyle = active ? "rgba(15, 23, 42, 0.45)" : "rgba(15, 23, 42, 0.24)";
+    drawRoundedPill(overlayCtx, h.thumbX, h.thumbY, h.thumbW, h.thumbH, h.thumbH / 2);
+  }
 }
 
 function renderFrame() {
@@ -736,6 +1129,7 @@ function renderFrame() {
   );
   const imgData = new ImageData(new Uint8ClampedArray(pixelBytes), physW, physH);
   ctx2d.putImageData(imgData, 0, 0);
+  renderOverlay();
 }
 
 function ensureTimerLoop(hasActiveTimers) {
@@ -748,10 +1142,12 @@ function ensureTimerLoop(hasActiveTimers) {
 function onAnimationFrame(ts) {
   rafId = null;
   if (!wasm) return;
-  const dtMicros = Math.max(0, (ts - lastTickTs) * 1000);
+  // Cap frame delta to 100ms so background tab resumes don't cause spring jumps
+  const dtMs = Math.min(Math.max(0, ts - lastTickTs), 100);
   lastTickTs = ts;
-  wasm.pg_tick(dtMicros);
+  wasm.pg_tick(dtMs * 1000);
   const res = readResultJson();
+  syncScrollMetrics(res);
   if (res.dirty) {
     renderFrame();
   }
@@ -774,10 +1170,7 @@ function compileSource(resetScroll = false) {
   wasm.pg_dealloc(ptr, srcBytes.length);
 
   const res = readResultJson();
-  contentWidth = res.content_width || logicalW;
-  contentHeight = res.content_height || logicalH;
-  clampScroll();
-  wasm.pg_set_scroll(scrollX, scrollY);
+  syncScrollMetrics(res);
 
   if (res.ok) {
     showDiagnostics(null, res.warnings);
@@ -794,10 +1187,7 @@ function handleResize() {
   wasm.pg_resize(logicalW, logicalH);
   const res = readResultJson();
   if (res.ok) {
-    contentWidth = res.content_width || logicalW;
-    contentHeight = res.content_height || logicalH;
-    clampScroll();
-    wasm.pg_set_scroll(scrollX, scrollY);
+    syncScrollMetrics(res);
     renderFrame();
     ensureTimerLoop(res.has_active_timers);
   }
@@ -810,6 +1200,20 @@ function modifierBits(ev) {
     (ev.altKey ? 4 : 0) |
     (ev.metaKey ? 8 : 0)
   );
+}
+
+function applyInteractionResponse(res, updateCursor = true) {
+  syncScrollMetrics(res);
+  if (updateCursor) {
+    canvas.style.cursor = res.cursor || "default";
+  }
+  if (res.open_url) {
+    window.open(res.open_url, "_blank", "noopener,noreferrer");
+  }
+  if (res.dirty) {
+    renderFrame();
+  }
+  ensureTimerLoop(res.has_active_timers);
 }
 
 function dispatchPointer(kind, ev, deltaX = 0, deltaY = 0) {
@@ -826,14 +1230,19 @@ function dispatchPointer(kind, ev, deltaX = 0, deltaY = 0) {
     deltaX,
     deltaY
   );
+  applyInteractionResponse(readResultJson(), true);
+}
+
+function setViewportScroll(nextX, nextY) {
+  if (!wasm) return;
+  wasm.pg_set_scroll(nextX, nextY);
   const res = readResultJson();
-  canvas.style.cursor = res.cursor || "default";
-  if (res.content_width) contentWidth = res.content_width;
-  if (res.content_height) contentHeight = res.content_height;
+  syncScrollMetrics(res);
   if (res.dirty) {
     renderFrame();
+  } else {
+    renderOverlay();
   }
-  ensureTimerLoop(res.has_active_timers);
 }
 
 function base64UrlToBytes(b64url) {
@@ -919,6 +1328,11 @@ function initEvents() {
     if (!filePopover.classList.contains("hidden") && !filePopover.contains(ev.target)) {
       closeFilePopover();
     }
+  });
+
+  restoreExamplesBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    restoreMissingStarters();
   });
 
   newFileBtn.addEventListener("click", () => {
@@ -1022,33 +1436,137 @@ function initEvents() {
     }
   });
 
-  canvas.addEventListener("pointermove", (ev) => dispatchPointer(0, ev));
+  canvas.addEventListener("pointermove", (ev) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = ev.clientX - rect.left;
+    const y = ev.clientY - rect.top;
+
+    if (scrollbarDrag) {
+      const { v, h } = getViewportScrollbarRects();
+      if (scrollbarDrag.axis === "v" && v && v.usable > 0) {
+        const ratio = (y - scrollbarDrag.grabOffset - v.trackY) / v.usable;
+        setViewportScroll(scrollX, ratio * maxScrollY);
+      } else if (scrollbarDrag.axis === "h" && h && h.usable > 0) {
+        const ratio = (x - scrollbarDrag.grabOffset - h.trackX) / h.usable;
+        setViewportScroll(ratio * maxScrollX, scrollY);
+      }
+      return;
+    }
+
+    const sbHit = hitTestViewportScrollbar(x, y);
+    const nextHover = sbHit ? sbHit.axis : null;
+    if (nextHover !== hoveredScrollbar) {
+      hoveredScrollbar = nextHover;
+      renderOverlay();
+    }
+    if (sbHit) {
+      canvas.style.cursor = "default";
+      return;
+    }
+
+    dispatchPointer(0, ev);
+  });
+
   canvas.addEventListener("pointerdown", (ev) => {
+    canvas.focus({ preventScroll: true });
+    const rect = canvas.getBoundingClientRect();
+    const x = ev.clientX - rect.left;
+    const y = ev.clientY - rect.top;
+
+    if (ev.button === 0) {
+      const sbHit = hitTestViewportScrollbar(x, y);
+      if (sbHit) {
+        canvas.setPointerCapture(ev.pointerId);
+        if (sbHit.axis === "v") {
+          const { bar } = sbHit;
+          if (y >= bar.thumbY && y <= bar.thumbY + bar.thumbH) {
+            scrollbarDrag = { axis: "v", grabOffset: y - bar.thumbY };
+          } else {
+            scrollbarDrag = { axis: "v", grabOffset: bar.thumbH / 2 };
+            const ratio = bar.usable > 0 ? (y - bar.thumbH / 2 - bar.trackY) / bar.usable : 0;
+            setViewportScroll(scrollX, ratio * maxScrollY);
+          }
+        } else {
+          const { bar } = sbHit;
+          if (x >= bar.thumbX && x <= bar.thumbX + bar.thumbW) {
+            scrollbarDrag = { axis: "h", grabOffset: x - bar.thumbX };
+          } else {
+            scrollbarDrag = { axis: "h", grabOffset: bar.thumbW / 2 };
+            const ratio = bar.usable > 0 ? (x - bar.thumbW / 2 - bar.trackX) / bar.usable : 0;
+            setViewportScroll(ratio * maxScrollX, scrollY);
+          }
+        }
+        renderOverlay();
+        return;
+      }
+    }
+
     canvas.setPointerCapture(ev.pointerId);
     dispatchPointer(1, ev);
   });
+
   canvas.addEventListener("pointerup", (ev) => {
     if (canvas.hasPointerCapture(ev.pointerId)) {
       canvas.releasePointerCapture(ev.pointerId);
     }
+    if (scrollbarDrag) {
+      scrollbarDrag = null;
+      renderOverlay();
+      return;
+    }
     dispatchPointer(2, ev);
   });
-  canvas.addEventListener("click", (ev) => dispatchPointer(3, ev));
-  canvas.addEventListener("pointerleave", (ev) => dispatchPointer(5, ev));
+
+  canvas.addEventListener("pointerleave", (ev) => {
+    if (hoveredScrollbar !== null) {
+      hoveredScrollbar = null;
+      renderOverlay();
+    }
+    if (!scrollbarDrag) {
+      dispatchPointer(5, ev);
+    }
+  });
 
   canvas.addEventListener(
     "wheel",
     (ev) => {
       ev.preventDefault();
-      dispatchPointer(4, ev, ev.deltaX, ev.deltaY);
-      scrollX += ev.deltaX;
-      scrollY += ev.deltaY;
-      clampScroll();
-      wasm.pg_set_scroll(scrollX, scrollY);
-      renderFrame();
+      if (!wasm) return;
+      const { logicalH } = getViewportSize();
+      const scale = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? logicalH : 1;
+      // Negate browser WheelEvent deltas to match DirectedType/winit ScrollView convention
+      const dx = -ev.deltaX * scale;
+      const dy = -ev.deltaY * scale;
+      dispatchPointer(4, ev, dx, dy);
     },
     { passive: false }
   );
+
+  canvas.addEventListener("keydown", (ev) => {
+    if (!wasm) return;
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s") {
+      return;
+    }
+    const keyMap = {
+      Tab: 0,
+      Enter: 1,
+      " ": 2,
+      ArrowDown: 3,
+      ArrowUp: 4,
+      PageDown: 5,
+      PageUp: 6,
+      Home: 7,
+      End: 8,
+      Escape: 9,
+      ArrowRight: 10,
+      ArrowLeft: 11,
+    };
+    const code = keyMap[ev.key];
+    if (code === undefined) return;
+    ev.preventDefault();
+    wasm.pg_key_event(code, modifierBits(ev));
+    applyInteractionResponse(readResultJson(), false);
+  });
 
   const resizeObserver = new ResizeObserver(() => handleResize());
   resizeObserver.observe(stage);
