@@ -307,8 +307,10 @@ impl PlaygroundSession {
                     node_id,
                 )
                 .with_bubble_path(vec![node_id]);
-                if compiled.dispatch_event(&mut ev).is_ok() {
-                    dirty = true;
+                if let Ok(changed) = compiled.dispatch_event(&mut ev) {
+                    if !changed.is_empty() {
+                        dirty = true;
+                    }
                 }
             }
             self.hovered_path.clear();
@@ -338,8 +340,10 @@ impl PlaygroundSession {
                         old_id,
                     )
                     .with_bubble_path(vec![old_id]);
-                    if compiled.dispatch_event(&mut ev).is_ok() {
-                        dirty = true;
+                    if let Ok(changed) = compiled.dispatch_event(&mut ev) {
+                        if !changed.is_empty() {
+                            dirty = true;
+                        }
                     }
                 }
             }
@@ -353,8 +357,10 @@ impl PlaygroundSession {
                         new_id,
                     )
                     .with_bubble_path(vec![new_id]);
-                    if compiled.dispatch_event(&mut ev).is_ok() {
-                        dirty = true;
+                    if let Ok(changed) = compiled.dispatch_event(&mut ev) {
+                        if !changed.is_empty() {
+                            dirty = true;
+                        }
                     }
                 }
             }
@@ -380,8 +386,10 @@ impl PlaygroundSession {
                     .unwrap_or_default();
                 let mut ev = Event::new(ev_kind.clone(), doc_pt, local_pt, modifiers, cap_id)
                     .with_bubble_path(vec![cap_id]);
-                if compiled.dispatch_event(&mut ev).is_ok() {
-                    dirty = true;
+                if let Ok(changed) = compiled.dispatch_event(&mut ev) {
+                    if !changed.is_empty() {
+                        dirty = true;
+                    }
                 }
                 if kind == 2 {
                     self.captured_node = None;
@@ -396,8 +404,10 @@ impl PlaygroundSession {
                 h.target,
             )
             .with_bubble_path(h.bubble_path.clone());
-            if compiled.dispatch_event(&mut ev).is_ok() {
-                dirty = true;
+            if let Ok(changed) = compiled.dispatch_event(&mut ev) {
+                if !changed.is_empty() {
+                    dirty = true;
+                }
             }
         }
 
@@ -412,8 +422,10 @@ impl PlaygroundSession {
                     self.captured_node = None;
                 }
                 other => {
-                    if compiled.execute_action(other).is_ok() {
-                        dirty = true;
+                    if let Ok(changed) = compiled.execute_action(other) {
+                        if !changed.is_empty() {
+                            dirty = true;
+                        }
                     }
                 }
             }
@@ -649,6 +661,20 @@ mod tests {
         assert!(
             pixels.chunks_exact(4).any(|px| px[0] < 240 || px[1] < 240 || px[2] < 240),
             "expected non-white rendered content"
+        );
+    }
+
+    #[test]
+    fn test_pointer_move_over_static_rect_is_not_dirty() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"\Rect(x: 10px, y: 10px, width: 100px, height: 100px, color: #2563eb)"#;
+        let compile_json = session.compile(src, 200.0, 200.0);
+        assert!(compile_json.contains("\"ok\":true"));
+
+        let move_json = session.pointer_event(0, 50.0, 50.0, 0, 0, 0.0, 0.0);
+        assert!(
+            move_json.contains("\"dirty\":false"),
+            "moving over a static rect should not trigger a redraw: {move_json}"
         );
     }
 }
