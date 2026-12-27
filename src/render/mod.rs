@@ -1,6 +1,8 @@
 #[cfg(feature = "vello-renderer")]
 pub mod browser_bar;
 pub mod color;
+#[cfg(feature = "vello-cpu")]
+pub mod cpu;
 #[cfg(feature = "vello-renderer")]
 pub mod error;
 #[cfg(feature = "vello-renderer")]
@@ -17,6 +19,8 @@ pub use crate::pdf;
 #[cfg(feature = "vello-renderer")]
 pub use browser_bar::{BrowserBar, BrowserBarHitResult, NavigationHistory, UrlBarState};
 pub use color::{parse_color_rgba8, Rgba8};
+#[cfg(feature = "vello-cpu")]
+pub use cpu::{CpuRenderOptions, CpuRenderer};
 #[cfg(feature = "vello-renderer")]
 pub use color::parse_color;
 #[cfg(feature = "vello-renderer")]

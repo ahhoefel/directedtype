@@ -1,6 +1,7 @@
 [alias]
 xtask = "run --package xtask --"
 build-wasm = "run --package xtask -- build-wasm"
+build-playground = "run --package xtask -- build-playground"
 viewer = "run --bin viewer --"
 docgen = "run --bin docgen --"
 dt2pdf = "run --bin dt2pdf --"

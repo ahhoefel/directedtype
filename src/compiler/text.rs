@@ -78,13 +78,60 @@ pub fn register_local_fonts_for_base_dir(base_dir: &Path) {
     }
 }
 
+/// Returns the current global font generation counter.
+/// Renderers holding their own `FontContext` can compare against this value to detect newly
+/// registered font faces.
+pub fn font_generation() -> u64 {
+    FONT_GENERATION.load(Ordering::Acquire)
+}
+
+/// Registers raw `.ttf`, `.otf`, or `.ttc` font bytes into the shared `FontContext`
+/// and bumps the font generation so thread-local layout caches pick up the new faces.
+pub fn register_font_bytes(bytes: Vec<u8>) {
+    register_font_bytes_with_generics(bytes, &[]);
+}
+
+/// Registers raw `.ttf`, `.otf`, or `.ttc` font bytes into the shared `FontContext`,
+/// optionally appending the discovered family IDs to one or more CSS `GenericFamily` fallbacks
+/// (essential on `wasm32` where no OS system fonts are installed).
+pub fn register_font_bytes_with_generics(
+    bytes: Vec<u8>,
+    generics: &[parley::fontique::GenericFamily],
+) {
+    if bytes.is_empty() {
+        return;
+    }
+    let mutex = SHARED_FONT_CONTEXT.get_or_init(init_shared_font_store);
+    let mut store = mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let blob = parley::fontique::Blob::new(Arc::new(bytes));
+    let registered = store.font_cx.collection.register_fonts(blob, None);
+    if !generics.is_empty() && !registered.is_empty() {
+        let family_ids: Vec<_> = registered.iter().map(|(id, _)| *id).collect();
+        for &generic in generics {
+            store
+                .font_cx
+                .collection
+                .append_generic_families(generic, family_ids.iter().copied());
+        }
+    }
+    FONT_GENERATION.fetch_add(1, Ordering::Release);
+}
+
 /// Spawns a background thread to scan system fonts and initialize the shared `FontContext`
 /// while parsing and AST expansion proceed on the main thread.
 pub fn prewarm_font_context() {
+    #[cfg(not(target_arch = "wasm32"))]
     if !PREWARM_STARTED.swap(true, Ordering::Relaxed) {
         std::thread::spawn(|| {
             let _ = SHARED_FONT_CONTEXT.get_or_init(init_shared_font_store);
         });
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = PREWARM_STARTED.swap(true, Ordering::Relaxed);
+        let _ = SHARED_FONT_CONTEXT.get_or_init(init_shared_font_store);
     }
 }
 

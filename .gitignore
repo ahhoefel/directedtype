@@ -2,4 +2,5 @@
 **/*.rs.bk
 Cargo.lock
 /examples/alice/*.pdf
+/playground/web/directedtype_playground.wasm
 **/.DS_Store

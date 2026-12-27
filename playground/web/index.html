@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DirectedType Playground</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">\DT</span>
+      <span class="brand-name">DirectedType Playground</span>
+      <span class="badge">WASM · vello_cpu</span>
+    </div>
+
+    <div class="controls">
+      <label class="select-label">
+        <span>Example</span>
+        <select id="example-select" aria-label="Choose example"></select>
+      </label>
+
+      <label class="btn" title="Load a local .ttf or .otf font into Parley">
+        <span>+ Load Font</span>
+        <input id="font-upload" type="file" accept=".ttf,.otf,.ttc" hidden />
+      </label>
+
+      <button id="reset-scroll-btn" class="btn" type="button" title="Reset viewport scroll">
+        Reset Scroll
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane editor-pane">
+      <div class="pane-header">
+        <span class="pane-title">main.dt</span>
+        <span id="compile-status" class="status-pill status-loading">Loading WASM…</span>
+      </div>
+      <textarea
+        id="editor"
+        class="editor"
+        spellcheck="false"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        aria-label="DirectedType source editor"
+      ></textarea>
+      <div id="diagnostics" class="diagnostics hidden" role="status" aria-live="polite"></div>
+    </section>
+
+    <div id="splitter" class="splitter" title="Drag to resize panes"></div>
+
+    <section class="pane preview-pane">
+      <div class="pane-header">
+        <span class="pane-title">Preview</span>
+        <span id="metrics" class="metrics">—</span>
+      </div>
+      <div id="stage" class="stage">
+        <canvas id="dt-canvas" class="dt-canvas"></canvas>
+        <canvas id="dt-overlay" class="dt-overlay"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

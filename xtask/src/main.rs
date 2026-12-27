@@ -16,6 +16,13 @@ fn main() {
                 exit(1);
             }
         }
+        "build-playground" => {
+            let is_release = !args.iter().any(|arg| arg == "--debug");
+            if let Err(e) = build_playground(is_release) {
+                eprintln!("[xtask] Error: {e}");
+                exit(1);
+            }
+        }
         "-h" | "--help" | "help" => {
             print_help();
         }
@@ -35,9 +42,11 @@ fn print_help() {
     println!("  or: cargo <SUBCOMMAND>   (via .cargo/config.toml aliases)");
     println!();
     println!("Subcommands:");
-    println!("  build-wasm [--debug]    Compile guest WebAssembly companion logic into .wasm");
-    println!("                          and place artifacts adjacent to their .dt markup files.");
-    println!("  help                    Display this help message");
+    println!("  build-wasm [--debug]       Compile guest WebAssembly companion logic into .wasm");
+    println!("                             and place artifacts adjacent to their .dt markup files.");
+    println!("  build-playground [--debug] Compile the browser WASM playground (vello_cpu)");
+    println!("                             and copy the artifact into playground/web/.");
+    println!("  help                       Display this help message");
 }
 
 fn build_wasm(is_release: bool) -> Result<(), Box<dyn std::error::Error>> {
@@ -149,6 +158,63 @@ fn build_wasm(is_release: bool) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     println!("[xtask] Guest WASM compilation completed successfully.");
+    Ok(())
+}
+
+fn build_playground(is_release: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let manifest_dir = PathBuf::from(
+        env::var("CARGO_MANIFEST_DIR")
+            .map_err(|_| "CARGO_MANIFEST_DIR not set (run via cargo xtask)")?,
+    );
+    let workspace_root = manifest_dir
+        .parent()
+        .ok_or("Failed to resolve workspace root from xtask manifest dir")?
+        .to_path_buf();
+
+    let profile = if is_release { "release" } else { "debug" };
+    println!(
+        "[xtask] Building browser playground (directedtype-playground) for wasm32-unknown-unknown ({profile})..."
+    );
+
+    let mut cmd = configure_wasm_cargo_cmd(&workspace_root);
+    cmd.arg("build");
+    cmd.arg("--package").arg("directedtype-playground");
+    cmd.arg("--target").arg("wasm32-unknown-unknown");
+    if is_release {
+        cmd.arg("--release");
+    }
+
+    let status = cmd
+        .status()
+        .map_err(|e| format!("Failed to execute cargo build: {e}"))?;
+    if !status.success() {
+        return Err(format!("cargo build exited with status: {status}").into());
+    }
+
+    let compiled_wasm = workspace_root
+        .join("target")
+        .join("wasm32-unknown-unknown")
+        .join(profile)
+        .join("directedtype_playground.wasm");
+    if !compiled_wasm.exists() {
+        return Err(format!(
+            "Expected compiled playground wasm at '{}' but file was not found",
+            compiled_wasm.display()
+        )
+        .into());
+    }
+
+    let web_dir = workspace_root.join("playground").join("web");
+    fs::create_dir_all(&web_dir)?;
+    let dest_wasm = web_dir.join("directedtype_playground.wasm");
+    fs::copy(&compiled_wasm, &dest_wasm)?;
+
+    let size_mb = fs::metadata(&dest_wasm)?.len() as f64 / (1024.0 * 1024.0);
+    println!(
+        "[xtask] -> Copied playground/web/directedtype_playground.wasm ({:.2} MB)",
+        size_mb
+    );
+    println!("[xtask] Serve locally with: python3 -m http.server 8080 --directory playground/web");
     Ok(())
 }
 
