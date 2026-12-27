@@ -1,7 +1,8 @@
-const EXAMPLES = [
+const STORAGE_KEY = "dt_playground_files_v1";
+
+const STARTER_FILES = [
   {
-    id: "welcome",
-    name: "Welcome Card (std:layout)",
+    name: "welcome.dt",
     source: `\\use std:layout/PadOut
 \\use std:layout/VStackStretch
 \\use std:layout/HStack
@@ -71,8 +72,7 @@ const EXAMPLES = [
 `,
   },
   {
-    id: "material",
-    name: "Material Interactive Controls",
+    name: "material_controls.dt",
     source: `\\use std:Align
 \\use std:layout/VStack
 \\use std:layout/HStack
@@ -136,8 +136,7 @@ const EXAMPLES = [
 `,
   },
   {
-    id: "typography",
-    name: "Knuth-Plass Typography & Spans",
+    name: "typography.dt",
     source: `\\use std:Align
 \\use std:layout/PadOut
 \\use std:layout/VStackStretch
@@ -177,8 +176,7 @@ const EXAMPLES = [
 `,
   },
   {
-    id: "equations",
-    name: "Direct Layout Equations (DAG)",
+    name: "layout_equations.dt",
     source: `\\let a = \\Rect(
     x: 40px,
     y: 40px,
@@ -239,13 +237,32 @@ const EXAMPLES = [
 ];
 
 const editor = document.getElementById("editor");
-const exampleSelect = document.getElementById("example-select");
 const diagnosticsEl = document.getElementById("diagnostics");
 const stage = document.getElementById("stage");
 const canvas = document.getElementById("dt-canvas");
 const overlay = document.getElementById("dt-overlay");
 const splitter = document.getElementById("splitter");
 const editorPane = document.querySelector(".editor-pane");
+
+const fileMenuBtn = document.getElementById("file-menu-btn");
+const activeFileLabel = document.getElementById("active-file-label");
+const dirtyDot = document.getElementById("dirty-dot");
+const filePopover = document.getElementById("file-popover");
+const fileListEl = document.getElementById("file-list");
+const fileEmptyEl = document.getElementById("file-empty");
+const newFileBtn = document.getElementById("new-file-btn");
+const saveBtn = document.getElementById("save-btn");
+
+const modalBackdrop = document.getElementById("modal-backdrop");
+const modalTitle = document.getElementById("modal-title");
+const modalMessage = document.getElementById("modal-message");
+const saveAsForm = document.getElementById("save-as-form");
+const saveNameInput = document.getElementById("save-name-input");
+const saveNameError = document.getElementById("save-name-error");
+const saveCancelBtn = document.getElementById("save-cancel-btn");
+const confirmActions = document.getElementById("confirm-actions");
+const confirmCancelBtn = document.getElementById("confirm-cancel-btn");
+const confirmDiscardBtn = document.getElementById("confirm-discard-btn");
 
 const ctx2d = canvas.getContext("2d", { alpha: false });
 const encoder = new TextEncoder();
@@ -259,6 +276,390 @@ let contentHeight = 0;
 let rafId = null;
 let lastTickTs = 0;
 let compileDebounce = null;
+let saveFeedbackTimer = null;
+
+// File store state
+let files = [];
+let activeFileId = null;
+let suggestedUnsavedName = "untitled.dt";
+let isDirty = false;
+let renamingFileId = null;
+let confirmingDeleteId = null;
+let pendingDiscardCallback = null;
+
+function generateId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `f_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.files)) {
+        files = parsed.files;
+        activeFileId =
+          parsed.activeFileId && files.some((f) => f.id === parsed.activeFileId)
+            ? parsed.activeFileId
+            : files[0]?.id ?? null;
+        return;
+      }
+    }
+  } catch (err) {
+    console.warn("Failed to read localStorage, seeding starter files:", err);
+  }
+
+  const now = Date.now();
+  files = STARTER_FILES.map((f, idx) => ({
+    id: generateId(),
+    name: f.name,
+    source: f.source,
+    updatedAt: now - idx * 1000,
+  }));
+  activeFileId = files[0]?.id ?? null;
+  persistStore();
+}
+
+function persistStore() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        files,
+        activeFileId,
+      })
+    );
+  } catch (err) {
+    showDiagnostics(`Failed to save to localStorage: ${err?.message || err}`, []);
+  }
+}
+
+function getActiveFile() {
+  return activeFileId ? files.find((f) => f.id === activeFileId) || null : null;
+}
+
+function nameExists(name, excludeId = null) {
+  const lower = name.trim().toLowerCase();
+  return files.some((f) => f.id !== excludeId && f.name.trim().toLowerCase() === lower);
+}
+
+function normalizeFileName(raw) {
+  let name = raw.trim();
+  if (!name) return "";
+  if (!name.includes(".")) {
+    name += ".dt";
+  }
+  return name;
+}
+
+function makeUniqueName(baseName) {
+  const normalized = normalizeFileName(baseName) || "untitled.dt";
+  if (!nameExists(normalized)) return normalized;
+  const dotIdx = normalized.lastIndexOf(".");
+  const stem = dotIdx > 0 ? normalized.slice(0, dotIdx) : normalized;
+  const ext = dotIdx > 0 ? normalized.slice(dotIdx) : "";
+  let n = 2;
+  while (nameExists(`${stem}_${n}${ext}`)) {
+    n++;
+  }
+  return `${stem}_${n}${ext}`;
+}
+
+function updateFileChrome() {
+  const active = getActiveFile();
+  if (active) {
+    activeFileLabel.textContent = active.name;
+    dirtyDot.classList.toggle("hidden", !isDirty);
+    saveBtn.classList.toggle("needs-save", isDirty);
+  } else {
+    activeFileLabel.textContent = `${suggestedUnsavedName} (unsaved)`;
+    dirtyDot.classList.remove("hidden");
+    saveBtn.classList.add("needs-save");
+  }
+}
+
+function flashSaved() {
+  clearTimeout(saveFeedbackTimer);
+  saveBtn.textContent = "Saved";
+  saveBtn.classList.remove("needs-save");
+  saveBtn.classList.add("just-saved");
+  saveFeedbackTimer = setTimeout(() => {
+    saveBtn.textContent = "Save";
+    saveBtn.classList.remove("just-saved");
+    updateFileChrome();
+  }, 1100);
+}
+
+function clearCodeHashFromUrl() {
+  if (window.location.hash && window.location.hash.includes("code=")) {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+}
+
+function openSavedFile(fileId) {
+  const file = files.find((f) => f.id === fileId);
+  if (!file) return;
+  activeFileId = file.id;
+  isDirty = false;
+  editor.value = file.source;
+  persistStore();
+  clearCodeHashFromUrl();
+  updateFileChrome();
+  renderFileList();
+  compileSource(true);
+}
+
+function openUnsavedDocument(source, suggestedName = "untitled.dt") {
+  activeFileId = null;
+  suggestedUnsavedName = normalizeFileName(suggestedName) || "untitled.dt";
+  isDirty = source.length > 0;
+  editor.value = source;
+  updateFileChrome();
+  renderFileList();
+  if (wasm) {
+    compileSource(true);
+  }
+}
+
+function guardUnsavedChanges(onProceed) {
+  const hasMeaningfulUnsaved =
+    (activeFileId !== null && isDirty) ||
+    (activeFileId === null && editor.value.trim().length > 0);
+  if (!hasMeaningfulUnsaved) {
+    onProceed();
+    return;
+  }
+  openDiscardConfirmModal(onProceed);
+}
+
+function saveCurrentDocument() {
+  const active = getActiveFile();
+  if (active) {
+    active.source = editor.value;
+    active.updatedAt = Date.now();
+    isDirty = false;
+    persistStore();
+    clearCodeHashFromUrl();
+    updateFileChrome();
+    renderFileList();
+    flashSaved();
+    return;
+  }
+  openSaveAsModal();
+}
+
+function openSaveAsModal() {
+  closeFilePopover();
+  pendingDiscardCallback = null;
+  modalTitle.textContent = "Save Document";
+  modalMessage.classList.add("hidden");
+  confirmActions.classList.add("hidden");
+  saveAsForm.classList.remove("hidden");
+  saveNameError.classList.add("hidden");
+  saveNameError.textContent = "";
+  saveNameInput.value = makeUniqueName(suggestedUnsavedName);
+  modalBackdrop.classList.remove("hidden");
+  saveNameInput.focus();
+  const dotIdx = saveNameInput.value.lastIndexOf(".");
+  saveNameInput.setSelectionRange(0, dotIdx > 0 ? dotIdx : saveNameInput.value.length);
+}
+
+function openDiscardConfirmModal(onDiscard) {
+  closeFilePopover();
+  pendingDiscardCallback = onDiscard;
+  modalTitle.textContent = "Unsaved Changes";
+  modalMessage.textContent =
+    "This document has unsaved changes. Discard them and continue?";
+  modalMessage.classList.remove("hidden");
+  saveAsForm.classList.add("hidden");
+  confirmActions.classList.remove("hidden");
+  modalBackdrop.classList.remove("hidden");
+  confirmDiscardBtn.focus();
+}
+
+function closeModal() {
+  modalBackdrop.classList.add("hidden");
+  pendingDiscardCallback = null;
+}
+
+function toggleFilePopover(forceState) {
+  const isOpen = !filePopover.classList.contains("hidden");
+  const next = typeof forceState === "boolean" ? forceState : !isOpen;
+  filePopover.classList.toggle("hidden", !next);
+  fileMenuBtn.setAttribute("aria-expanded", String(next));
+  if (next) {
+    renamingFileId = null;
+    confirmingDeleteId = null;
+    renderFileList();
+  }
+}
+
+function closeFilePopover() {
+  toggleFilePopover(false);
+}
+
+function commitRename(fileId, newNameRaw) {
+  const file = files.find((f) => f.id === fileId);
+  renamingFileId = null;
+  if (!file) {
+    renderFileList();
+    return;
+  }
+  const nextName = normalizeFileName(newNameRaw);
+  if (nextName && !nameExists(nextName, fileId)) {
+    file.name = nextName;
+    file.updatedAt = Date.now();
+    persistStore();
+    updateFileChrome();
+  }
+  renderFileList();
+}
+
+function deleteSavedFile(fileId) {
+  const idx = files.findIndex((f) => f.id === fileId);
+  if (idx === -1) return;
+  files.splice(idx, 1);
+  confirmingDeleteId = null;
+
+  if (activeFileId === fileId) {
+    if (files.length > 0) {
+      const next = files[Math.min(idx, files.length - 1)];
+      activeFileId = next.id;
+      isDirty = false;
+      editor.value = next.source;
+      persistStore();
+      updateFileChrome();
+      compileSource(true);
+    } else {
+      activeFileId = null;
+      suggestedUnsavedName = "untitled.dt";
+      isDirty = false;
+      editor.value = "";
+      persistStore();
+      updateFileChrome();
+      compileSource(true);
+    }
+  } else {
+    persistStore();
+  }
+
+  renderFileList();
+}
+
+function renderFileList() {
+  fileListEl.innerHTML = "";
+  fileEmptyEl.classList.toggle("hidden", files.length > 0);
+
+  for (const file of files) {
+    const li = document.createElement("li");
+    li.className = "file-row";
+    if (file.id === activeFileId) {
+      li.classList.add("active");
+    }
+    if (file.id === confirmingDeleteId) {
+      li.classList.add("confirming");
+    }
+
+    if (file.id === renamingFileId) {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "file-rename-input";
+      input.value = file.name;
+      input.addEventListener("click", (ev) => ev.stopPropagation());
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          commitRename(file.id, input.value);
+        } else if (ev.key === "Escape") {
+          ev.preventDefault();
+          renamingFileId = null;
+          renderFileList();
+        }
+      });
+      input.addEventListener("blur", () => {
+        if (renamingFileId === file.id) {
+          commitRename(file.id, input.value);
+        }
+      });
+      li.appendChild(input);
+      fileListEl.appendChild(li);
+      requestAnimationFrame(() => {
+        input.focus();
+        const dotIdx = input.value.lastIndexOf(".");
+        input.setSelectionRange(0, dotIdx > 0 ? dotIdx : input.value.length);
+      });
+      continue;
+    }
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "file-row-name";
+    nameSpan.textContent = file.name;
+    nameSpan.title = file.name;
+    li.appendChild(nameSpan);
+
+    const actions = document.createElement("div");
+    actions.className = "file-row-actions";
+
+    if (file.id === confirmingDeleteId) {
+      const confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.className = "confirm-delete-btn";
+      confirmBtn.textContent = "Delete?";
+      confirmBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        deleteSavedFile(file.id);
+      });
+      actions.appendChild(confirmBtn);
+    } else {
+      const renameBtn = document.createElement("button");
+      renameBtn.type = "button";
+      renameBtn.className = "icon-btn";
+      renameBtn.title = "Rename";
+      renameBtn.setAttribute("aria-label", `Rename ${file.name}`);
+      renameBtn.innerHTML =
+        '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5l2 2L5.5 12.5l-3 .75.75-3z"/></svg>';
+      renameBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        confirmingDeleteId = null;
+        renamingFileId = file.id;
+        renderFileList();
+      });
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "icon-btn danger";
+      deleteBtn.title = "Delete";
+      deleteBtn.setAttribute("aria-label", `Delete ${file.name}`);
+      deleteBtn.innerHTML =
+        '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5M5 4.5l.6 8.5h4.8l.6-8.5"/></svg>';
+      deleteBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        renamingFileId = null;
+        confirmingDeleteId = file.id;
+        renderFileList();
+      });
+
+      actions.appendChild(renameBtn);
+      actions.appendChild(deleteBtn);
+    }
+
+    li.appendChild(actions);
+
+    li.addEventListener("click", () => {
+      if (file.id === activeFileId) {
+        closeFilePopover();
+        return;
+      }
+      closeFilePopover();
+      guardUnsavedChanges(() => openSavedFile(file.id));
+    });
+
+    fileListEl.appendChild(li);
+  }
+}
 
 function showDiagnostics(error, warnings) {
   const parts = [];
@@ -333,7 +734,6 @@ function renderFrame() {
     ptr,
     physW * physH * 4
   );
-  // Copy into an ImageData backed by an unshared Uint8ClampedArray for putImageData
   const imgData = new ImageData(new Uint8ClampedArray(pixelBytes), physW, physH);
   ctx2d.putImageData(imgData, 0, 0);
 }
@@ -488,13 +888,16 @@ async function fetchSourceUrl(srcParam) {
   if (!resp.ok) {
     throw new Error(`Failed to fetch ?src=${srcParam} (HTTP ${resp.status}).`);
   }
-  return await resp.text();
+  const text = await resp.text();
+  const pathSeg = resolved.pathname.split("/").filter(Boolean).pop();
+  const suggestedName = pathSeg && pathSeg.length > 0 ? pathSeg : "imported.dt";
+  return { source: text, suggestedName };
 }
 
 async function loadInitialSourceFromLocation() {
   const hashSource = await decodeCodeHash(window.location.hash);
   if (hashSource !== null) {
-    return hashSource;
+    return { source: hashSource, suggestedName: "shared.dt" };
   }
 
   const params = new URLSearchParams(window.location.search);
@@ -506,33 +909,91 @@ async function loadInitialSourceFromLocation() {
   return null;
 }
 
-function initExamples() {
-  const customOpt = document.createElement("option");
-  customOpt.value = "__custom__";
-  customOpt.textContent = "Custom";
-  customOpt.hidden = true;
-  exampleSelect.appendChild(customOpt);
+function initEvents() {
+  fileMenuBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    toggleFilePopover();
+  });
 
-  for (const ex of EXAMPLES) {
-    const opt = document.createElement("option");
-    opt.value = ex.id;
-    opt.textContent = ex.name;
-    exampleSelect.appendChild(opt);
-  }
-  exampleSelect.value = EXAMPLES[0].id;
-  editor.value = EXAMPLES[0].source;
-  exampleSelect.addEventListener("change", () => {
-    const selected = EXAMPLES.find((e) => e.id === exampleSelect.value);
-    if (selected) {
-      editor.value = selected.source;
-      compileSource(true);
+  document.addEventListener("click", (ev) => {
+    if (!filePopover.classList.contains("hidden") && !filePopover.contains(ev.target)) {
+      closeFilePopover();
     }
   });
-}
 
-function initEvents() {
+  newFileBtn.addEventListener("click", () => {
+    closeFilePopover();
+    guardUnsavedChanges(() => {
+      clearCodeHashFromUrl();
+      openUnsavedDocument("", "untitled.dt");
+      editor.focus();
+    });
+  });
+
+  saveBtn.addEventListener("click", () => saveCurrentDocument());
+
+  saveAsForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const name = normalizeFileName(saveNameInput.value);
+    if (!name) {
+      saveNameError.textContent = "Please enter a file name.";
+      saveNameError.classList.remove("hidden");
+      return;
+    }
+    if (nameExists(name)) {
+      saveNameError.textContent = `A file named "${name}" already exists.`;
+      saveNameError.classList.remove("hidden");
+      return;
+    }
+
+    const newFile = {
+      id: generateId(),
+      name,
+      source: editor.value,
+      updatedAt: Date.now(),
+    };
+    files.unshift(newFile);
+    activeFileId = newFile.id;
+    isDirty = false;
+    persistStore();
+    clearCodeHashFromUrl();
+    closeModal();
+    updateFileChrome();
+    renderFileList();
+    flashSaved();
+  });
+
+  saveCancelBtn.addEventListener("click", () => closeModal());
+  confirmCancelBtn.addEventListener("click", () => closeModal());
+  confirmDiscardBtn.addEventListener("click", () => {
+    const cb = pendingDiscardCallback;
+    closeModal();
+    if (cb) cb();
+  });
+
+  modalBackdrop.addEventListener("click", (ev) => {
+    if (ev.target === modalBackdrop) {
+      closeModal();
+    }
+  });
+
+  window.addEventListener("keydown", (ev) => {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s") {
+      ev.preventDefault();
+      saveCurrentDocument();
+    } else if (ev.key === "Escape") {
+      if (!modalBackdrop.classList.contains("hidden")) {
+        closeModal();
+      } else if (!filePopover.classList.contains("hidden")) {
+        closeFilePopover();
+      }
+    }
+  });
+
   editor.addEventListener("input", () => {
-    exampleSelect.value = "__custom__";
+    const active = getActiveFile();
+    isDirty = active ? editor.value !== active.source : editor.value.length > 0;
+    updateFileChrome();
     clearTimeout(compileDebounce);
     compileDebounce = setTimeout(() => compileSource(false), 60);
   });
@@ -541,9 +1002,7 @@ function initEvents() {
     try {
       const hashSource = await decodeCodeHash(window.location.hash);
       if (hashSource !== null) {
-        editor.value = hashSource;
-        exampleSelect.value = "__custom__";
-        compileSource(true);
+        openUnsavedDocument(hashSource, "shared.dt");
       }
     } catch (err) {
       showDiagnostics(`Failed to decode #code hash: ${err?.message || err}`, []);
@@ -629,8 +1088,18 @@ async function loadFont(url, role) {
 window.dtEncodeCodeHash = encodeCodeHash;
 
 async function boot() {
-  initExamples();
+  loadStore();
   initEvents();
+
+  const active = getActiveFile();
+  if (active) {
+    editor.value = active.source;
+    isDirty = false;
+  } else {
+    editor.value = "";
+    isDirty = false;
+  }
+  updateFileChrome();
 
   try {
     const wasmResp = await fetch("./directedtype_playground.wasm");
@@ -643,19 +1112,18 @@ async function boot() {
     const { instance } = await WebAssembly.instantiate(wasmBytes, {});
     wasm = instance.exports;
 
-    const [initialSource] = await Promise.all([
+    const [externalDoc] = await Promise.all([
       loadInitialSourceFromLocation(),
       loadFont("./fonts/Inter-Variable.ttf", 1),
       loadFont("./fonts/Inter-Italic-Variable.ttf", 0),
       loadFont("./fonts/JetBrainsMono-Variable.ttf", 2),
     ]);
 
-    if (initialSource !== null) {
-      editor.value = initialSource;
-      exampleSelect.value = "__custom__";
+    if (externalDoc !== null) {
+      openUnsavedDocument(externalDoc.source, externalDoc.suggestedName);
+    } else {
+      compileSource(true);
     }
-
-    compileSource(true);
   } catch (err) {
     showDiagnostics(err?.message || String(err), []);
     console.error(err);

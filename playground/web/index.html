@@ -13,10 +13,36 @@
     </div>
 
     <div class="controls">
-      <label class="select-label">
-        <span>Example</span>
-        <select id="example-select" aria-label="Choose example"></select>
-      </label>
+      <div class="file-menu-wrap">
+        <button
+          id="file-menu-btn"
+          class="btn file-menu-btn"
+          type="button"
+          aria-haspopup="true"
+          aria-expanded="false"
+        >
+          <span id="active-file-label" class="file-label">Untitled</span>
+          <span id="dirty-dot" class="dirty-dot hidden" title="Unsaved changes"></span>
+          <svg class="chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <div id="file-popover" class="file-popover hidden" role="dialog" aria-label="Saved files">
+          <div class="popover-header">
+            <span class="popover-title">Files</span>
+            <button id="new-file-btn" class="btn-subtle" type="button">+ New</button>
+          </div>
+          <ul id="file-list" class="file-list"></ul>
+          <div id="file-empty" class="file-empty hidden">
+            No saved files yet. Click Save to store this document.
+          </div>
+        </div>
+      </div>
+
+      <button id="save-btn" class="btn save-btn" type="button" title="Save to browser storage (Cmd/Ctrl+S)">
+        Save
+      </button>
     </div>
   </header>
 
@@ -43,6 +69,31 @@
       </div>
     </section>
   </main>
+
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2 id="modal-title" class="modal-title">Save Document</h2>
+      <p id="modal-message" class="modal-message hidden"></p>
+      <form id="save-as-form" class="modal-form hidden">
+        <input
+          id="save-name-input"
+          class="modal-input"
+          type="text"
+          placeholder="my_document.dt"
+          autocomplete="off"
+        />
+        <div id="save-name-error" class="modal-error hidden"></div>
+        <div class="modal-actions">
+          <button id="save-cancel-btn" class="btn" type="button">Cancel</button>
+          <button id="save-confirm-btn" class="btn btn-primary" type="submit">Save</button>
+        </div>
+      </form>
+      <div id="confirm-actions" class="modal-actions hidden">
+        <button id="confirm-cancel-btn" class="btn" type="button">Cancel</button>
+        <button id="confirm-discard-btn" class="btn btn-danger" type="button">Discard</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="./app.js"></script>
 </body>

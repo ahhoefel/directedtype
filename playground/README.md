@@ -19,9 +19,11 @@ A client-side WebAssembly playground that runs the full DirectedType compiler, D
    ```
 4. Open <http://localhost:8080> in your browser.
 
-## Loading Code via URL
+## Local Storage & Loading Code via URL
 
-The playground supports loading `.dt` source on startup in the following precedence order:
+Documents are stored in browser `localStorage` (`dt_playground_files_v1`) and seeded with starter files on first load. Use the top-right file switcher to switch, create (`+ New`), rename, or delete saved files, and **Save** (`Cmd/Ctrl+S`) to persist changes.
+
+Opening a URL with `#code=` or `?src=` opens a new unsaved document without overwriting your saved files; clicking **Save** prompts for a filename to store it:
 
 1. **`#code=<deflate-raw-base64url>`**: Raw-DEFLATE compressed UTF-8 source encoded as unpadded base64url in the URL fragment (never sent to the server; also responds to live `hashchange` updates). In browser DevTools you can generate one via `await dtEncodeCodeHash(source)`.
 2. **`?src=<url>`**: Fetches a `.dt` file from a relative, same-origin, or CORS-enabled `http`/`https` URL (e.g. `?src=/examples/demo.dt` or a `raw.githubusercontent.com` URL).
