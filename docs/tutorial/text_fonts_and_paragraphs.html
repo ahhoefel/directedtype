@@ -961,7 +961,33 @@
     <li class="dt-inline-toc-depth-1"><a href="#line-height-letter-spacing--fine-typographic-tuning">Line Height, Letter Spacing &amp; Fine Typographic Tuning</a></li>
   </ul>
 </nav>
-<p>In <a href="visual_primitives.html">Visual Primitives, Clipping &amp; Scrolling</a>, we explored shapes, lines, images, shadows, and hardware clipping. Typography is where DirectedType goes well beyond conventional UI layout engines: font metrics are live DAG values, text boxes trim optically to real typographic landmarks instead of CSS half-leading boxes, and paragraphs support full Knuth–Plass optimal line breaking with language-aware hyphenation.</p>
+<p>DirectedType aims to make writing text ergonomic while providing exact typographic control.</p>
+<p>The key typographic primitive is <code>\Text</code> which displays a paragraph of text. Crucially, it takes an <code>env font</code> parameter describing the font to be used. As an environmental variable, it does not need to be passed explicitly to every <code>\Text</code> component.</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>:<span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">0px</span>) { Hello world! }
+<span class="tok-component">\Text</span>(<span class="tok-prop">x</span>:<span class="tok-number">0</span>, <span class="tok-prop">y</span>: <span class="tok-number">18px</span>, <span class="tok-prop">width</span>: <span class="tok-number">5em</span>) { Good-bye cruel world! }</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_1.png" alt="Example 1" width="125" height="102"></figure>
+<p>When we pass <code>\Text</code> a width, text is wrapped using a line breaking algorithm like Knuth–Plass.</p>
+<p>Custom components naturally accept text in their block. This text is broken into separate <code>\Text</code> at TeX-style paragraph breaks (i.e. text separate by two newlines).</p>
+<div class="dt-code-block">
+  <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
+  <pre><code class="language-dt"><span class="tok-keyword">\env</span> font = <span class="tok-component">\Font</span>(<span class="tok-prop">family</span>: <span class="tok-string">&quot;Georgia&quot;</span>, <span class="tok-prop">size</span>: <span class="tok-number">12pt</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#1e293b"></span>#1e293b</span>);
+<span class="tok-keyword">\Component</span> SimpleComponent() {
+    <span class="tok-keyword">\Children</span>(
+        <span class="tok-prop">x</span>: <span class="tok-number">0</span>,
+        <span class="tok-prop">y</span>: <span class="tok-keyword">prev</span> ? <span class="tok-keyword">prev</span>.y + <span class="tok-number">18px</span> : <span class="tok-number">0</span>
+    )
+}
+<span class="tok-component">\SimpleComponent</span>{
+    Hello world!
+
+    Good-bye cruel world! 
+}</code></pre>
+</div>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_2.png" alt="Example 2" width="194" height="66"></figure>
 <p>DirectedType splits typographic control across four cooperating built-in primitives:</p>
 <ul>
   <li><strong><code>\Font</code></strong> — selects the typeface, size, weight, posture, small caps, color, <code>line_height</code>, and <code>letter_spacing</code>, and exposes live OpenType metrics (<code>cap_height</code>, <code>x_height</code>, <code>ascent</code>, <code>descent</code>, <code>em_top</code>, <code>line_gap</code>, <code>gap_bottom</code>).</li>
@@ -1025,7 +1051,7 @@
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_1.png" alt="Example 1" width="564" height="137"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_3.png" alt="Example 3" width="564" height="137"></figure>
 <h3 id="reading-live-font-metrics-in-the-dag">Reading Live Font Metrics in the DAG<a class="dt-anchor" href="#reading-live-font-metrics-in-the-dag" aria-label="Link to section">#</a></h3>
 <p>Every <code>\Font</code> node exposes exact OpenType metrics as reactive <code>Distance</code> output ports:</p>
 <div class="dt-table-wrap"><table>
@@ -1068,7 +1094,7 @@
 <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x1 + <span class="tok-number">6px</span>, <span class="tok-prop">baseline</span>: b + <span class="tok-number">3px</span>,                      <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: label_font, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ef4444"></span>#ef4444</span>)) { baseline }
 <span class="tok-component">\Text</span>(<span class="tok-prop">x</span>: x1 + <span class="tok-number">6px</span>, <span class="tok-prop">baseline</span>: b + display.descent + <span class="tok-number">4px</span>,    <span class="tok-prop">font</span>: <span class="tok-component">\Font</span>(<span class="tok-prop">font</span>: label_font, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#7c3aed"></span>#7c3aed</span>)) { descent (\(display.descent.to_px().to_fixed(<span class="tok-number">1</span>))px) }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_2.png" alt="Example 2" width="523" height="149"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_4.png" alt="Example 4" width="523" height="149"></figure>
 <h2 id="text-fundamentals"><code>\Text</code> Fundamentals<a class="dt-anchor" href="#text-fundamentals" aria-label="Link to section">#</a></h2>
 <p><code>\Text</code> shapes, wraps, and paints OpenType text. Its ports cover positioning, sizing, styling, and language:</p>
 <div class="dt-table-wrap"><table>
@@ -1116,7 +1142,7 @@
 <span class="tok-comment">// Reference baseline drawn across all three text nodes</span>
 <span class="tok-component">\Line</span>(<span class="tok-prop">x1</span>: <span class="tok-number">0</span>, <span class="tok-prop">y1</span>: base_y, <span class="tok-prop">x2</span>: note.right, <span class="tok-prop">y2</span>: base_y, <span class="tok-prop">thickness</span>: <span class="tok-number">1px</span>, <span class="tok-prop">color</span>: <span class="tok-color"><span class="tok-swatch" style="background:#ef444480"></span>#ef444480</span>)</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_3.png" alt="Example 3" width="280" height="83"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_5.png" alt="Example 5" width="280" height="83"></figure>
 <h3 id="unconstrained-vs-width-constrained-wrapping">Unconstrained vs. Width-Constrained Wrapping<a class="dt-anchor" href="#unconstrained-vs-width-constrained-wrapping" aria-label="Link to section">#</a></h3>
 <p>When <code>width</code> is <strong>omitted</strong>, <code>\Text</code> stays on a single line and computes <code>width</code> from the shaped advance width of its content. When <code>width</code> is <strong>provided</strong> (explicitly or pushed down by a container like <code>VStackStretch</code>), <code>\Text</code> wraps lines to fit within <code>width</code> and computes <code>height</code> from the resulting lines:</p>
 <div class="dt-code-block">
@@ -1153,7 +1179,7 @@
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_4.png" alt="Example 4" width="236" height="157"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_6.png" alt="Example 6" width="236" height="157"></figure>
 <h3 id="content-blocks-interpolation-----escapes">Content Blocks, Interpolation (<code>\( ... )</code>) &amp; Escapes<a class="dt-anchor" href="#content-blocks-interpolation-----escapes" aria-label="Link to section">#</a></h3>
 <p>A <code>\Text</code> element's content always lives inside its <code>{ ... }</code> block. Inside <code>{ ... }</code> you can mix plain prose, inline components (<code>\Bold</code>, <code>\Italic</code>, <code>\Link</code>, <code>\InlineBox</code>—covered in Chapter 6), and dynamic expression interpolations written as <strong><code>\( expr )</code></strong>:</p>
 <ul>
@@ -1215,7 +1241,7 @@
     Typesetting City
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_5.png" alt="Example 5" width="296" height="230"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_7.png" alt="Example 7" width="296" height="230"></figure>
 <h2 id="optical-vertical-metrics-textbounds">Optical Vertical Metrics (<code>\TextBounds</code>)<a class="dt-anchor" href="#optical-vertical-metrics-textbounds" aria-label="Link to section">#</a></h2>
 <p>In HTML and CSS, a text element's bounding box includes extra leading above the capital letters and below the baseline. When you place a CSS heading inside a card with <code>16px</code> padding, the top gap looks noticeably larger than the side gaps, and centering a short label inside a button often feels subtly off.</p>
 <p>DirectedType solves this with <strong><code>\TextBounds(start_at: ..., end_at: ...)</code></strong>, which trims a <code>\Text</code> node's <code>top</code> and <code>bottom</code> edges to exact OpenType landmarks. By default, every <code>\Text</code> uses <strong><code>TextStart.Capital</code></strong> at the top and <strong><code>TextEnd.Baseline</code></strong> at the bottom—so <code>top</code> sits flush on the flat top of capital letters and <code>bottom</code> sits flush on the last line's baseline.</p>
@@ -1272,7 +1298,7 @@
     <span class="tok-component">\BoundsSpecimen</span>(<span class="tok-prop">font</span>: sample_font, <span class="tok-prop">start</span>: TextStart.LineHeight, <span class="tok-prop">end</span>: TextEnd.LineHeight, <span class="tok-prop">label</span>: <span class="tok-string">&quot;LineHeight / LineHeight&quot;</span>)
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_6.png" alt="Example 6" width="486" height="104"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_8.png" alt="Example 8" width="486" height="104"></figure>
 <p>Look at what that difference does in real UI layout: when both dark cards below apply an identical <code>1em</code> padding on all four sides, the default <code>Capital</code> / <code>Baseline</code> card feels optically balanced on top, bottom, left, and right, whereas <code>LineHeight</code> / <code>LineHeight</code> adds noticeable extra air at the top and bottom:</p>
 <div class="dt-code-block">
   <div class="dt-code-header"><span class="dt-code-lang">dt</span><button class="dt-copy-btn" type="button" aria-label="Copy code">Copy</button></div>
@@ -1306,7 +1332,7 @@
     )
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_7.png" alt="Example 7" width="452" height="150"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_9.png" alt="Example 9" width="452" height="150"></figure>
 <h2 id="paragraphstyle--line-breaking"><code>\ParagraphStyle</code> &amp; Line Breaking<a class="dt-anchor" href="#paragraphstyle--line-breaking" aria-label="Link to section">#</a></h2>
 <p>While <code>\Font</code> controls glyph-level appearance (<code>size</code>, <code>weight</code>, <code>line_height</code>, <code>letter_spacing</code>), <strong><code>\ParagraphStyle</code></strong> controls how words break into lines and align across a paragraph. Pass it directly to <code>paragraph_style:</code> on <code>\Text</code>, or scope it over a document or section with <code>\env paragraph_style = \ParagraphStyle(...)</code>.</p>
 <p>Like <code>\Font</code>, <code>\ParagraphStyle</code> supports a derived overload—<code>\ParagraphStyle(paragraph_style: base, ...)</code>—so you can tweak a single option (for example, resetting <code>indent: 0px</code> on the first paragraph after a heading) while keeping all other book-style settings intact.</p>
@@ -1353,7 +1379,7 @@
     <span class="tok-component">\AlignBox</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Justify + 1.5em&quot;</span>, <span class="tok-prop">style</span>: <span class="tok-component">\ParagraphStyle</span>(<span class="tok-prop">align</span>: Align.Justify, <span class="tok-prop">indent</span>: <span class="tok-number">1.5em</span>))
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_8.png" alt="Example 8" width="658" height="133"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_10.png" alt="Example 10" width="658" height="133"></figure>
 <h3 id="greedy-vs-knuthplass-optimal-line-breaking-linebreak">Greedy vs. Knuth–Plass Optimal Line Breaking (<code>LineBreak</code>)<a class="dt-anchor" href="#greedy-vs-knuthplass-optimal-line-breaking-linebreak" aria-label="Link to section">#</a></h3>
 <p><code>\ParagraphStyle(line_break: ...)</code> chooses between two line-breaking algorithms:</p>
 <ul>
@@ -1394,7 +1420,7 @@
     <span class="tok-component">\BreakerColumn</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;LineBreak.Optimal&quot;</span>, <span class="tok-prop">mode</span>: LineBreak.Optimal, <span class="tok-prop">text_body</span>: prose)
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_9.png" alt="Example 9" width="460" height="299"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_11.png" alt="Example 11" width="460" height="299"></figure>
 <h3 id="hyphenation-language--overflow-wrap">Hyphenation, Language &amp; Overflow Wrap<a class="dt-anchor" href="#hyphenation-language--overflow-wrap" aria-label="Link to section">#</a></h3>
 <p>Narrow columns become dramatically cleaner when words can hyphenate cleanly across line endings. Three settings work together:</p>
 <ul>
@@ -1448,7 +1474,7 @@
     <span class="tok-component">\HyphenColumn</span>(<span class="tok-prop">title</span>: <span class="tok-string">&quot;Hyphens.Auto&quot;</span>, <span class="tok-prop">mode</span>: Hyphens.Auto, <span class="tok-prop">body</span>: sample)
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_10.png" alt="Example 10" width="424" height="221"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_12.png" alt="Example 12" width="424" height="221"></figure>
 <h3 id="line-height-letter-spacing--fine-typographic-tuning">Line Height, Letter Spacing &amp; Fine Typographic Tuning<a class="dt-anchor" href="#line-height-letter-spacing--fine-typographic-tuning" aria-label="Link to section">#</a></h3>
 <p>Remember that <strong>line height</strong> and <strong>letter spacing</strong> belong to <strong><code>\Font</code></strong> (since they affect glyph metrics and vertical rhythm), while <strong>word spacing</strong> and Knuth–Plass parameters belong to <strong><code>\ParagraphStyle</code></strong>. Combining tight/airy <code>line_height</code>, tracked-out <code>letter_spacing</code> for uppercase or small-caps kickers, and derived <code>\ParagraphStyle</code> lets you craft crisp editorial hierarchy:</p>
 <div class="dt-code-block">
@@ -1483,7 +1509,7 @@
     }
 }</code></pre>
 </div>
-<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_11.png" alt="Example 11" width="356" height="260"></figure>
+<figure class="dt-figure"><img src="images/text_fonts_and_paragraphs/example_13.png" alt="Example 13" width="356" height="260"></figure>
 <p>For fine book-design control, here is the complete set of <code>\ParagraphStyle</code> parameters:</p>
 <div class="dt-table-wrap"><table>
 <thead>

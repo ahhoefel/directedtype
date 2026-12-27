@@ -15,7 +15,40 @@
   - [Hyphenation, Language & Overflow Wrap](#hyphenation-language--overflow-wrap)
   - [Line Height, Letter Spacing & Fine Typographic Tuning](#line-height-letter-spacing--fine-typographic-tuning)
 
-In [Visual Primitives, Clipping & Scrolling](visual_primitives.html), we explored shapes, lines, images, shadows, and hardware clipping. Typography is where DirectedType goes well beyond conventional UI layout engines: font metrics are live DAG values, text boxes trim optically to real typographic landmarks instead of CSS half-leading boxes, and paragraphs support full Knuth–Plass optimal line breaking with language-aware hyphenation.
+DirectedType aims to make writing text ergonomic while providing exact typographic control. 
+
+The key typographic primitive is `\Text` which displays a paragraph of text. Crucially, it takes an `env font` parameter describing the font to be used. As an environmental variable, it does not need to be passed explicitly to every `\Text` component.
+
+
+```dt
+\env font = \Font(family: "Georgia", size: 12pt, color: #1e293b);
+\Text(x:0, y: 0px) { Hello world! }
+\Text(x:0, y: 18px, width: 5em) { Good-bye cruel world! }
+```
+
+<img src="images/text_fonts_and_paragraphs/example_1.png" alt="Example 1" width="125" height="102">
+
+When we pass `\Text` a width, text is wrapped using a line breaking algorithm like Knuth–Plass.
+
+Custom components naturally accept text in their block. This text is broken into separate `\Text` at TeX-style paragraph breaks (i.e. text separate by two newlines).
+
+```dt
+\env font = \Font(family: "Georgia", size: 12pt, color: #1e293b);
+\Component SimpleComponent() {
+    \Children(
+        x: 0,
+        y: prev ? prev.y + 18px : 0
+    )
+}
+\SimpleComponent{
+    Hello world!
+
+    Good-bye cruel world! 
+}
+```
+
+<img src="images/text_fonts_and_paragraphs/example_2.png" alt="Example 2" width="194" height="66">
+
 
 DirectedType splits typographic control across four cooperating built-in primitives:
 
@@ -81,7 +114,7 @@ Once you set `\env font`, any `\Text` in that lexical scope picks it up automati
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_1.png" alt="Example 1" width="564" height="137">
+<img src="images/text_fonts_and_paragraphs/example_3.png" alt="Example 3" width="564" height="137">
 
 ### Reading Live Font Metrics in the DAG
 
@@ -124,7 +157,7 @@ Because these metrics are ordinary DAG ports, you can size accent bars to `headi
 \Text(x: x1 + 6px, baseline: b + display.descent + 4px,    font: \Font(font: label_font, color: #7c3aed)) { descent (\(display.descent.to_px().to_fixed(1))px) }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_2.png" alt="Example 2" width="523" height="149">
+<img src="images/text_fonts_and_paragraphs/example_4.png" alt="Example 4" width="523" height="149">
 
 ## `\Text` Fundamentals
 
@@ -173,7 +206,7 @@ Supplying `baseline:` instead of `y:` aligns text runs of completely different s
 \Line(x1: 0, y1: base_y, x2: note.right, y2: base_y, thickness: 1px, color: #ef444480)
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_3.png" alt="Example 3" width="280" height="83">
+<img src="images/text_fonts_and_paragraphs/example_5.png" alt="Example 5" width="280" height="83">
 
 ### Unconstrained vs. Width-Constrained Wrapping
 
@@ -213,7 +246,7 @@ When `width` is **omitted**, `\Text` stays on a single line and computes `width`
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_4.png" alt="Example 4" width="236" height="157">
+<img src="images/text_fonts_and_paragraphs/example_6.png" alt="Example 6" width="236" height="157">
 
 ### Content Blocks, Interpolation (`\( ... )`) & Escapes
 
@@ -276,7 +309,7 @@ Instead, write multi-paragraph prose directly inside a vertical container (or us
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_5.png" alt="Example 5" width="296" height="230">
+<img src="images/text_fonts_and_paragraphs/example_7.png" alt="Example 7" width="296" height="230">
 
 ## Optical Vertical Metrics (`\TextBounds`)
 
@@ -330,7 +363,7 @@ You can set `text_bounds:` on an individual `\Text` or scope it for a whole subt
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_6.png" alt="Example 6" width="486" height="104">
+<img src="images/text_fonts_and_paragraphs/example_8.png" alt="Example 8" width="486" height="104">
 
 Look at what that difference does in real UI layout: when both dark cards below apply an identical `1em` padding on all four sides, the default `Capital` / `Baseline` card feels optically balanced on top, bottom, left, and right, whereas `LineHeight` / `LineHeight` adds noticeable extra air at the top and bottom:
 
@@ -366,7 +399,7 @@ Look at what that difference does in real UI layout: when both dark cards below 
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_7.png" alt="Example 7" width="452" height="150">
+<img src="images/text_fonts_and_paragraphs/example_9.png" alt="Example 9" width="452" height="150">
 
 ## `\ParagraphStyle` & Line Breaking
 
@@ -419,7 +452,7 @@ Set **`indent: Distance = 0px`** to indent the first line of a paragraph (tradit
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_8.png" alt="Example 8" width="658" height="133">
+<img src="images/text_fonts_and_paragraphs/example_10.png" alt="Example 10" width="658" height="133">
 
 ### Greedy vs. Knuth–Plass Optimal Line Breaking (`LineBreak`)
 
@@ -463,7 +496,7 @@ Comparing the exact same narrow justified paragraph under `LineBreak.Greedy` (le
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_9.png" alt="Example 9" width="460" height="299">
+<img src="images/text_fonts_and_paragraphs/example_11.png" alt="Example 11" width="460" height="299">
 
 ### Hyphenation, Language & Overflow Wrap
 
@@ -514,7 +547,7 @@ Here is the same narrow justified column with `Hyphens.None` on the left versus 
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_10.png" alt="Example 10" width="424" height="221">
+<img src="images/text_fonts_and_paragraphs/example_12.png" alt="Example 12" width="424" height="221">
 
 ### Line Height, Letter Spacing & Fine Typographic Tuning
 
@@ -552,7 +585,7 @@ Remember that **line height** and **letter spacing** belong to **`\Font`** (sinc
 }
 ```
 
-<img src="images/text_fonts_and_paragraphs/example_11.png" alt="Example 11" width="356" height="260">
+<img src="images/text_fonts_and_paragraphs/example_13.png" alt="Example 13" width="356" height="260">
 
 For fine book-design control, here is the complete set of `\ParagraphStyle` parameters:
 

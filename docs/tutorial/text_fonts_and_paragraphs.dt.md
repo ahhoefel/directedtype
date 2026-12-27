@@ -2,7 +2,36 @@
 
 <!-- toc -->
 
-In [Visual Primitives, Clipping & Scrolling](visual_primitives.html), we explored shapes, lines, images, shadows, and hardware clipping. Typography is where DirectedType goes well beyond conventional UI layout engines: font metrics are live DAG values, text boxes trim optically to real typographic landmarks instead of CSS half-leading boxes, and paragraphs support full Knuth–Plass optimal line breaking with language-aware hyphenation.
+DirectedType aims to make writing text ergonomic while providing exact typographic control. 
+
+The key typographic primitive is `\Text` which displays a paragraph of text. Crucially, it takes an `env font` parameter describing the font to be used. As an environmental variable, it does not need to be passed explicitly to every `\Text` component.
+
+
+```dt render
+\env font = \Font(family: "Georgia", size: 12pt, color: #1e293b);
+\Text(x:0, y: 0px) { Hello world! }
+\Text(x:0, y: 18px, width: 5em) { Good-bye cruel world! }
+```
+
+When we pass `\Text` a width, text is wrapped using a line breaking algorithm like Knuth–Plass.
+
+Custom components naturally accept text in their block. This text is broken into separate `\Text` at TeX-style paragraph breaks (i.e. text separate by two newlines).
+
+```dt render
+\env font = \Font(family: "Georgia", size: 12pt, color: #1e293b);
+\Component SimpleComponent() {
+    \Children(
+        x: 0,
+        y: prev ? prev.y + 18px : 0
+    )
+}
+\SimpleComponent{
+    Hello world!
+
+    Good-bye cruel world! 
+}
+```
+
 
 DirectedType splits typographic control across four cooperating built-in primitives:
 
