@@ -436,13 +436,90 @@ function dispatchPointer(kind, ev, deltaX = 0, deltaY = 0) {
   ensureTimerLoop(res.has_active_timers);
 }
 
+function base64UrlToBytes(b64url) {
+  const b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function bytesToBase64Url(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function encodeCodeHash(source) {
+  const input = encoder.encode(source);
+  const cs = new CompressionStream("deflate-raw");
+  const writer = cs.writable.getWriter();
+  writer.write(input);
+  writer.close();
+  const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  return `#code=${bytesToBase64Url(compressed)}`;
+}
+
+async function decodeCodeHash(hash) {
+  if (!hash || !hash.startsWith("#")) return null;
+  const params = new URLSearchParams(hash.slice(1));
+  const payload = params.get("code");
+  if (!payload) return null;
+  const compressed = base64UrlToBytes(payload);
+  const ds = new DecompressionStream("deflate-raw");
+  const writer = ds.writable.getWriter();
+  writer.write(compressed);
+  writer.close();
+  const raw = await new Response(ds.readable).arrayBuffer();
+  return decoder.decode(raw);
+}
+
+async function fetchSourceUrl(srcParam) {
+  const resolved = new URL(srcParam, window.location.href);
+  if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
+    throw new Error(`Unsupported ?src protocol '${resolved.protocol}' (only http/https allowed).`);
+  }
+  const resp = await fetch(resolved.href);
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch ?src=${srcParam} (HTTP ${resp.status}).`);
+  }
+  return await resp.text();
+}
+
+async function loadInitialSourceFromLocation() {
+  const hashSource = await decodeCodeHash(window.location.hash);
+  if (hashSource !== null) {
+    return hashSource;
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const srcParam = params.get("src");
+  if (srcParam) {
+    return await fetchSourceUrl(srcParam);
+  }
+
+  return null;
+}
+
 function initExamples() {
+  const customOpt = document.createElement("option");
+  customOpt.value = "__custom__";
+  customOpt.textContent = "Custom";
+  customOpt.hidden = true;
+  exampleSelect.appendChild(customOpt);
+
   for (const ex of EXAMPLES) {
     const opt = document.createElement("option");
     opt.value = ex.id;
     opt.textContent = ex.name;
     exampleSelect.appendChild(opt);
   }
+  exampleSelect.value = EXAMPLES[0].id;
   editor.value = EXAMPLES[0].source;
   exampleSelect.addEventListener("change", () => {
     const selected = EXAMPLES.find((e) => e.id === exampleSelect.value);
@@ -455,8 +532,22 @@ function initExamples() {
 
 function initEvents() {
   editor.addEventListener("input", () => {
+    exampleSelect.value = "__custom__";
     clearTimeout(compileDebounce);
     compileDebounce = setTimeout(() => compileSource(false), 60);
+  });
+
+  window.addEventListener("hashchange", async () => {
+    try {
+      const hashSource = await decodeCodeHash(window.location.hash);
+      if (hashSource !== null) {
+        editor.value = hashSource;
+        exampleSelect.value = "__custom__";
+        compileSource(true);
+      }
+    } catch (err) {
+      showDiagnostics(`Failed to decode #code hash: ${err?.message || err}`, []);
+    }
   });
 
   // Allow Tab key indentation in the textarea
@@ -535,6 +626,8 @@ async function loadFont(url, role) {
   registerFontBytes(bytes, role);
 }
 
+window.dtEncodeCodeHash = encodeCodeHash;
+
 async function boot() {
   initExamples();
   initEvents();
@@ -550,11 +643,17 @@ async function boot() {
     const { instance } = await WebAssembly.instantiate(wasmBytes, {});
     wasm = instance.exports;
 
-    await Promise.all([
+    const [initialSource] = await Promise.all([
+      loadInitialSourceFromLocation(),
       loadFont("./fonts/Inter-Variable.ttf", 1),
       loadFont("./fonts/Inter-Italic-Variable.ttf", 0),
       loadFont("./fonts/JetBrainsMono-Variable.ttf", 2),
     ]);
+
+    if (initialSource !== null) {
+      editor.value = initialSource;
+      exampleSelect.value = "__custom__";
+    }
 
     compileSource(true);
   } catch (err) {

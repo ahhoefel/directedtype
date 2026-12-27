@@ -19,9 +19,16 @@ A client-side WebAssembly playground that runs the full DirectedType compiler, D
    ```
 4. Open <http://localhost:8080> in your browser.
 
+## Loading Code via URL
+
+The playground supports loading `.dt` source on startup in the following precedence order:
+
+1. **`#code=<deflate-raw-base64url>`**: Raw-DEFLATE compressed UTF-8 source encoded as unpadded base64url in the URL fragment (never sent to the server; also responds to live `hashchange` updates). In browser DevTools you can generate one via `await dtEncodeCodeHash(source)`.
+2. **`?src=<url>`**: Fetches a `.dt` file from a relative, same-origin, or CORS-enabled `http`/`https` URL (e.g. `?src=/examples/demo.dt` or a `raw.githubusercontent.com` URL).
+
 ## Fonts
 
-Browsers do not expose raw OS font binaries to WebAssembly for privacy/fingerprinting reasons, so `playground/web/fonts/` ships a bundled open-source variable font pair (`Inter` + `JetBrains Mono`) registered into Parley's `FontContext` at boot. You can also load any local `.ttf`/`.otf` file at runtime using the **+ Load Font** button in the top bar.
+Browsers do not expose raw OS font binaries to WebAssembly for privacy/fingerprinting reasons, so `playground/web/fonts/` ships a bundled open-source variable font pair (`Inter` + `JetBrains Mono`) registered into Parley's `FontContext` at boot.
 
 ## Layout & Architecture
 
