@@ -19,6 +19,7 @@ use crate::compiler::layout::{extract_corner_radii, ResolvedLayout, ResolvedNode
 use crate::compiler::text::{create_font_context, font_generation};
 use crate::compiler::value::Value;
 use crate::render::color::{parse_color_rgba8, Rgba8};
+use crate::selection::{ShapedTextCache, ShapedTextEntry};
 
 const PATH_TOLERANCE: f64 = 0.1;
 
@@ -52,6 +53,7 @@ pub struct CpuRenderer {
     font_gen: u64,
     layout_cx: LayoutContext<[u8; 4]>,
     resources: Resources,
+    shaped_texts: ShapedTextCache,
 }
 
 impl Default for CpuRenderer {
@@ -68,7 +70,13 @@ impl CpuRenderer {
             font_gen: font_generation(),
             layout_cx: LayoutContext::new(),
             resources: Resources::new(),
+            shaped_texts: ShapedTextCache::new(),
         }
+    }
+
+    /// Returns the shaped Parley text layouts captured during the most recent render pass.
+    pub fn shaped_texts(&self) -> &ShapedTextCache {
+        &self.shaped_texts
     }
 
     /// Synchronizes this renderer's `FontContext` if new fonts were registered globally.
@@ -89,6 +97,7 @@ impl CpuRenderer {
         options: &CpuRenderOptions,
     ) -> Pixmap {
         self.sync_fonts();
+        self.shaped_texts.clear();
 
         let safe_w = width.max(1);
         let safe_h = height.max(1);
@@ -564,121 +573,144 @@ impl CpuRenderer {
             }
         }
 
-        // Draw lines & glyphs
-        let all_lines: Vec<_> = layout_text.lines().collect();
-        let total_lines = all_lines.len();
-        for (line_idx, line) in all_lines.into_iter().enumerate() {
-            let (line_space_extra, line_space_limit) =
-                crate::compiler::text::compute_manual_justify_line_spaces(
-                    &line,
-                    line_idx,
-                    total_lines,
-                    text,
-                    align_str,
-                    node.rect.width,
-                );
+        // Draw lines & glyphs while capturing per-line manual-justify metadata for selection
+        let mut line_justify = Vec::new();
+        {
+            let all_lines: Vec<_> = layout_text.lines().collect();
+            let total_lines = all_lines.len();
+            line_justify.reserve(total_lines);
+            for (line_idx, line) in all_lines.into_iter().enumerate() {
+                let (line_space_extra, line_space_limit) =
+                    crate::compiler::text::compute_manual_justify_line_spaces(
+                        &line,
+                        line_idx,
+                        total_lines,
+                        text,
+                        align_str,
+                        node.rect.width,
+                    );
+                line_justify.push((line_space_extra, line_space_limit));
 
-            let mut spaces_applied = 0usize;
-            let mut line_extra_x = 0.0f32;
-            let mut run_cursor: Option<(usize, usize)> = None;
+                let mut spaces_applied = 0usize;
+                let mut line_extra_x = 0.0f32;
+                let mut run_cursor: Option<(usize, usize)> = None;
 
-            for item in line.items() {
-                if let PositionedLayoutItem::GlyphRun(glyph_run) = item {
-                    let run = glyph_run.run();
-                    let glyph_count = glyph_run.glyphs().count();
-                    let start_idx = match run_cursor {
-                        Some((ri, idx)) if ri == run.index() => idx,
-                        _ => 0,
-                    };
-                    let cluster_ranges: Vec<std::ops::Range<usize>> = run
-                        .visual_clusters()
-                        .flat_map(|c| {
-                            let r = c.text_range();
-                            c.glyphs().map(move |_| r.clone())
-                        })
-                        .skip(start_idx)
-                        .take(glyph_count)
-                        .collect();
-                    run_cursor = Some((run.index(), start_idx + cluster_ranges.len()));
-
-                    let run_range = run.text_range();
-                    let y_shift = spans_slice
-                        .iter()
-                        .find(|s| {
-                            !s.range.is_empty()
-                                && s.range.start <= run_range.start
-                                && run_range.end <= s.range.end
-                        })
-                        .map(|s| s.style.baseline_shift as f32)
-                        .unwrap_or(0.0);
-
-                    let font = run.font();
-                    let brush_u8 = glyph_run.style().brush;
-                    let run_color =
-                        Color::from_rgba8(brush_u8[0], brush_u8[1], brush_u8[2], brush_u8[3]);
-
-                    let mut positioned_vec: Vec<(Glyph, f32)> = Vec::with_capacity(glyph_count);
-                    for (idx_g, g) in glyph_run.positioned_glyphs().enumerate() {
-                        let gx = g.x + line_extra_x;
-                        let is_internal_space = spaces_applied < line_space_limit
-                            && cluster_ranges
-                                .get(idx_g)
-                                .and_then(|cr| text.get(cr.clone()))
-                                .is_some_and(|s| {
-                                    !s.is_empty()
-                                        && s.chars().all(|ch| ch == ' ' || ch == '\u{00A0}')
-                                });
-                        let eff_adv = if is_internal_space {
-                            spaces_applied += 1;
-                            line_extra_x += line_space_extra;
-                            g.advance + line_space_extra
-                        } else {
-                            g.advance
+                for item in line.items() {
+                    if let PositionedLayoutItem::GlyphRun(glyph_run) = item {
+                        let run = glyph_run.run();
+                        let glyph_count = glyph_run.glyphs().count();
+                        let start_idx = match run_cursor {
+                            Some((ri, idx)) if ri == run.index() => idx,
+                            _ => 0,
                         };
-                        positioned_vec.push((
-                            Glyph {
-                                id: g.id,
-                                x: gx,
-                                y: g.y + y_shift,
-                            },
-                            eff_adv,
-                        ));
-                    }
+                        let cluster_ranges: Vec<std::ops::Range<usize>> = run
+                            .visual_clusters()
+                            .flat_map(|c| {
+                                let r = c.text_range();
+                                c.glyphs().map(move |_| r.clone())
+                            })
+                            .skip(start_idx)
+                            .take(glyph_count)
+                            .collect();
+                        run_cursor = Some((run.index(), start_idx + cluster_ranges.len()));
 
-                    ctx.set_paint(run_color);
-                    let _ = ctx
-                        .glyph_run(&mut self.resources, font)
-                        .font_size(run.font_size())
-                        .normalized_coords(run.normalized_coords())
-                        .fill_glyphs(positioned_vec.iter().map(|(vg, _)| *vg));
+                        let run_range = run.text_range();
+                        let y_shift = spans_slice
+                            .iter()
+                            .find(|s| {
+                                !s.range.is_empty()
+                                    && s.range.start <= run_range.start
+                                    && run_range.end <= s.range.end
+                            })
+                            .map(|s| s.style.baseline_shift as f32)
+                            .unwrap_or(0.0);
 
-                    if glyph_run.style().underline.is_some() {
-                        let mut min_gx = f32::MAX;
-                        let mut max_gx = f32::MIN;
-                        let mut gy = 0.0f32;
-                        for &(vg, adv) in &positioned_vec {
-                            if vg.x < min_gx {
-                                min_gx = vg.x;
-                            }
-                            let end_x = vg.x + adv;
-                            if end_x > max_gx {
-                                max_gx = end_x;
-                            }
-                            gy = vg.y;
+                        let font = run.font();
+                        let brush_u8 = glyph_run.style().brush;
+                        let run_color =
+                            Color::from_rgba8(brush_u8[0], brush_u8[1], brush_u8[2], brush_u8[3]);
+
+                        let mut positioned_vec: Vec<(Glyph, f32)> = Vec::with_capacity(glyph_count);
+                        for (idx_g, g) in glyph_run.positioned_glyphs().enumerate() {
+                            let gx = g.x + line_extra_x;
+                            let is_internal_space = spaces_applied < line_space_limit
+                                && cluster_ranges
+                                    .get(idx_g)
+                                    .and_then(|cr| text.get(cr.clone()))
+                                    .is_some_and(|s| {
+                                        !s.is_empty()
+                                            && s.chars().all(|ch| ch == ' ' || ch == '\u{00A0}')
+                                    });
+                            let eff_adv = if is_internal_space {
+                                spaces_applied += 1;
+                                line_extra_x += line_space_extra;
+                                g.advance + line_space_extra
+                            } else {
+                                g.advance
+                            };
+                            positioned_vec.push((
+                                Glyph {
+                                    id: g.id,
+                                    x: gx,
+                                    y: g.y + y_shift,
+                                },
+                                eff_adv,
+                            ));
                         }
-                        if min_gx < max_gx {
-                            let underline_rect = Rect::new(
-                                min_gx as f64,
-                                gy as f64 + 2.0,
-                                max_gx as f64,
-                                gy as f64 + 3.2,
-                            );
-                            ctx.fill_rect(&underline_rect);
+
+                        ctx.set_paint(run_color);
+                        let _ = ctx
+                            .glyph_run(&mut self.resources, font)
+                            .font_size(run.font_size())
+                            .normalized_coords(run.normalized_coords())
+                            .fill_glyphs(positioned_vec.iter().map(|(vg, _)| *vg));
+
+                        if glyph_run.style().underline.is_some() {
+                            let mut min_gx = f32::MAX;
+                            let mut max_gx = f32::MIN;
+                            let mut gy = 0.0f32;
+                            for &(vg, adv) in &positioned_vec {
+                                if vg.x < min_gx {
+                                    min_gx = vg.x;
+                                }
+                                let end_x = vg.x + adv;
+                                if end_x > max_gx {
+                                    max_gx = end_x;
+                                }
+                                gy = vg.y;
+                            }
+                            if min_gx < max_gx {
+                                let underline_rect = Rect::new(
+                                    min_gx as f64,
+                                    gy as f64 + 2.0,
+                                    max_gx as f64,
+                                    gy as f64 + 3.2,
+                                );
+                                ctx.fill_rect(&underline_rect);
+                            }
                         }
                     }
                 }
             }
         }
+
+        let shaped_text = text.to_string();
+        let selectable = node
+            .properties
+            .get("selectable")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        self.shaped_texts.insert(ShapedTextEntry {
+            node_id: node.id,
+            layout: layout_text,
+            shaped_text,
+            prepared: prep,
+            rect: node.rect,
+            y_offset,
+            clip: node.clip,
+            line_justify,
+            selectable,
+        });
 
         if pushed_opacity {
             ctx.pop_layer();

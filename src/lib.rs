@@ -15,6 +15,7 @@ pub mod parser;
 #[cfg(feature = "pdf")]
 pub mod pdf;
 pub mod render;
+pub mod selection;
 pub mod span;
 pub mod symbol;
 pub mod token;
@@ -39,6 +40,7 @@ pub use inspector::{
     InspectTargetInfo, InspectorState,
 };
 pub use interaction::{Event, EventKind, HitTestResult, Modifiers, MouseButton, Point};
+pub use selection::{SelectionRect, ShapedTextCache, ShapedTextEntry, TextHit};
 pub use parser::parse_document as parse;
 
 pub mod prelude {
