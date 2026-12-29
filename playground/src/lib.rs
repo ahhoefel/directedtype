@@ -11,6 +11,8 @@ use directedtype::interaction::{Event, EventKind, Modifiers, MouseButton, Point}
 use directedtype::parser::parse_document;
 use directedtype::render::color::Rgba8;
 use directedtype::render::cpu::{CpuRenderOptions, CpuRenderer};
+use directedtype::selection::SelectionRect;
+use parley::editing::Selection;
 use parley::fontique::GenericFamily;
 use serde::Serialize;
 
@@ -49,11 +51,13 @@ struct CompileResponse {
     max_scroll_x: f64,
     max_scroll_y: f64,
     has_active_timers: bool,
+    selection_rects: Vec<SelectionRect>,
 }
 
 #[derive(Serialize)]
 struct InteractionResponse {
     dirty: bool,
+    selection_changed: bool,
     cursor: &'static str,
     has_active_timers: bool,
     content_width: f64,
@@ -63,6 +67,7 @@ struct InteractionResponse {
     max_scroll_x: f64,
     max_scroll_y: f64,
     open_url: Option<String>,
+    selection_rects: Vec<SelectionRect>,
 }
 
 #[derive(Serialize)]
@@ -73,6 +78,7 @@ struct TickResponse {
     scroll_y: f64,
     max_scroll_x: f64,
     max_scroll_y: f64,
+    selection_rects: Vec<SelectionRect>,
 }
 
 pub struct PlaygroundSession {
@@ -87,6 +93,8 @@ pub struct PlaygroundSession {
     hovered_path: Vec<NodeId>,
     pressed_node: Option<(NodeId, MouseButton)>,
     captured_node: Option<NodeId>,
+    active_selection: Option<(NodeId, Selection)>,
+    is_selecting_text: bool,
     last_result: Vec<u8>,
     pixel_buf: Vec<u8>,
 }
@@ -111,6 +119,8 @@ impl PlaygroundSession {
             hovered_path: Vec::new(),
             pressed_node: None,
             captured_node: None,
+            active_selection: None,
+            is_selecting_text: false,
             last_result: Vec::new(),
             pixel_buf: Vec::new(),
         }
@@ -141,6 +151,8 @@ impl PlaygroundSession {
         self.hovered_path.clear();
         self.pressed_node = None;
         self.captured_node = None;
+        self.active_selection = None;
+        self.is_selecting_text = false;
 
         let resp = match parse_document(source) {
             Err(err) => {
@@ -156,6 +168,7 @@ impl PlaygroundSession {
                     max_scroll_x: 0.0,
                     max_scroll_y: 0.0,
                     has_active_timers: false,
+                    selection_rects: Vec::new(),
                 }
             }
             Ok(doc) => match CompiledDocument::compile_with_registry(
@@ -179,6 +192,7 @@ impl PlaygroundSession {
                         max_scroll_x: 0.0,
                         max_scroll_y: 0.0,
                         has_active_timers: false,
+                        selection_rects: Vec::new(),
                     }
                 }
                 Ok(compiled) => {
@@ -202,6 +216,7 @@ impl PlaygroundSession {
                         max_scroll_x: max_sx,
                         max_scroll_y: max_sy,
                         has_active_timers: compiled_ref.has_active_timers(),
+                        selection_rects: Vec::new(),
                     }
                 }
             },
@@ -232,6 +247,7 @@ impl PlaygroundSession {
                             .compiled
                             .as_ref()
                             .is_some_and(|c| c.has_active_timers()),
+                        selection_rects: self.current_selection_rects(),
                     }
                 }
                 Err(err) => CompileResponse {
@@ -245,6 +261,7 @@ impl PlaygroundSession {
                     max_scroll_x: 0.0,
                     max_scroll_y: 0.0,
                     has_active_timers: false,
+                    selection_rects: Vec::new(),
                 },
             }
         } else {
@@ -259,6 +276,7 @@ impl PlaygroundSession {
                 max_scroll_x: 0.0,
                 max_scroll_y: 0.0,
                 has_active_timers: false,
+                selection_rects: Vec::new(),
             }
         };
         serde_json::to_string(&resp).unwrap_or_else(|_| "{\"ok\":false}".into())
@@ -284,6 +302,7 @@ impl PlaygroundSession {
             scroll_y: self.scroll_y,
             max_scroll_x: max_sx,
             max_scroll_y: max_sy,
+            selection_rects: self.current_selection_rects(),
         })
         .unwrap()
     }
@@ -334,6 +353,7 @@ impl PlaygroundSession {
         if self.compiled.is_none() {
             return serde_json::to_string(&InteractionResponse {
                 dirty: false,
+                selection_changed: false,
                 cursor: "default",
                 has_active_timers: false,
                 content_width: self.window_width,
@@ -343,6 +363,7 @@ impl PlaygroundSession {
                 max_scroll_x: 0.0,
                 max_scroll_y: 0.0,
                 open_url: None,
+                selection_rects: Vec::new(),
             })
             .unwrap();
         }
@@ -356,6 +377,7 @@ impl PlaygroundSession {
         let modifiers = decode_modifiers(mods_bits);
 
         let mut dirty = false;
+        let mut selection_changed = false;
         let mut open_url: Option<String> = None;
 
         // Canvas leave: fire PointerLeave on all currently hovered nodes
@@ -376,7 +398,7 @@ impl PlaygroundSession {
                     open_url = url;
                 }
             }
-            return self.make_interaction_response(dirty, "default", open_url);
+            return self.make_interaction_response(dirty, false, "default", open_url);
         }
 
         let hit = self.compiled.as_ref().unwrap().layout().hit_test(doc_pt);
@@ -384,6 +406,21 @@ impl PlaygroundSession {
         match kind {
             // PointerMove
             0 => {
+                if self.is_selecting_text {
+                    if let Some((sel_node_id, sel)) = self.active_selection {
+                        if let (Some(compiled), Some(entry)) = (
+                            self.compiled.as_ref(),
+                            self.renderer.shaped_texts().get(sel_node_id),
+                        ) {
+                            let (lx, ly) = entry.doc_point_to_local(doc_pt, compiled.layout());
+                            let next_sel = entry.extend_selection_to_point_local(sel, lx, ly);
+                            self.active_selection = Some((sel_node_id, next_sel));
+                            selection_changed = true;
+                        }
+                    }
+                    return self.make_interaction_response(false, selection_changed, "text", None);
+                }
+
                 if let Some(cap_id) = self.captured_node {
                     if let Some((local_pt, bubble)) = self.node_local_and_bubble(cap_id, doc_pt) {
                         let mut ev = Event::new(
@@ -483,6 +520,11 @@ impl PlaygroundSession {
                     }
                 }
 
+                let interactive_hit = hit.as_ref().is_some_and(|h| {
+                    let compiled = self.compiled.as_ref().unwrap();
+                    has_interactive_pointer_handler(compiled, &h.bubble_path)
+                });
+
                 if let Some(ref h) = hit {
                     self.pressed_node = Some((h.target, button));
                     let mut ev = Event::new(
@@ -501,10 +543,46 @@ impl PlaygroundSession {
                 } else {
                     self.pressed_node = None;
                 }
+
+                // Begin single-node text selection on left press when no interactive control owns the hit
+                if button == MouseButton::Left {
+                    let consumed_by_control =
+                        interactive_hit || self.captured_node.is_some() || dirty;
+                    if !consumed_by_control {
+                        let text_hit = self.compiled.as_ref().and_then(|c| {
+                            self.renderer.shaped_texts().hit_test_text(doc_pt, c.layout())
+                        });
+                        if let Some(th) = text_hit {
+                            let had_prev = self.active_selection.is_some();
+                            self.active_selection = Some((th.node_id, Selection::from(th.cursor)));
+                            self.is_selecting_text = true;
+                            self.pressed_node = None;
+                            selection_changed = had_prev;
+                        } else if self.active_selection.take().is_some() {
+                            self.is_selecting_text = false;
+                            selection_changed = true;
+                        }
+                    } else if self.active_selection.take().is_some() {
+                        self.is_selecting_text = false;
+                        selection_changed = true;
+                    }
+                }
             }
 
             // PointerUp (also synthesizes Click matching viewer.rs semantics)
             2 => {
+                if self.is_selecting_text {
+                    self.is_selecting_text = false;
+                    if let Some((_, sel)) = self.active_selection {
+                        if sel.is_collapsed() {
+                            self.active_selection = None;
+                            selection_changed = true;
+                        }
+                    }
+                    let cursor = self.resolve_hover_cursor(doc_pt, hit.as_ref());
+                    return self.make_interaction_response(false, selection_changed, cursor, None);
+                }
+
                 if let Some(cap_id) = self.captured_node.take() {
                     self.pressed_node = None;
                     if let Some((local_pt, bubble)) = self.node_local_and_bubble(cap_id, doc_pt) {
@@ -616,6 +694,9 @@ impl PlaygroundSession {
                         dirty = true;
                     }
                 }
+                if dirty && self.active_selection.is_some() {
+                    selection_changed = true;
+                }
             }
 
             _ => {}
@@ -630,12 +711,10 @@ impl PlaygroundSession {
             let bubble = compiled.layout().bubble_path_for_node(cap_id);
             resolve_cursor(compiled, &bubble)
         } else {
-            hit.as_ref()
-                .map(|h| resolve_cursor(self.compiled.as_ref().unwrap(), &h.bubble_path))
-                .unwrap_or("default")
+            self.resolve_hover_cursor(doc_pt, hit.as_ref())
         };
 
-        self.make_interaction_response(dirty, cursor, open_url)
+        self.make_interaction_response(dirty, selection_changed, cursor, open_url)
     }
 
     /// Handles keyboard navigation & activation when the preview canvas has focus.
@@ -655,11 +734,12 @@ impl PlaygroundSession {
     /// - `11` = ArrowLeft
     pub fn key_event(&mut self, key_code: u32, mods_bits: u32) -> String {
         if self.compiled.is_none() {
-            return self.make_interaction_response(false, "default", None);
+            return self.make_interaction_response(false, false, "default", None);
         }
 
         let modifiers = decode_modifiers(mods_bits);
         let mut dirty = false;
+        let mut selection_changed = false;
         let mut open_url: Option<String> = None;
 
         match key_code {
@@ -742,6 +822,10 @@ impl PlaygroundSession {
                 dirty |= (self.scroll_y - old_y).abs() > 0.001;
             }
             9 => {
+                if self.active_selection.take().is_some() {
+                    self.is_selecting_text = false;
+                    selection_changed = true;
+                }
                 if let Some(compiled) = self.compiled.as_mut() {
                     if let Ok(changed) = compiled.set_focused_node(None) {
                         if !changed.is_empty() {
@@ -757,9 +841,12 @@ impl PlaygroundSession {
 
         if dirty {
             self.clamp_and_sync_scroll();
+            if self.active_selection.is_some() {
+                selection_changed = true;
+            }
         }
 
-        self.make_interaction_response(dirty, "default", open_url)
+        self.make_interaction_response(dirty, selection_changed, "default", open_url)
     }
 
     pub fn tick(&mut self, dt_micros: f64) -> String {
@@ -771,6 +858,7 @@ impl PlaygroundSession {
                 scroll_y: 0.0,
                 max_scroll_x: 0.0,
                 max_scroll_y: 0.0,
+                selection_rects: Vec::new(),
             })
             .unwrap();
         };
@@ -797,8 +885,34 @@ impl PlaygroundSession {
             scroll_y: self.scroll_y,
             max_scroll_x: max_sx,
             max_scroll_y: max_sy,
+            selection_rects: self.current_selection_rects(),
         })
         .unwrap()
+    }
+
+    /// Returns the currently selected clean UTF-8 text (empty string if nothing is selected).
+    pub fn selected_text(&self) -> String {
+        let Some((node_id, sel)) = self.active_selection else {
+            return String::new();
+        };
+        self.renderer
+            .shaped_texts()
+            .selected_text_for_node(node_id, sel)
+    }
+
+    /// Returns active selection highlight rectangles projected into logical viewport coordinates.
+    pub fn current_selection_rects(&self) -> Vec<SelectionRect> {
+        let (Some((node_id, sel)), Some(compiled)) =
+            (self.active_selection, self.compiled.as_ref())
+        else {
+            return Vec::new();
+        };
+        self.renderer
+            .shaped_texts()
+            .selection_rects_for_node(node_id, sel, compiled.layout())
+            .into_iter()
+            .map(|r| r.translate(-self.scroll_x, -self.scroll_y))
+            .collect()
     }
 
     // -------------------------------------------------------------------------
@@ -1135,15 +1249,42 @@ impl PlaygroundSession {
         Some(ids[idx])
     }
 
+    fn resolve_hover_cursor(
+        &self,
+        doc_pt: Point,
+        hit: Option<&directedtype::interaction::HitTestResult>,
+    ) -> &'static str {
+        let Some(compiled) = self.compiled.as_ref() else {
+            return "default";
+        };
+        if let Some(h) = hit {
+            let c = resolve_cursor(compiled, &h.bubble_path);
+            if c != "default" {
+                return c;
+            }
+        }
+        if self
+            .renderer
+            .shaped_texts()
+            .hit_test_text(doc_pt, compiled.layout())
+            .is_some()
+        {
+            return "text";
+        }
+        "default"
+    }
+
     fn make_interaction_response(
         &self,
         dirty: bool,
+        selection_changed: bool,
         cursor: &'static str,
         open_url: Option<String>,
     ) -> String {
         let (cw, ch, max_sx, max_sy) = self.scroll_bounds();
         serde_json::to_string(&InteractionResponse {
             dirty,
+            selection_changed,
             cursor,
             has_active_timers: self
                 .compiled
@@ -1156,6 +1297,7 @@ impl PlaygroundSession {
             max_scroll_x: max_sx,
             max_scroll_y: max_sy,
             open_url,
+            selection_rects: self.current_selection_rects(),
         })
         .unwrap()
     }
@@ -1188,6 +1330,20 @@ fn content_bounds(compiled: &CompiledDocument) -> (f64, f64) {
         }
     }
     (max_w, max_h)
+}
+
+fn has_interactive_pointer_handler(compiled: &CompiledDocument, bubble_path: &[NodeId]) -> bool {
+    let layout = compiled.layout();
+    for &id in bubble_path {
+        if let Some(node) = layout.get_node(id) {
+            if node.event_handlers.contains_key("on_click")
+                || node.event_handlers.contains_key("on_pointer_down")
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn resolve_cursor(compiled: &CompiledDocument, bubble_path: &[NodeId]) -> &'static str {
@@ -1331,6 +1487,21 @@ pub extern "C" fn pg_tick(dt_micros: f64) -> u32 {
 }
 
 #[no_mangle]
+pub extern "C" fn pg_selected_text() -> u32 {
+    let text = SESSION.with(|s| s.borrow().selected_text());
+    store_result(text)
+}
+
+#[no_mangle]
+pub extern "C" fn pg_selection_rects() -> u32 {
+    let json = SESSION.with(|s| {
+        serde_json::to_string(&s.borrow().current_selection_rects())
+            .unwrap_or_else(|_| "[]".into())
+    });
+    store_result(json)
+}
+
+#[no_mangle]
 pub extern "C" fn pg_result_ptr() -> *const u8 {
     SESSION.with(|s| s.borrow().last_result.as_ptr())
 }
@@ -1470,6 +1641,102 @@ mod tests {
         assert!(
             enter_json.contains("\"has_active_timers\":true"),
             "Enter should toggle focused Switch: {enter_json}"
+        );
+    }
+
+    #[test]
+    fn test_single_node_drag_selection_and_ibeam_without_vello_redraw() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"
+            \Text(x: 20px, y: 20px, font: \Font(size: 18px)) {
+                Hello DirectedType
+            }
+        "#;
+        let compile_json = session.compile(src, 400.0, 120.0);
+        assert!(compile_json.contains("\"ok\":true"), "{compile_json}");
+        let _ = session.render(400, 120, 1.0);
+
+        // Hover over selectable text -> I-beam cursor, zero vello_cpu redraw
+        let hover_json = session.pointer_event(0, 40.0, 28.0, 0, 0, 0.0, 0.0);
+        assert!(
+            hover_json.contains("\"cursor\":\"text\""),
+            "expected text cursor over plain Text: {hover_json}"
+        );
+        assert!(
+            hover_json.contains("\"dirty\":false"),
+            "hovering plain Text should not trigger vello redraw: {hover_json}"
+        );
+
+        // Drag from left to right across the text -> selection rects populated, dirty stays false
+        let down_json = session.pointer_event(1, 21.0, 28.0, 0, 0, 0.0, 0.0);
+        assert!(down_json.contains("\"dirty\":false"), "{down_json}");
+
+        let drag_json = session.pointer_event(0, 120.0, 28.0, 0, 0, 0.0, 0.0);
+        assert!(
+            drag_json.contains("\"dirty\":false"),
+            "dragging text selection must NOT trigger vello_cpu redraw: {drag_json}"
+        );
+        assert!(
+            drag_json.contains("\"selection_changed\":true"),
+            "dragging should mark selection_changed: {drag_json}"
+        );
+        assert!(
+            !session.current_selection_rects().is_empty(),
+            "expected non-empty selection rects during drag"
+        );
+
+        let up_json = session.pointer_event(2, 120.0, 28.0, 0, 0, 0.0, 0.0);
+        assert!(up_json.contains("\"dirty\":false"), "{up_json}");
+
+        let copied = session.selected_text();
+        assert!(
+            copied.starts_with("Hello") && copied.len() >= 5,
+            "expected dragged selection starting with 'Hello', got {copied:?}"
+        );
+
+        // Escape clears the selection without triggering a vello_cpu redraw
+        let esc_json = session.key_event(9, 0);
+        assert!(esc_json.contains("\"dirty\":false"), "{esc_json}");
+        assert!(esc_json.contains("\"selection_changed\":true"), "{esc_json}");
+        assert!(session.current_selection_rects().is_empty());
+        assert!(session.selected_text().is_empty());
+
+        // Drag again then click empty background to clear
+        let _ = session.pointer_event(1, 21.0, 28.0, 0, 0, 0.0, 0.0);
+        let _ = session.pointer_event(0, 100.0, 28.0, 0, 0, 0.0, 0.0);
+        let _ = session.pointer_event(2, 100.0, 28.0, 0, 0, 0.0, 0.0);
+        assert!(!session.current_selection_rects().is_empty());
+
+        let clear_json = session.pointer_event(1, 380.0, 100.0, 0, 0, 0.0, 0.0);
+        assert!(clear_json.contains("\"selection_changed\":true"), "{clear_json}");
+        assert!(session.current_selection_rects().is_empty());
+    }
+
+    #[test]
+    fn test_button_click_does_not_select_label_text() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"
+            \use { Button, ButtonVariant } from material:Button
+            \Button("b"; x: 20px, y: 20px, variant: ButtonVariant.Contained) { Click Me }
+        "#;
+        let compile_json = session.compile(src, 300.0, 120.0);
+        assert!(compile_json.contains("\"ok\":true"), "{compile_json}");
+        let _ = session.render(300, 120, 1.0);
+
+        // Hover over button should show pointer cursor (not text I-beam)
+        let hover_json = session.pointer_event(0, 55.0, 38.0, 0, 0, 0.0, 0.0);
+        assert!(
+            hover_json.contains("\"cursor\":\"pointer\""),
+            "expected pointer cursor over Button: {hover_json}"
+        );
+
+        // Dragging over a button must not start text selection on its label
+        let _ = session.pointer_event(1, 35.0, 38.0, 0, 0, 0.0, 0.0);
+        let _ = session.pointer_event(0, 85.0, 38.0, 0, 0, 0.0, 0.0);
+        let _ = session.pointer_event(2, 85.0, 38.0, 0, 0, 0.0, 0.0);
+        assert!(
+            session.current_selection_rects().is_empty(),
+            "Button interaction should not create a text selection"
         );
     }
 }

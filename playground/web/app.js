@@ -462,6 +462,7 @@ const SB_HIT_PAD = 6;
 const SB_MIN_THUMB = 28;
 let hoveredScrollbar = null; // "v" | "h" | null
 let scrollbarDrag = null; // { axis: "v" | "h", grabOffset: number } | null
+let selectionRects = [];
 
 // File store state
 let files = [];
@@ -998,6 +999,7 @@ function syncScrollMetrics(res) {
   if (typeof res.scroll_y === "number") scrollY = res.scroll_y;
   if (typeof res.max_scroll_x === "number") maxScrollX = res.max_scroll_x;
   if (typeof res.max_scroll_y === "number") maxScrollY = res.max_scroll_y;
+  if (Array.isArray(res.selection_rects)) selectionRects = res.selection_rects;
 }
 
 function getViewportScrollbarRects() {
@@ -1096,9 +1098,19 @@ function renderOverlay() {
   overlayCtx.clearRect(0, 0, physW, physH);
 
   const { v, h } = getViewportScrollbarRects();
-  if (!v && !h) return;
+  if (selectionRects.length === 0 && !v && !h) return;
 
   overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (selectionRects.length > 0) {
+    overlayCtx.fillStyle = "rgba(59, 130, 246, 0.28)";
+    for (const r of selectionRects) {
+      if (r.width > 0 && r.height > 0) {
+        overlayCtx.fillRect(r.x, r.y, r.width, r.height);
+      }
+    }
+  }
+
   if (v) {
     const active = scrollbarDrag?.axis === "v" || hoveredScrollbar === "v";
     overlayCtx.fillStyle = active ? "rgba(15, 23, 42, 0.45)" : "rgba(15, 23, 42, 0.24)";
@@ -1189,6 +1201,11 @@ function handleResize() {
   if (res.ok) {
     syncScrollMetrics(res);
     renderFrame();
+    if (selectionRects.length > 0 && wasm.pg_selection_rects) {
+      wasm.pg_selection_rects();
+      selectionRects = readResultJson();
+      renderOverlay();
+    }
     ensureTimerLoop(res.has_active_timers);
   }
 }
@@ -1212,6 +1229,8 @@ function applyInteractionResponse(res, updateCursor = true) {
   }
   if (res.dirty) {
     renderFrame();
+  } else if (res.selection_changed) {
+    renderOverlay();
   }
   ensureTimerLoop(res.has_active_timers);
 }
