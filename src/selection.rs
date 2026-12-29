@@ -86,6 +86,30 @@ impl From<TextHit> for TextPosition {
     }
 }
 
+/// Click-count selection granularity for pointer-down gestures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClickGranularity {
+    /// Single click: collapsed caret at clicked cluster.
+    Character,
+    /// Double click: word containing the clicked point.
+    Word,
+    /// Triple click: entire `\Text` paragraph block.
+    Paragraph,
+}
+
+/// Directional keyboard movement for extending an active `DocumentSelection` (`Shift+Arrow`, etc.).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectionMove {
+    Left,
+    Right,
+    WordLeft,
+    WordRight,
+    Up,
+    Down,
+    LineStart,
+    LineEnd,
+}
+
 /// A document-wide text selection spanning one or more selectable `\Text` nodes
 /// in canonical reading order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -883,6 +907,137 @@ impl ShapedTextCache {
         ))
     }
 
+    /// Creates a `DocumentSelection` from a pointer click at `doc_point` using the requested
+    /// click granularity (character caret, word, or whole `\Text` paragraph).
+    pub fn selection_from_click(
+        &self,
+        doc_point: Point,
+        granularity: ClickGranularity,
+        layout: &ResolvedLayout,
+    ) -> Option<DocumentSelection> {
+        let hit = self.hit_test_text(doc_point, layout)?;
+        let entry = self.entries.get(&hit.node_id)?;
+        match granularity {
+            ClickGranularity::Character => Some(DocumentSelection::collapsed(hit.into())),
+            ClickGranularity::Word => {
+                let (lx, ly) = entry.doc_point_to_local(doc_point, layout);
+                let word_sel = entry.word_selection_from_point_local(lx, ly);
+                Some(DocumentSelection::from_node_selection(hit.node_id, word_sel))
+            }
+            ClickGranularity::Paragraph => {
+                Some(DocumentSelection::from_node_selection(hit.node_id, entry.select_all()))
+            }
+        }
+    }
+
+    /// Extends an active `DocumentSelection` using keyboard navigation (`Shift+Arrow`,
+    /// `Option/Ctrl+Shift+Arrow`, `Shift+Home/End`), seamlessly crossing `\Text` node
+    /// boundaries in canonical reading order.
+    pub fn extend_selection_by_key(
+        &self,
+        current: DocumentSelection,
+        movement: SelectionMove,
+        layout: &ResolvedLayout,
+    ) -> DocumentSelection {
+        let order = self.selectable_reading_order();
+        let Some(focus_idx) = order.iter().position(|&id| id == current.focus.node_id) else {
+            return current;
+        };
+        let Some(entry) = self.entries.get(&current.focus.node_id) else {
+            return current;
+        };
+
+        let line_count = entry.layout.len();
+        let cur_line = cursor_line_index(&entry.layout, current.focus.cursor);
+        let focus_doc_x = entry
+            .caret_rect(current.focus.cursor, 1.0, layout)
+            .map(|r| r.x)
+            .unwrap_or(entry.rect.x);
+
+        // Vertical cross-node transitions when already on the first or last visual line
+        if matches!(movement, SelectionMove::Up) && cur_line == Some(0) && focus_idx > 0 {
+            let prev_id = order[focus_idx - 1];
+            if let Some(prev) = self.entries.get(&prev_id) {
+                let prev_cursor = prev_or_next_line_cursor_at_x(prev, focus_doc_x, true, layout);
+                return DocumentSelection::new(
+                    current.anchor,
+                    TextPosition::new(prev_id, prev_cursor),
+                );
+            }
+        }
+        if matches!(movement, SelectionMove::Down)
+            && cur_line.is_some_and(|li| li + 1 >= line_count)
+            && focus_idx + 1 < order.len()
+        {
+            let next_id = order[focus_idx + 1];
+            if let Some(next) = self.entries.get(&next_id) {
+                let next_cursor = prev_or_next_line_cursor_at_x(next, focus_doc_x, false, layout);
+                return DocumentSelection::new(
+                    current.anchor,
+                    TextPosition::new(next_id, next_cursor),
+                );
+            }
+        }
+
+        // Intra-node Parley selection movement
+        let base_sel = Selection::from(current.focus.cursor);
+        let moved_sel = match movement {
+            SelectionMove::Left => base_sel.previous_visual(&entry.layout, true),
+            SelectionMove::Right => base_sel.next_visual(&entry.layout, true),
+            SelectionMove::WordLeft => base_sel.previous_visual_word(&entry.layout, true),
+            SelectionMove::WordRight => base_sel.next_visual_word(&entry.layout, true),
+            SelectionMove::Up => base_sel.previous_line(&entry.layout, true),
+            SelectionMove::Down => base_sel.next_line(&entry.layout, true),
+            SelectionMove::LineStart => base_sel.line_start(&entry.layout, true),
+            SelectionMove::LineEnd => base_sel.line_end(&entry.layout, true),
+        };
+        let next_cursor = moved_sel.focus();
+
+        // Horizontal cross-node transitions when hitting byte 0 or end of current node
+        if next_cursor.index() == current.focus.cursor.index() {
+            match movement {
+                SelectionMove::Left | SelectionMove::WordLeft if focus_idx > 0 => {
+                    let prev_id = order[focus_idx - 1];
+                    if let Some(prev) = self.entries.get(&prev_id) {
+                        let end_sel = Selection::from(prev.end_cursor());
+                        let stepped = if matches!(movement, SelectionMove::WordLeft) {
+                            end_sel.previous_visual_word(&prev.layout, true).focus()
+                        } else {
+                            end_sel.previous_visual(&prev.layout, true).focus()
+                        };
+                        return DocumentSelection::new(
+                            current.anchor,
+                            TextPosition::new(prev_id, stepped),
+                        );
+                    }
+                }
+                SelectionMove::Right | SelectionMove::WordRight
+                    if focus_idx + 1 < order.len() =>
+                {
+                    let next_id = order[focus_idx + 1];
+                    if let Some(next) = self.entries.get(&next_id) {
+                        let start_sel = Selection::from(next.start_cursor());
+                        let stepped = if matches!(movement, SelectionMove::WordRight) {
+                            start_sel.next_visual_word(&next.layout, true).focus()
+                        } else {
+                            start_sel.next_visual(&next.layout, true).focus()
+                        };
+                        return DocumentSelection::new(
+                            current.anchor,
+                            TextPosition::new(next_id, stepped),
+                        );
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        DocumentSelection::new(
+            current.anchor,
+            TextPosition::new(current.focus.node_id, next_cursor),
+        )
+    }
+
     /// Computes clipped document-space highlight rectangles for a single-node or multi-node
     /// `DocumentSelection`.
     pub fn selection_rects(
@@ -992,6 +1147,31 @@ impl ShapedTextCache {
             .map(|entry| entry.selected_text(selection))
             .unwrap_or_default()
     }
+}
+
+fn prev_or_next_line_cursor_at_x(
+    entry: &ShapedTextEntry,
+    doc_x: f64,
+    last_line: bool,
+    layout: &ResolvedLayout,
+) -> Cursor {
+    let count = entry.layout.len();
+    if count == 0 {
+        return if last_line {
+            entry.end_cursor()
+        } else {
+            entry.start_cursor()
+        };
+    }
+    let line_ix = if last_line { count - 1 } else { 0 };
+    let Some(line) = entry.layout.get(line_ix) else {
+        return entry.start_cursor();
+    };
+    let m = line.metrics();
+    let local_y = (m.block_min_coord as f64 + m.block_max_coord as f64) * 0.5;
+    let (clip_sx, _) = layout.clip_scroll_offset(entry.clip);
+    let local_x = (doc_x + clip_sx) - entry.rect.x;
+    entry.hit_test_local(local_x, local_y)
 }
 
 fn clip_chain_root_to_leaf(clip_id: Option<NodeId>, layout: &ResolvedLayout) -> Vec<NodeId> {
@@ -1499,6 +1679,75 @@ mod tests {
             cache.selected_text(sel_back),
             fwd_text,
             "backward drag between the same two points must match forward drag text"
+        );
+    }
+
+    #[test]
+    fn test_multiclick_word_paragraph_and_shift_arrow_extension() {
+        let src = r#"
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                Hello World
+            }
+            \Text(x: 20px, y: 60px, font: \Font(size: 16px)) {
+                Second Line
+            }
+        "#;
+        let (compiled, renderer) = compile_and_render(src, 400.0, 140.0);
+        let cache = renderer.shaped_texts();
+        let order = cache.selectable_reading_order();
+        assert_eq!(order.len(), 2);
+
+        let e0 = cache.get(order[0]).unwrap();
+        let click_pt = Point::new(e0.rect.x + 12.0, e0.rect.y + 8.0);
+
+        // Double-click selects "Hello"
+        let word_sel = cache
+            .selection_from_click(click_pt, ClickGranularity::Word, compiled.layout())
+            .expect("word click");
+        assert_eq!(cache.selected_text(word_sel).trim(), "Hello");
+
+        // Triple-click selects whole first paragraph "Hello World"
+        let para_sel = cache
+            .selection_from_click(click_pt, ClickGranularity::Paragraph, compiled.layout())
+            .expect("paragraph click");
+        assert_eq!(cache.selected_text(para_sel), "Hello World");
+
+        // Shift+Right at end of first node crosses into "Second Line" ("Hello World\nS")
+        let crossed = cache.extend_selection_by_key(
+            para_sel,
+            SelectionMove::Right,
+            compiled.layout(),
+        );
+        assert_eq!(cache.selected_text(crossed), "Hello World\nS");
+
+        // Shift+Left shrinks back to "Hello World", and one more Shift+Left shrinks to "Hello Worl"
+        let back1 = cache.extend_selection_by_key(crossed, SelectionMove::Left, compiled.layout());
+        assert_eq!(cache.selected_text(back1), "Hello World");
+        let back2 = cache.extend_selection_by_key(back1, SelectionMove::Left, compiled.layout());
+        assert_eq!(cache.selected_text(back2), "Hello Worl");
+
+        // Option+Shift+Right extends word-by-word from "Hello"
+        let word_ext = cache.extend_selection_by_key(
+            word_sel,
+            SelectionMove::WordRight,
+            compiled.layout(),
+        );
+        let word_ext_text = cache.selected_text(word_ext);
+        assert!(
+            word_ext_text.len() > "Hello".len(),
+            "expected WordRight to extend beyond 'Hello', got {word_ext_text:?}"
+        );
+
+        // Shift+Down from first node crosses down into second node
+        let down_sel = cache.extend_selection_by_key(
+            word_sel,
+            SelectionMove::Down,
+            compiled.layout(),
+        );
+        let down_text = cache.selected_text(down_sel);
+        assert!(
+            down_text.contains('\n') && down_text.starts_with("Hello World\n"),
+            "expected Shift+Down to cross into Second Line, got {down_text:?}"
         );
     }
 }

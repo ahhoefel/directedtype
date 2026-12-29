@@ -11,7 +11,7 @@ use directedtype::interaction::{Event, EventKind, Modifiers, MouseButton, Point}
 use directedtype::parser::parse_document;
 use directedtype::render::color::Rgba8;
 use directedtype::render::cpu::{CpuRenderOptions, CpuRenderer};
-use directedtype::selection::{DocumentSelection, SelectionRect};
+use directedtype::selection::{ClickGranularity, DocumentSelection, SelectionMove, SelectionRect};
 use parley::fontique::GenericFamily;
 use serde::Serialize;
 
@@ -542,30 +542,71 @@ impl PlaygroundSession {
                     self.pressed_node = None;
                 }
 
-                // Begin document-wide text selection on left press when no interactive control owns the hit
+                // Begin document-wide text selection on left press when no interactive control owns the hit.
+                // `delta_x` carries optional multi-click count (0 or 1 = char, 2 = word, 3+ = paragraph).
                 if button == MouseButton::Left {
                     let consumed_by_control =
                         interactive_hit || self.captured_node.is_some() || dirty;
                     if !consumed_by_control {
-                        let text_hit = self.compiled.as_ref().and_then(|c| {
-                            let cache = self.renderer.shaped_texts();
-                            if let Some(direct) = cache.hit_test_text(doc_pt, c.layout()) {
-                                Some(direct)
-                            } else if !cache.hits_non_selectable_text(doc_pt, c.layout()) {
-                                cache.hit_test_for_drag(doc_pt, c.layout())
-                            } else {
-                                None
+                        let click_count = (delta_x.round() as i32).max(1);
+                        let granularity = match click_count {
+                            1 => ClickGranularity::Character,
+                            2 => ClickGranularity::Word,
+                            _ => ClickGranularity::Paragraph,
+                        };
+
+                        if click_count == 1 && modifiers.shift && self.active_selection.is_some() {
+                            if let (Some(existing), Some(compiled)) =
+                                (self.active_selection, self.compiled.as_ref())
+                            {
+                                let extended = self
+                                    .renderer
+                                    .shaped_texts()
+                                    .extend_document_selection(existing, doc_pt, compiled.layout());
+                                self.active_selection = Some(extended);
+                                self.is_selecting_text = true;
+                                self.pressed_node = None;
+                                selection_changed = true;
                             }
-                        });
-                        if let Some(th) = text_hit {
-                            let had_prev = self.active_selection.is_some();
-                            self.active_selection = Some(DocumentSelection::collapsed(th.into()));
-                            self.is_selecting_text = true;
-                            self.pressed_node = None;
-                            selection_changed = had_prev;
-                        } else if self.active_selection.take().is_some() {
-                            self.is_selecting_text = false;
-                            selection_changed = true;
+                        } else if granularity != ClickGranularity::Character {
+                            let multi_sel = self.compiled.as_ref().and_then(|c| {
+                                self.renderer.shaped_texts().selection_from_click(
+                                    doc_pt,
+                                    granularity,
+                                    c.layout(),
+                                )
+                            });
+                            if let Some(sel) = multi_sel {
+                                self.active_selection = Some(sel);
+                                self.is_selecting_text = true;
+                                self.pressed_node = None;
+                                selection_changed = true;
+                            } else if self.active_selection.take().is_some() {
+                                self.is_selecting_text = false;
+                                selection_changed = true;
+                            }
+                        } else {
+                            let text_hit = self.compiled.as_ref().and_then(|c| {
+                                let cache = self.renderer.shaped_texts();
+                                if let Some(direct) = cache.hit_test_text(doc_pt, c.layout()) {
+                                    Some(direct)
+                                } else if !cache.hits_non_selectable_text(doc_pt, c.layout()) {
+                                    cache.hit_test_for_drag(doc_pt, c.layout())
+                                } else {
+                                    None
+                                }
+                            });
+                            if let Some(th) = text_hit {
+                                let had_prev = self.active_selection.is_some();
+                                self.active_selection =
+                                    Some(DocumentSelection::collapsed(th.into()));
+                                self.is_selecting_text = true;
+                                self.pressed_node = None;
+                                selection_changed = had_prev;
+                            } else if self.active_selection.take().is_some() {
+                                self.is_selecting_text = false;
+                                selection_changed = true;
+                            }
                         }
                     } else if self.active_selection.take().is_some() {
                         self.is_selecting_text = false;
@@ -729,15 +770,16 @@ impl PlaygroundSession {
     /// - `0` = Tab (`Shift` reverses direction)
     /// - `1` = Enter
     /// - `2` = Space
-    /// - `3` = ArrowDown
-    /// - `4` = ArrowUp
+    /// - `3` = ArrowDown (`Shift` extends active selection)
+    /// - `4` = ArrowUp (`Shift` extends active selection)
     /// - `5` = PageDown
     /// - `6` = PageUp
-    /// - `7` = Home
-    /// - `8` = End
+    /// - `7` = Home (`Shift` extends active selection to line start)
+    /// - `8` = End (`Shift` extends active selection to line end)
     /// - `9` = Escape
-    /// - `10` = ArrowRight
-    /// - `11` = ArrowLeft
+    /// - `10` = ArrowRight (`Shift` extends active selection; `+Alt/Ctrl` by word)
+    /// - `11` = ArrowLeft (`Shift` extends active selection; `+Alt/Ctrl` by word)
+    /// - `12` = SelectAll (`Cmd/Ctrl+A`)
     pub fn key_event(&mut self, key_code: u32, mods_bits: u32) -> String {
         if self.compiled.is_none() {
             return self.make_interaction_response(false, false, "default", None);
@@ -809,6 +851,48 @@ impl PlaygroundSession {
                 }
             }
 
+            // Shift+Arrow / Shift+Home / Shift+End extends active text selection
+            3 | 4 | 7 | 8 | 10 | 11 if modifiers.shift && self.active_selection.is_some() => {
+                let word_mod = modifiers.alt || modifiers.ctrl;
+                let movement = match key_code {
+                    3 => SelectionMove::Down,
+                    4 => SelectionMove::Up,
+                    7 => SelectionMove::LineStart,
+                    8 => SelectionMove::LineEnd,
+                    10 => {
+                        if modifiers.meta {
+                            SelectionMove::LineEnd
+                        } else if word_mod {
+                            SelectionMove::WordRight
+                        } else {
+                            SelectionMove::Right
+                        }
+                    }
+                    11 => {
+                        if modifiers.meta {
+                            SelectionMove::LineStart
+                        } else if word_mod {
+                            SelectionMove::WordLeft
+                        } else {
+                            SelectionMove::Left
+                        }
+                    }
+                    _ => unreachable!(),
+                };
+                if let (Some(sel), Some(compiled)) = (self.active_selection, self.compiled.as_ref())
+                {
+                    let next_sel = self.renderer.shaped_texts().extend_selection_by_key(
+                        sel,
+                        movement,
+                        compiled.layout(),
+                    );
+                    if next_sel != sel {
+                        self.active_selection = Some(next_sel);
+                        selection_changed = true;
+                    }
+                }
+            }
+
             // Viewport scrolling shortcuts
             3 => dirty |= self.apply_window_scroll_delta(0.0, 40.0),
             4 => dirty |= self.apply_window_scroll_delta(0.0, -40.0),
@@ -842,6 +926,14 @@ impl PlaygroundSession {
             }
             10 => dirty |= self.apply_window_scroll_delta(40.0, 0.0),
             11 => dirty |= self.apply_window_scroll_delta(-40.0, 0.0),
+            // Select All (Cmd/Ctrl+A)
+            12 => {
+                if let Some(all) = self.renderer.shaped_texts().select_all_document() {
+                    self.active_selection = Some(all);
+                    self.is_selecting_text = false;
+                    selection_changed = true;
+                }
+            }
             _ => {}
         }
 
@@ -1795,5 +1887,67 @@ mod tests {
             2,
             "expected exactly 2 highlight rects (Intro and Outro only)"
         );
+    }
+
+    #[test]
+    fn test_multiclick_select_all_and_shift_arrow_shortcuts() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                First Word Here
+            }
+            \Text(x: 20px, y: 55px, font: \Font(size: 16px), selectable: false) {
+                Ignored Badge
+            }
+            \Text(x: 20px, y: 90px, font: \Font(size: 16px)) {
+                Second Block
+            }
+        "#;
+        let compile_json = session.compile(src, 400.0, 160.0);
+        assert!(compile_json.contains("\"ok\":true"), "{compile_json}");
+        let _ = session.render(400, 160, 1.0);
+
+        // Double-click (delta_x = 2.0) on "First"
+        let dbl_down = session.pointer_event(1, 32.0, 28.0, 0, 0, 2.0, 0.0);
+        assert!(dbl_down.contains("\"dirty\":false"), "{dbl_down}");
+        assert!(dbl_down.contains("\"selection_changed\":true"), "{dbl_down}");
+        let _ = session.pointer_event(2, 32.0, 28.0, 0, 0, 0.0, 0.0);
+        assert_eq!(session.selected_text().trim(), "First");
+
+        // Shift+ArrowRight extends by 1 character without redrawing vello_cpu
+        let shift_r = session.key_event(10, 1);
+        assert!(shift_r.contains("\"dirty\":false"), "{shift_r}");
+        assert!(shift_r.contains("\"selection_changed\":true"), "{shift_r}");
+        assert!(
+            session.selected_text().len() > "First".len(),
+            "Shift+Right should grow selection: {:?}",
+            session.selected_text()
+        );
+
+        // Triple-click (delta_x = 3.0) selects full first paragraph
+        let tri_down = session.pointer_event(1, 32.0, 28.0, 0, 0, 3.0, 0.0);
+        assert!(tri_down.contains("\"dirty\":false"), "{tri_down}");
+        let _ = session.pointer_event(2, 32.0, 28.0, 0, 0, 0.0, 0.0);
+        assert_eq!(session.selected_text(), "First Word Here");
+
+        // Shift+Click on second block extends selection across both selectable blocks (skipping badge)
+        let shift_click = session.pointer_event(1, 140.0, 98.0, 0, 1, 1.0, 0.0);
+        assert!(shift_click.contains("\"dirty\":false"), "{shift_click}");
+        let _ = session.pointer_event(2, 140.0, 98.0, 0, 1, 0.0, 0.0);
+        let shift_text = session.selected_text();
+        assert!(
+            shift_text.starts_with("First Word Here\nSecond") && !shift_text.contains("Ignored"),
+            "Shift+Click should extend across blocks skipping non-selectable badge: {shift_text:?}"
+        );
+
+        // Escape clears, then Cmd+A (key_code = 12) selects all selectable text
+        let _ = session.key_event(9, 0);
+        assert!(session.selected_text().is_empty());
+
+        let select_all = session.key_event(12, 8);
+        assert!(select_all.contains("\"dirty\":false"), "{select_all}");
+        assert!(select_all.contains("\"selection_changed\":true"), "{select_all}");
+        assert_eq!(session.selected_text(), "First Word Here\nSecond Block");
+        assert_eq!(session.current_selection_rects().len(), 2);
     }
 }

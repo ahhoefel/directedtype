@@ -1219,6 +1219,15 @@ function modifierBits(ev) {
   );
 }
 
+function readSelectedText() {
+  if (!wasm || !wasm.pg_selected_text) return "";
+  wasm.pg_selected_text();
+  const ptr = wasm.pg_result_ptr();
+  const len = wasm.pg_result_len();
+  if (len === 0) return "";
+  return decoder.decode(new Uint8Array(wasm.memory.buffer, ptr, len));
+}
+
 function applyInteractionResponse(res, updateCursor = true) {
   syncScrollMetrics(res);
   if (updateCursor) {
@@ -1486,6 +1495,34 @@ function initEvents() {
     dispatchPointer(0, ev);
   });
 
+  let lastCanvasClickTime = 0;
+  let lastCanvasClickX = 0;
+  let lastCanvasClickY = 0;
+  let canvasClickCount = 0;
+  let lastCopyEventTs = 0;
+
+  document.addEventListener("copy", (ev) => {
+    if (!wasm) return;
+    const activeEl = document.activeElement;
+    if (
+      activeEl === editor ||
+      activeEl?.tagName === "INPUT" ||
+      activeEl?.tagName === "TEXTAREA"
+    ) {
+      return;
+    }
+    const domSel = window.getSelection()?.toString() || "";
+    if (domSel.length > 0) return;
+
+    const text = readSelectedText();
+    if (!text) return;
+    if (ev.clipboardData) {
+      ev.clipboardData.setData("text/plain", text);
+      ev.preventDefault();
+      lastCopyEventTs = performance.now();
+    }
+  });
+
   canvas.addEventListener("pointerdown", (ev) => {
     canvas.focus({ preventScroll: true });
     const rect = canvas.getBoundingClientRect();
@@ -1495,6 +1532,7 @@ function initEvents() {
     if (ev.button === 0) {
       const sbHit = hitTestViewportScrollbar(x, y);
       if (sbHit) {
+        canvasClickCount = 0;
         canvas.setPointerCapture(ev.pointerId);
         if (sbHit.axis === "v") {
           const { bar } = sbHit;
@@ -1520,8 +1558,23 @@ function initEvents() {
       }
     }
 
+    let clickCount = 1;
+    if (ev.button === 0) {
+      const now = performance.now();
+      const dist = Math.hypot(x - lastCanvasClickX, y - lastCanvasClickY);
+      if (now - lastCanvasClickTime <= 450 && dist <= 6) {
+        canvasClickCount = (canvasClickCount % 3) + 1;
+      } else {
+        canvasClickCount = 1;
+      }
+      lastCanvasClickTime = now;
+      lastCanvasClickX = x;
+      lastCanvasClickY = y;
+      clickCount = canvasClickCount;
+    }
+
     canvas.setPointerCapture(ev.pointerId);
-    dispatchPointer(1, ev);
+    dispatchPointer(1, ev, clickCount, 0);
   });
 
   canvas.addEventListener("pointerup", (ev) => {
@@ -1563,7 +1616,27 @@ function initEvents() {
 
   canvas.addEventListener("keydown", (ev) => {
     if (!wasm) return;
-    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s") {
+    const primaryMod = ev.metaKey || ev.ctrlKey;
+    const lowerKey = ev.key.toLowerCase();
+    if (primaryMod && lowerKey === "s") {
+      return;
+    }
+    if (primaryMod && lowerKey === "a") {
+      ev.preventDefault();
+      wasm.pg_key_event(12, modifierBits(ev));
+      applyInteractionResponse(readResultJson(), false);
+      return;
+    }
+    if (primaryMod && lowerKey === "c") {
+      const text = readSelectedText();
+      if (text) {
+        const beforeTs = lastCopyEventTs;
+        setTimeout(() => {
+          if (lastCopyEventTs === beforeTs && navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+        }, 0);
+      }
       return;
     }
     const keyMap = {
