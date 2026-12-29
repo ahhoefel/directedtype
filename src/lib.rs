@@ -41,8 +41,8 @@ pub use inspector::{
 };
 pub use interaction::{Event, EventKind, HitTestResult, Modifiers, MouseButton, Point};
 pub use selection::{
-    ClickGranularity, DocumentSelection, SelectionMove, SelectionRect, ShapedTextCache,
-    ShapedTextEntry, TextHit, TextPosition,
+    ClickGranularity, DocumentSelection, FindMatch, FindOptions, FindScrollTarget, SelectionMove,
+    SelectionRect, ShapedTextCache, ShapedTextEntry, TextHit, TextPosition,
 };
 pub use parser::parse_document as parse;
 

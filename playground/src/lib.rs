@@ -6,12 +6,16 @@ use directedtype::compiler::graph::VarId;
 use directedtype::compiler::module::VirtualResolver;
 use directedtype::compiler::text::register_font_bytes_with_generics;
 use directedtype::compiler::CompiledDocument;
+use directedtype::compiler::Value;
 use directedtype::component::{ComponentRegistry, ContextAction};
 use directedtype::interaction::{Event, EventKind, Modifiers, MouseButton, Point};
 use directedtype::parser::parse_document;
 use directedtype::render::color::Rgba8;
 use directedtype::render::cpu::{CpuRenderOptions, CpuRenderer};
-use directedtype::selection::{ClickGranularity, DocumentSelection, SelectionMove, SelectionRect};
+use directedtype::selection::{
+    ClickGranularity, DocumentSelection, FindMatch, FindOptions, FindScrollTarget, SelectionMove,
+    SelectionRect,
+};
 use parley::fontique::GenericFamily;
 use serde::Serialize;
 
@@ -51,6 +55,8 @@ struct CompileResponse {
     max_scroll_y: f64,
     has_active_timers: bool,
     selection_rects: Vec<SelectionRect>,
+    find_rects: Vec<SelectionRect>,
+    find_active_rects: Vec<SelectionRect>,
 }
 
 #[derive(Serialize)]
@@ -67,6 +73,8 @@ struct InteractionResponse {
     max_scroll_y: f64,
     open_url: Option<String>,
     selection_rects: Vec<SelectionRect>,
+    find_rects: Vec<SelectionRect>,
+    find_active_rects: Vec<SelectionRect>,
 }
 
 #[derive(Serialize)]
@@ -78,6 +86,21 @@ struct TickResponse {
     max_scroll_x: f64,
     max_scroll_y: f64,
     selection_rects: Vec<SelectionRect>,
+    find_rects: Vec<SelectionRect>,
+    find_active_rects: Vec<SelectionRect>,
+}
+
+#[derive(Serialize)]
+struct FindResponse {
+    total: usize,
+    active_index: Option<usize>,
+    dirty: bool,
+    scroll_x: f64,
+    scroll_y: f64,
+    max_scroll_x: f64,
+    max_scroll_y: f64,
+    find_rects: Vec<SelectionRect>,
+    find_active_rects: Vec<SelectionRect>,
 }
 
 pub struct PlaygroundSession {
@@ -94,6 +117,10 @@ pub struct PlaygroundSession {
     captured_node: Option<NodeId>,
     active_selection: Option<DocumentSelection>,
     is_selecting_text: bool,
+    find_query: String,
+    find_case_sensitive: bool,
+    find_matches: Vec<FindMatch>,
+    find_active_index: Option<usize>,
     last_result: Vec<u8>,
     pixel_buf: Vec<u8>,
 }
@@ -120,6 +147,10 @@ impl PlaygroundSession {
             captured_node: None,
             active_selection: None,
             is_selecting_text: false,
+            find_query: String::new(),
+            find_case_sensitive: false,
+            find_matches: Vec::new(),
+            find_active_index: None,
             last_result: Vec::new(),
             pixel_buf: Vec::new(),
         }
@@ -152,6 +183,8 @@ impl PlaygroundSession {
         self.captured_node = None;
         self.active_selection = None;
         self.is_selecting_text = false;
+        self.find_matches.clear();
+        self.find_active_index = None;
 
         let resp = match parse_document(source) {
             Err(err) => {
@@ -168,6 +201,8 @@ impl PlaygroundSession {
                     max_scroll_y: 0.0,
                     has_active_timers: false,
                     selection_rects: Vec::new(),
+                    find_rects: Vec::new(),
+                    find_active_rects: Vec::new(),
                 }
             }
             Ok(doc) => match CompiledDocument::compile_with_registry(
@@ -192,6 +227,8 @@ impl PlaygroundSession {
                         max_scroll_y: 0.0,
                         has_active_timers: false,
                         selection_rects: Vec::new(),
+                        find_rects: Vec::new(),
+                        find_active_rects: Vec::new(),
                     }
                 }
                 Ok(compiled) => {
@@ -216,6 +253,8 @@ impl PlaygroundSession {
                         max_scroll_y: max_sy,
                         has_active_timers: compiled_ref.has_active_timers(),
                         selection_rects: Vec::new(),
+                        find_rects: Vec::new(),
+                        find_active_rects: Vec::new(),
                     }
                 }
             },
@@ -232,6 +271,7 @@ impl PlaygroundSession {
                 Ok(_) => {
                     self.clamp_and_sync_scroll();
                     let (cw, ch, max_sx, max_sy) = self.scroll_bounds();
+                    let (find_rects, find_active_rects) = self.current_find_rects();
                     CompileResponse {
                         ok: true,
                         error: None,
@@ -247,6 +287,8 @@ impl PlaygroundSession {
                             .as_ref()
                             .is_some_and(|c| c.has_active_timers()),
                         selection_rects: self.current_selection_rects(),
+                        find_rects,
+                        find_active_rects,
                     }
                 }
                 Err(err) => CompileResponse {
@@ -261,6 +303,8 @@ impl PlaygroundSession {
                     max_scroll_y: 0.0,
                     has_active_timers: false,
                     selection_rects: Vec::new(),
+                    find_rects: Vec::new(),
+                    find_active_rects: Vec::new(),
                 },
             }
         } else {
@@ -276,6 +320,8 @@ impl PlaygroundSession {
                 max_scroll_y: 0.0,
                 has_active_timers: false,
                 selection_rects: Vec::new(),
+                find_rects: Vec::new(),
+                find_active_rects: Vec::new(),
             }
         };
         serde_json::to_string(&resp).unwrap_or_else(|_| "{\"ok\":false}".into())
@@ -291,6 +337,7 @@ impl PlaygroundSession {
         self.clamp_and_sync_scroll();
         let dirty = (self.scroll_x - old_x).abs() > 0.001 || (self.scroll_y - old_y).abs() > 0.001;
         let (_, _, max_sx, max_sy) = self.scroll_bounds();
+        let (find_rects, find_active_rects) = self.current_find_rects();
         serde_json::to_string(&TickResponse {
             dirty,
             has_active_timers: self
@@ -302,6 +349,8 @@ impl PlaygroundSession {
             max_scroll_x: max_sx,
             max_scroll_y: max_sy,
             selection_rects: self.current_selection_rects(),
+            find_rects,
+            find_active_rects,
         })
         .unwrap()
     }
@@ -363,6 +412,8 @@ impl PlaygroundSession {
                 max_scroll_y: 0.0,
                 open_url: None,
                 selection_rects: Vec::new(),
+                find_rects: Vec::new(),
+                find_active_rects: Vec::new(),
             })
             .unwrap();
         }
@@ -960,6 +1011,8 @@ impl PlaygroundSession {
                 max_scroll_x: 0.0,
                 max_scroll_y: 0.0,
                 selection_rects: Vec::new(),
+                find_rects: Vec::new(),
+                find_active_rects: Vec::new(),
             })
             .unwrap();
         };
@@ -976,6 +1029,7 @@ impl PlaygroundSession {
             self.clamp_and_sync_scroll();
         }
         let (_, _, max_sx, max_sy) = self.scroll_bounds();
+        let (find_rects, find_active_rects) = self.current_find_rects();
         serde_json::to_string(&TickResponse {
             dirty,
             has_active_timers: self
@@ -987,8 +1041,245 @@ impl PlaygroundSession {
             max_scroll_x: max_sx,
             max_scroll_y: max_sy,
             selection_rects: self.current_selection_rects(),
+            find_rects,
+            find_active_rects,
         })
         .unwrap()
+    }
+
+    /// Searches all rendered text nodes for `query` in canonical reading order.
+    /// When `scroll_to_match` is true, automatically scrolls any enclosing `\ScrollView`
+    /// and the outer viewport to reveal the active match.
+    pub fn find(&mut self, query: &str, case_sensitive: bool, scroll_to_match: bool) -> String {
+        let same_query = self.find_query == query && self.find_case_sensitive == case_sensitive;
+        self.find_query = query.to_string();
+        self.find_case_sensitive = case_sensitive;
+
+        if query.is_empty() || self.compiled.is_none() {
+            self.find_matches.clear();
+            self.find_active_index = None;
+            return self.make_find_response(false);
+        }
+
+        let prev_active = self.find_active_index;
+        self.find_matches = self
+            .renderer
+            .shaped_texts()
+            .find_all(query, FindOptions { case_sensitive });
+
+        self.find_active_index = if self.find_matches.is_empty() {
+            None
+        } else if same_query {
+            Some(prev_active.unwrap_or(0).min(self.find_matches.len() - 1))
+        } else {
+            Some(0)
+        };
+
+        let dirty = if scroll_to_match {
+            self.scroll_active_find_into_view()
+        } else {
+            false
+        };
+        self.make_find_response(dirty)
+    }
+
+    /// Advances (`delta > 0`) or steps backward (`delta < 0`) through active Find matches,
+    /// wrapping around the document and auto-scrolling to the newly active match.
+    pub fn find_step(&mut self, delta: i32) -> String {
+        let total = self.find_matches.len();
+        if total == 0 {
+            self.find_active_index = None;
+            return self.make_find_response(false);
+        }
+        let cur = self.find_active_index.unwrap_or(0) as isize;
+        let next = (cur + delta as isize).rem_euclid(total as isize) as usize;
+        self.find_active_index = Some(next);
+        let dirty = self.scroll_active_find_into_view();
+        self.make_find_response(dirty)
+    }
+
+    /// Returns `(all_match_rects, active_match_rects)` projected into logical viewport coordinates.
+    pub fn current_find_rects(&self) -> (Vec<SelectionRect>, Vec<SelectionRect>) {
+        let Some(compiled) = self.compiled.as_ref() else {
+            return (Vec::new(), Vec::new());
+        };
+        if self.find_matches.is_empty() {
+            return (Vec::new(), Vec::new());
+        }
+        let cache = self.renderer.shaped_texts();
+        let layout = compiled.layout();
+        let mut all_rects = Vec::new();
+        let mut active_rects = Vec::new();
+        for (idx, &m) in self.find_matches.iter().enumerate() {
+            let rects = cache.match_rects(m, layout);
+            let is_active = self.find_active_index == Some(idx);
+            for r in rects {
+                let projected = r.translate(-self.scroll_x, -self.scroll_y);
+                if is_active {
+                    active_rects.push(projected);
+                } else {
+                    all_rects.push(projected);
+                }
+            }
+        }
+        (all_rects, active_rects)
+    }
+
+    fn make_find_response(&self, dirty: bool) -> String {
+        let (_, _, max_sx, max_sy) = self.scroll_bounds();
+        let (find_rects, find_active_rects) = self.current_find_rects();
+        serde_json::to_string(&FindResponse {
+            total: self.find_matches.len(),
+            active_index: self.find_active_index,
+            dirty,
+            scroll_x: self.scroll_x,
+            scroll_y: self.scroll_y,
+            max_scroll_x: max_sx,
+            max_scroll_y: max_sy,
+            find_rects,
+            find_active_rects,
+        })
+        .unwrap()
+    }
+
+    fn scroll_active_find_into_view(&mut self) -> bool {
+        let Some(idx) = self.find_active_index else {
+            return false;
+        };
+        let Some(&m) = self.find_matches.get(idx) else {
+            return false;
+        };
+        let Some(target) = self.renderer.shaped_texts().match_scroll_target(m) else {
+            return false;
+        };
+        self.scroll_find_target_into_view(target)
+    }
+
+    fn scroll_find_target_into_view(&mut self, target: FindScrollTarget) -> bool {
+        let mut dirty = false;
+
+        // 1. Scroll any enclosing \Clip / \ScrollView container so the match is visible inside it
+        if let Some(clip_id) = target.clip {
+            let mut chain = Vec::new();
+            let mut curr = Some(clip_id);
+            let mut depth = 0;
+            if let Some(compiled) = self.compiled.as_ref() {
+                let layout = compiled.layout();
+                while let Some(id) = curr {
+                    if id.is_window() || depth >= 32 {
+                        break;
+                    }
+                    depth += 1;
+                    chain.push(id);
+                    curr = layout
+                        .get_value(id, "up")
+                        .and_then(|v| v.as_node())
+                        .filter(|u| !u.is_window());
+                }
+            }
+            for cid in chain {
+                let scroll_update = self.compiled.as_ref().and_then(|compiled| {
+                    let layout = compiled.layout();
+                    let box_id = layout.get_value(cid, "box")?.as_node()?;
+                    if box_id.is_window() {
+                        return None;
+                    }
+                    let get_box = |p: &str| {
+                        layout
+                            .get_value(box_id, p)
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0)
+                    };
+                    let by = get_box("y");
+                    let bh = get_box("height");
+                    let cur_sy = layout
+                        .get_value(cid, "scroll_y")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0);
+                    let pad = 16.0f64.min(bh * 0.25);
+                    let top_vis = by + cur_sy + pad;
+                    let bot_vis = by + cur_sy + bh - pad;
+                    if target.static_rect.y < top_vis
+                        || target.static_rect.y + target.static_rect.height > bot_vis
+                    {
+                        let desired_sy = (target.static_rect.y
+                            - by
+                            - (bh - target.static_rect.height).max(0.0) * 0.35)
+                            .max(0.0);
+                        // Walk ancestors of clip node to locate its ScrollView state owner
+                        let mut owner = layout.get_node(cid).and_then(|n| n.parent);
+                        let mut hops = 0;
+                        while let Some(oid) = owner {
+                            if oid.is_window() || hops >= 8 {
+                                break;
+                            }
+                            hops += 1;
+                            if layout
+                                .get_node(oid)
+                                .is_some_and(|n| n.state_vars.contains_key("scroll_y"))
+                            {
+                                return Some((oid, desired_sy));
+                            }
+                            owner = layout.get_node(oid).and_then(|n| n.parent);
+                        }
+                    }
+                    None
+                });
+
+                if let Some((owner_id, desired_sy)) = scroll_update {
+                    if let Some(compiled) = self.compiled.as_mut() {
+                        if let Ok(changed) =
+                            compiled.set_state(owner_id, "scroll_y", Value::Distance(desired_sy))
+                        {
+                            if !changed.is_empty() {
+                                dirty = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Scroll the outer viewport if the match's doc-space position lies outside the viewport
+        let (clip_sx, clip_sy) = self
+            .compiled
+            .as_ref()
+            .map(|c| c.layout().clip_scroll_offset(target.clip))
+            .unwrap_or((0.0, 0.0));
+        let doc_x = target.static_rect.x - clip_sx;
+        let doc_y = target.static_rect.y - clip_sy;
+        let (_, _, max_sx, max_sy) = self.scroll_bounds();
+
+        let pad_y = 48.0f64.min(self.window_height * 0.25);
+        if max_sy > 0.0
+            && (doc_y < self.scroll_y + pad_y
+                || doc_y + target.static_rect.height > self.scroll_y + self.window_height - pad_y)
+        {
+            let next_y = (doc_y - (self.window_height - target.static_rect.height).max(0.0) * 0.35)
+                .clamp(0.0, max_sy);
+            if (next_y - self.scroll_y).abs() > 0.5 {
+                self.scroll_y = next_y;
+                dirty = true;
+            }
+        }
+
+        let pad_x = 32.0f64.min(self.window_width * 0.2);
+        if max_sx > 0.0
+            && (doc_x < self.scroll_x + pad_x
+                || doc_x + target.static_rect.width > self.scroll_x + self.window_width - pad_x)
+        {
+            let next_x = (doc_x - (self.window_width - target.static_rect.width).max(0.0) * 0.25)
+                .clamp(0.0, max_sx);
+            if (next_x - self.scroll_x).abs() > 0.5 {
+                self.scroll_x = next_x;
+                dirty = true;
+            }
+        }
+
+        if dirty {
+            self.clamp_and_sync_scroll();
+        }
+        dirty
     }
 
     /// Returns the currently selected clean UTF-8 text (empty string if nothing is selected).
@@ -1379,6 +1670,7 @@ impl PlaygroundSession {
         open_url: Option<String>,
     ) -> String {
         let (cw, ch, max_sx, max_sy) = self.scroll_bounds();
+        let (find_rects, find_active_rects) = self.current_find_rects();
         serde_json::to_string(&InteractionResponse {
             dirty,
             selection_changed,
@@ -1395,6 +1687,8 @@ impl PlaygroundSession {
             max_scroll_y: max_sy,
             open_url,
             selection_rects: self.current_selection_rects(),
+            find_rects,
+            find_active_rects,
         })
         .unwrap()
     }
@@ -1595,6 +1889,32 @@ pub extern "C" fn pg_selection_rects() -> u32 {
         serde_json::to_string(&s.borrow().current_selection_rects())
             .unwrap_or_else(|_| "[]".into())
     });
+    store_result(json)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn pg_find(
+    query_ptr: *const u8,
+    query_len: usize,
+    case_sensitive: u32,
+    scroll_to_match: u32,
+) -> u32 {
+    let query = if query_ptr.is_null() || query_len == 0 {
+        ""
+    } else {
+        let slice = std::slice::from_raw_parts(query_ptr, query_len);
+        std::str::from_utf8(slice).unwrap_or("")
+    };
+    let json = SESSION.with(|s| {
+        s.borrow_mut()
+            .find(query, case_sensitive != 0, scroll_to_match != 0)
+    });
+    store_result(json)
+}
+
+#[no_mangle]
+pub extern "C" fn pg_find_step(delta: i32) -> u32 {
+    let json = SESSION.with(|s| s.borrow_mut().find_step(delta));
     store_result(json)
 }
 
@@ -1952,5 +2272,68 @@ mod tests {
         assert!(select_all.contains("\"selection_changed\":true"), "{select_all}");
         assert_eq!(session.selected_text(), "First Word Here\nSecond Block");
         assert_eq!(session.current_selection_rects().len(), 2);
+    }
+
+    #[test]
+    fn test_find_matches_stepping_and_scrollview_auto_scroll() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"
+            \use std:layout/ScrollView
+            \use std:layout/VStack
+
+            \Text(x: 20px, y: 16px, font: \Font(size: 16px)) {
+                Header Target
+            }
+            \ScrollView("sv"; x: 20px, y: 50px, width: 240px, height: 80px, padding: 8px) {
+                \VStack(gap: 24px) {
+                    \Text(font: \Font(size: 15px)) { Row 1 filler }
+                    \Text(font: \Font(size: 15px)) { Row 2 filler }
+                    \Text(font: \Font(size: 15px)) { Row 3 filler }
+                    \Text(font: \Font(size: 15px)) { Row 4 filler }
+                    \Text(font: \Font(size: 15px)) { Deep Target Inside ScrollView }
+                }
+            }
+        "#;
+        let compile_json = session.compile(src, 320.0, 200.0);
+        assert!(compile_json.contains("\"ok\":true"), "{compile_json}");
+        let _ = session.render(320, 200, 1.0);
+
+        // Find "target" (case-insensitive) -> 2 matches, active = 0 (Header Target)
+        let f1_json = session.find("target", false, true);
+        let f1: serde_json::Value = serde_json::from_str(&f1_json).unwrap();
+        assert_eq!(f1["total"], 2, "{f1_json}");
+        assert_eq!(f1["active_index"], 0, "{f1_json}");
+        assert!(!f1["find_active_rects"].as_array().unwrap().is_empty());
+
+        // Step forward to match 2 (Deep Target Inside ScrollView) -> auto-scrolls ScrollView (dirty=true)
+        let f2_json = session.find_step(1);
+        let f2: serde_json::Value = serde_json::from_str(&f2_json).unwrap();
+        assert_eq!(f2["active_index"], 1, "{f2_json}");
+        assert_eq!(
+            f2["dirty"], true,
+            "stepping to off-screen match inside ScrollView should auto-scroll: {f2_json}"
+        );
+        let active_rects = f2["find_active_rects"].as_array().unwrap();
+        assert!(
+            !active_rects.is_empty(),
+            "active match inside ScrollView should be visible after auto-scroll: {f2_json}"
+        );
+        let ry = active_rects[0]["y"].as_f64().unwrap();
+        assert!(
+            ry >= 50.0 - 1.0 && ry <= 130.0 + 1.0,
+            "scrolled active match rect y={ry} should lie inside ScrollView [50, 130]"
+        );
+
+        // Step forward again wraps back to match 0
+        let f3_json = session.find_step(1);
+        let f3: serde_json::Value = serde_json::from_str(&f3_json).unwrap();
+        assert_eq!(f3["active_index"], 0, "{f3_json}");
+
+        // Clear find query empties matches
+        let cleared_json = session.find("", false, false);
+        let cleared: serde_json::Value = serde_json::from_str(&cleared_json).unwrap();
+        assert_eq!(cleared["total"], 0);
+        assert!(cleared["find_rects"].as_array().unwrap().is_empty());
+        assert!(cleared["find_active_rects"].as_array().unwrap().is_empty());
     }
 }

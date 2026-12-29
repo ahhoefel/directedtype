@@ -413,6 +413,13 @@ const diagnosticsEl = document.getElementById("diagnostics");
 const stage = document.getElementById("stage");
 const canvas = document.getElementById("dt-canvas");
 const overlay = document.getElementById("dt-overlay");
+const findBar = document.getElementById("find-bar");
+const findInput = document.getElementById("find-input");
+const findCountEl = document.getElementById("find-count");
+const findCaseBtn = document.getElementById("find-case-btn");
+const findPrevBtn = document.getElementById("find-prev-btn");
+const findNextBtn = document.getElementById("find-next-btn");
+const findCloseBtn = document.getElementById("find-close-btn");
 const splitter = document.getElementById("splitter");
 const editorPane = document.querySelector(".editor-pane");
 
@@ -463,6 +470,11 @@ const SB_MIN_THUMB = 28;
 let hoveredScrollbar = null; // "v" | "h" | null
 let scrollbarDrag = null; // { axis: "v" | "h", grabOffset: number } | null
 let selectionRects = [];
+let findRects = [];
+let findActiveRects = [];
+let findCaseSensitive = false;
+let findTotal = 0;
+let findActiveIndex = null;
 
 // File store state
 let files = [];
@@ -1000,6 +1012,8 @@ function syncScrollMetrics(res) {
   if (typeof res.max_scroll_x === "number") maxScrollX = res.max_scroll_x;
   if (typeof res.max_scroll_y === "number") maxScrollY = res.max_scroll_y;
   if (Array.isArray(res.selection_rects)) selectionRects = res.selection_rects;
+  if (Array.isArray(res.find_rects)) findRects = res.find_rects;
+  if (Array.isArray(res.find_active_rects)) findActiveRects = res.find_active_rects;
 }
 
 function getViewportScrollbarRects() {
@@ -1098,9 +1112,38 @@ function renderOverlay() {
   overlayCtx.clearRect(0, 0, physW, physH);
 
   const { v, h } = getViewportScrollbarRects();
-  if (selectionRects.length === 0 && !v && !h) return;
+  if (
+    selectionRects.length === 0 &&
+    findRects.length === 0 &&
+    findActiveRects.length === 0 &&
+    !v &&
+    !h
+  ) {
+    return;
+  }
 
   overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (findRects.length > 0) {
+    overlayCtx.fillStyle = "rgba(250, 204, 21, 0.36)";
+    for (const r of findRects) {
+      if (r.width > 0 && r.height > 0) {
+        overlayCtx.fillRect(r.x, r.y, r.width, r.height);
+      }
+    }
+  }
+
+  if (findActiveRects.length > 0) {
+    overlayCtx.fillStyle = "rgba(249, 115, 22, 0.5)";
+    overlayCtx.strokeStyle = "rgba(234, 88, 12, 0.85)";
+    overlayCtx.lineWidth = 1.25;
+    for (const r of findActiveRects) {
+      if (r.width > 0 && r.height > 0) {
+        overlayCtx.fillRect(r.x, r.y, r.width, r.height);
+        overlayCtx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(0, r.width - 1), Math.max(0, r.height - 1));
+      }
+    }
+  }
 
   if (selectionRects.length > 0) {
     overlayCtx.fillStyle = "rgba(59, 130, 246, 0.28)";
@@ -1187,6 +1230,9 @@ function compileSource(resetScroll = false) {
   if (res.ok) {
     showDiagnostics(null, res.warnings);
     renderFrame();
+    if (!findBar.classList.contains("hidden") && findInput.value.length > 0) {
+      runFind(false);
+    }
     ensureTimerLoop(res.has_active_timers);
   } else {
     showDiagnostics(res.error, res.warnings);
@@ -1206,8 +1252,91 @@ function handleResize() {
       selectionRects = readResultJson();
       renderOverlay();
     }
+    if (!findBar.classList.contains("hidden") && findInput.value.length > 0) {
+      runFind(false);
+    }
     ensureTimerLoop(res.has_active_timers);
   }
+}
+
+function updateFindCountUi() {
+  const hasQuery = findInput.value.length > 0;
+  if (!hasQuery) {
+    findCountEl.textContent = "";
+    findBar.classList.remove("no-matches");
+  } else if (findTotal === 0) {
+    findCountEl.textContent = "0 / 0";
+    findBar.classList.add("no-matches");
+  } else {
+    const idx = typeof findActiveIndex === "number" ? findActiveIndex + 1 : 1;
+    findCountEl.textContent = `${idx} / ${findTotal}`;
+    findBar.classList.remove("no-matches");
+  }
+}
+
+function applyFindResponse(res) {
+  syncScrollMetrics(res);
+  findTotal = typeof res.total === "number" ? res.total : 0;
+  findActiveIndex = typeof res.active_index === "number" ? res.active_index : null;
+  updateFindCountUi();
+  if (res.dirty) {
+    renderFrame();
+  } else {
+    renderOverlay();
+  }
+}
+
+function runFind(scrollToMatch = true) {
+  if (!wasm || !wasm.pg_find) return;
+  const queryBytes = encoder.encode(findInput.value);
+  const ptr = queryBytes.length > 0 ? writeWasmBytes(queryBytes) : 0;
+  wasm.pg_find(ptr, queryBytes.length, findCaseSensitive ? 1 : 0, scrollToMatch ? 1 : 0);
+  if (ptr !== 0) {
+    wasm.pg_dealloc(ptr, queryBytes.length);
+  }
+  applyFindResponse(readResultJson());
+}
+
+function stepFind(delta) {
+  if (!wasm || !wasm.pg_find_step) return;
+  if (findInput.value.length === 0) return;
+  wasm.pg_find_step(delta);
+  applyFindResponse(readResultJson());
+}
+
+function openFindBar() {
+  const wasHidden = findBar.classList.contains("hidden");
+  if (wasHidden) {
+    const sel = readSelectedText().trim();
+    if (sel.length > 0 && !sel.includes("\n") && sel.length <= 120) {
+      findInput.value = sel;
+    }
+    findBar.classList.remove("hidden");
+  }
+  findInput.focus();
+  findInput.select();
+  if (findInput.value.length > 0) {
+    runFind(true);
+  } else {
+    updateFindCountUi();
+  }
+}
+
+function closeFindBar() {
+  if (findBar.classList.contains("hidden")) return;
+  findBar.classList.add("hidden");
+  findBar.classList.remove("no-matches");
+  findTotal = 0;
+  findActiveIndex = null;
+  findRects = [];
+  findActiveRects = [];
+  if (wasm && wasm.pg_find) {
+    wasm.pg_find(0, 0, findCaseSensitive ? 1 : 0, 0);
+    applyFindResponse(readResultJson());
+  } else {
+    renderOverlay();
+  }
+  canvas.focus({ preventScroll: true });
 }
 
 function modifierBits(ev) {
@@ -1420,16 +1549,69 @@ function initEvents() {
   });
 
   window.addEventListener("keydown", (ev) => {
-    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s") {
+    const primaryMod = ev.metaKey || ev.ctrlKey;
+    const lowerKey = ev.key.toLowerCase();
+    if (primaryMod && lowerKey === "s") {
       ev.preventDefault();
       saveCurrentDocument();
+    } else if (primaryMod && lowerKey === "f") {
+      const activeEl = document.activeElement;
+      const inEditorOrModal =
+        activeEl === editor ||
+        activeEl === saveNameInput ||
+        !modalBackdrop.classList.contains("hidden");
+      if (!inEditorOrModal) {
+        ev.preventDefault();
+        openFindBar();
+      }
+    } else if (primaryMod && lowerKey === "g" && !findBar.classList.contains("hidden")) {
+      ev.preventDefault();
+      stepFind(ev.shiftKey ? -1 : 1);
     } else if (ev.key === "Escape") {
       if (!modalBackdrop.classList.contains("hidden")) {
         closeModal();
       } else if (!filePopover.classList.contains("hidden")) {
         closeFilePopover();
+      } else if (!findBar.classList.contains("hidden")) {
+        closeFindBar();
       }
     }
+  });
+
+  findInput.addEventListener("input", () => {
+    runFind(true);
+  });
+
+  findInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      stepFind(ev.shiftKey ? -1 : 1);
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeFindBar();
+    }
+  });
+
+  findCaseBtn.addEventListener("click", () => {
+    findCaseSensitive = !findCaseSensitive;
+    findCaseBtn.classList.toggle("active", findCaseSensitive);
+    findCaseBtn.setAttribute("aria-pressed", String(findCaseSensitive));
+    runFind(true);
+    findInput.focus();
+  });
+
+  findPrevBtn.addEventListener("click", () => {
+    stepFind(-1);
+    findInput.focus();
+  });
+
+  findNextBtn.addEventListener("click", () => {
+    stepFind(1);
+    findInput.focus();
+  });
+
+  findCloseBtn.addEventListener("click", () => {
+    closeFindBar();
   });
 
   editor.addEventListener("input", () => {

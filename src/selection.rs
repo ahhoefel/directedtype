@@ -110,6 +110,32 @@ pub enum SelectionMove {
     LineEnd,
 }
 
+/// Options controlling in-document text search (`Find`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FindOptions {
+    pub case_sensitive: bool,
+}
+
+/// A single search match inside a cached `\Text` node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FindMatch {
+    pub node_id: NodeId,
+    /// Byte start offset in `ShapedTextEntry::shaped_text`.
+    pub start_byte: usize,
+    /// Byte end offset in `ShapedTextEntry::shaped_text`.
+    pub end_byte: usize,
+}
+
+/// Unclipped static-layout geometry of a `FindMatch`, used to auto-scroll enclosing
+/// `\ScrollView` containers and the outer viewport to reveal an off-screen match.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FindScrollTarget {
+    pub node_id: NodeId,
+    pub clip: Option<NodeId>,
+    /// Bounding rectangle in static (pre-clip-scroll) document layout coordinates.
+    pub static_rect: SelectionRect,
+}
+
 /// A document-wide text selection spanning one or more selectable `\Text` nodes
 /// in canonical reading order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -564,6 +590,180 @@ impl ShapedTextEntry {
         self.shaped_text[clamped_shaped].to_string()
     }
 
+    /// Finds all non-overlapping matches of `query` in this text node, returning exact byte
+    /// ranges in `self.shaped_text`.
+    ///
+    /// Normalizes Knuth–Plass forced line breaks (`\u{2060}\n`) and auto-hyphenated line
+    /// breaks (`-\n`) so hyphenated words match across lines, and recovers original casing
+    /// from `PreparedRichText::pdf_text` for synthetic small-caps.
+    pub fn find_matches(&self, query: &str, options: FindOptions) -> Vec<Range<usize>> {
+        if query.is_empty() || self.shaped_text.is_empty() {
+            return Vec::new();
+        }
+
+        let (clean_chars, shaped_ranges) = self.build_searchable_chars();
+        if clean_chars.is_empty() {
+            return Vec::new();
+        }
+
+        // Build searchable string + per-byte mapping back into `clean_chars` indices.
+        let (haystack, byte_to_char_idx, needle) = if options.case_sensitive {
+            let mut hs = String::with_capacity(clean_chars.len());
+            let mut b2c = Vec::with_capacity(clean_chars.len());
+            for (ci, &ch) in clean_chars.iter().enumerate() {
+                let mut buf = [0u8; 4];
+                let s = ch.encode_utf8(&mut buf);
+                hs.push_str(s);
+                for _ in 0..s.len() {
+                    b2c.push(ci);
+                }
+            }
+            (hs, b2c, query.to_string())
+        } else {
+            let mut hs = String::with_capacity(clean_chars.len());
+            let mut b2c = Vec::with_capacity(clean_chars.len());
+            for (ci, &ch) in clean_chars.iter().enumerate() {
+                for lch in ch.to_lowercase() {
+                    let mut buf = [0u8; 4];
+                    let s = lch.encode_utf8(&mut buf);
+                    hs.push_str(s);
+                    for _ in 0..s.len() {
+                        b2c.push(ci);
+                    }
+                }
+            }
+            (hs, b2c, query.to_lowercase())
+        };
+
+        if needle.is_empty() || needle.len() > haystack.len() {
+            return Vec::new();
+        }
+
+        let mut out = Vec::new();
+        let mut search_from = 0usize;
+        while search_from + needle.len() <= haystack.len() {
+            let Some(rel) = haystack[search_from..].find(&needle) else {
+                break;
+            };
+            let match_start = search_from + rel;
+            let match_end = match_start + needle.len();
+            let first_ci = byte_to_char_idx[match_start];
+            let last_ci = byte_to_char_idx[match_end - 1];
+            let shaped_start = shaped_ranges[first_ci].0;
+            let shaped_end = shaped_ranges[last_ci].1;
+            if shaped_end > shaped_start {
+                out.push(shaped_start..shaped_end);
+            }
+            search_from = match_end;
+        }
+        out
+    }
+
+    /// Computes the union bounding rectangle of `selection` in static (unclipped, pre-clip-scroll)
+    /// layout coordinates so callers can auto-scroll enclosing `\ScrollView`s and the viewport.
+    pub fn unclipped_selection_bounds(&self, selection: Selection) -> Option<SelectionRect> {
+        if selection.is_collapsed() {
+            return None;
+        }
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+        selection.geometry_with(&self.layout, |bbox, _| {
+            let x0 = bbox.x0 + self.rect.x;
+            let y0 = bbox.y0 + self.rect.y + self.y_offset;
+            let x1 = bbox.x1 + self.rect.x;
+            let y1 = bbox.y1 + self.rect.y + self.y_offset;
+            if x1 > x0 && y1 > y0 {
+                min_x = min_x.min(x0);
+                min_y = min_y.min(y0);
+                max_x = max_x.max(x1);
+                max_y = max_y.max(y1);
+            }
+        });
+        if min_x.is_finite() && max_x > min_x && max_y > min_y {
+            Some(SelectionRect::new(min_x, min_y, max_x - min_x, max_y - min_y))
+        } else {
+            None
+        }
+    }
+
+    fn build_searchable_chars(&self) -> (Vec<char>, Vec<(usize, usize)>) {
+        let has_explicit_breaks = self
+            .prepared
+            .as_ref()
+            .is_some_and(|p| p.has_explicit_breaks);
+        let raw_chars: Vec<(usize, usize, char)> = self
+            .shaped_text
+            .char_indices()
+            .map(|(b, ch)| (b, b + ch.len_utf8(), ch))
+            .collect();
+
+        let mut clean_chars = Vec::with_capacity(raw_chars.len());
+        let mut shaped_ranges = Vec::with_capacity(raw_chars.len());
+        let mut i = 0;
+
+        while i < raw_chars.len() {
+            let (b_start, b_end, ch) = raw_chars[i];
+            if has_explicit_breaks {
+                if ch == '\u{2060}' {
+                    i += 1;
+                    continue;
+                }
+                // Rejoin auto-hyphenated line break (`-\n` or `-\u{2060}\n`)
+                if ch == '-' {
+                    if i + 1 < raw_chars.len() && raw_chars[i + 1].2 == '\n' {
+                        i += 2;
+                        continue;
+                    }
+                    if i + 2 < raw_chars.len()
+                        && raw_chars[i + 1].2 == '\u{2060}'
+                        && raw_chars[i + 2].2 == '\n'
+                    {
+                        i += 3;
+                        continue;
+                    }
+                }
+                if ch == '\n' {
+                    if !clean_chars.is_empty() && clean_chars.last() != Some(&' ') {
+                        clean_chars.push(' ');
+                        shaped_ranges.push((b_start, b_end));
+                    }
+                    i += 1;
+                    continue;
+                }
+            }
+
+            // Recover original casing for synthetic small-caps via PreparedRichText when available
+            if let Some(ref prep) = self.prepared {
+                let mapped = prep.map_shaped_to_pdf_range(b_start..b_end);
+                let clamped = clamp_char_range(&prep.pdf_text, mapped);
+                let pdf_slice = &prep.pdf_text[clamped];
+                if !pdf_slice.is_empty() {
+                    let mut emitted = false;
+                    for pch in pdf_slice.chars() {
+                        if has_explicit_breaks && pch == '\u{2060}' {
+                            continue;
+                        }
+                        clean_chars.push(pch);
+                        shaped_ranges.push((b_start, b_end));
+                        emitted = true;
+                    }
+                    if emitted {
+                        i += 1;
+                        continue;
+                    }
+                }
+            }
+
+            clean_chars.push(ch);
+            shaped_ranges.push((b_start, b_end));
+            i += 1;
+        }
+
+        (clean_chars, shaped_ranges)
+    }
+
     /// Maps a stretched click `local_x` on a manually-justified line back into Parley's
     /// unstretched coordinate space so `Cursor::from_point` / `Selection::word_from_point`
     /// land on the exact visually rendered cluster.
@@ -828,6 +1028,86 @@ impl ShapedTextCache {
 
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
+    }
+
+    /// Returns all non-empty rendered `\Text` nodes in canonical reading order
+    /// (including non-selectable labels so in-document Find locates all visible text).
+    pub fn all_reading_order(&self) -> Vec<NodeId> {
+        let mut ids: Vec<NodeId> = self
+            .order
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.entries
+                    .get(id)
+                    .is_some_and(|e| !e.shaped_text.is_empty())
+            })
+            .collect();
+        ids.sort_by_key(|id| id.0);
+        ids
+    }
+
+    /// Searches all visible `\Text` nodes in canonical reading order for `query`.
+    pub fn find_all(&self, query: &str, options: FindOptions) -> Vec<FindMatch> {
+        if query.is_empty() {
+            return Vec::new();
+        }
+        let mut matches = Vec::new();
+        for node_id in self.all_reading_order() {
+            let Some(entry) = self.entries.get(&node_id) else {
+                continue;
+            };
+            for range in entry.find_matches(query, options) {
+                matches.push(FindMatch {
+                    node_id,
+                    start_byte: range.start,
+                    end_byte: range.end,
+                });
+            }
+        }
+        matches
+    }
+
+    /// Builds a Parley `Selection` covering `find_match`.
+    pub fn match_selection(&self, find_match: FindMatch) -> Option<Selection> {
+        let entry = self.entries.get(&find_match.node_id)?;
+        let clamped = clamp_char_range(&entry.shaped_text, find_match.start_byte..find_match.end_byte);
+        if clamped.is_empty() {
+            return None;
+        }
+        let start = Cursor::from_byte_index(&entry.layout, clamped.start, Affinity::Downstream);
+        let end = Cursor::from_byte_index(&entry.layout, clamped.end, Affinity::Upstream);
+        Some(Selection::new(start, end))
+    }
+
+    /// Computes clipped document-space highlight rectangles for `find_match`.
+    pub fn match_rects(&self, find_match: FindMatch, layout: &ResolvedLayout) -> Vec<SelectionRect> {
+        if !self.order.contains(&find_match.node_id) {
+            return Vec::new();
+        }
+        let Some(entry) = self.entries.get(&find_match.node_id) else {
+            return Vec::new();
+        };
+        let Some(sel) = self.match_selection(find_match) else {
+            return Vec::new();
+        };
+        entry.selection_rects(sel, layout)
+    }
+
+    /// Computes the unclipped static-layout bounding box and enclosing `\Clip` for `find_match`,
+    /// enabling auto-scrolling of `\ScrollView`s and the outer viewport to reveal off-screen matches.
+    pub fn match_scroll_target(&self, find_match: FindMatch) -> Option<FindScrollTarget> {
+        if !self.order.contains(&find_match.node_id) {
+            return None;
+        }
+        let entry = self.entries.get(&find_match.node_id)?;
+        let sel = self.match_selection(find_match)?;
+        let static_rect = entry.unclipped_selection_bounds(sel)?;
+        Some(FindScrollTarget {
+            node_id: find_match.node_id,
+            clip: entry.clip,
+            static_rect,
+        })
     }
 
     /// Returns all selectable, non-empty cached `\Text` nodes in canonical reading order
@@ -1952,5 +2232,60 @@ mod tests {
             "Hello",
             "double-click followed by 2px pointer jitter must NOT shrink word selection"
         );
+    }
+
+    #[test]
+    fn test_find_case_sensitivity_reading_order_and_knuth_plass() {
+        let src = r#"
+            \use std:Align
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                DirectedType Overview
+            }
+            \Text(x: 20px, y: 55px, font: \Font(size: 16px), selectable: false) {
+                directedtype button
+            }
+            \Text(
+                x: 20px,
+                y: 90px,
+                width: 220px,
+                font: \Font(size: 15px, line_height: 22px),
+                paragraph_style: \ParagraphStyle(
+                    align: Align.Justify,
+                    line_break: LineBreak.Optimal,
+                    hyphens: Hyphens.Auto
+                )
+            ) {
+                Typography requires careful spacing across justified paragraphs so every visual line fills the exact column measure cleanly.
+            }
+        "#;
+        let (compiled, renderer) = compile_and_render(src, 320.0, 280.0);
+        let cache = renderer.shaped_texts();
+
+        // Case-insensitive search finds both selectable and non-selectable visible text in reading order
+        let ci = cache.find_all("directedtype", FindOptions { case_sensitive: false });
+        assert_eq!(ci.len(), 2, "expected 2 case-insensitive matches");
+        assert!(ci[0].node_id.0 < ci[1].node_id.0, "matches should be in reading order");
+
+        // Case-sensitive search distinguishes "DirectedType" vs "directedtype"
+        let cs = cache.find_all("DirectedType", FindOptions { case_sensitive: true });
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].node_id, ci[0].node_id);
+
+        // Search inside Knuth-Plass justified paragraph finds phrases even across forced line breaks
+        let kp_matches = cache.find_all(
+            "careful spacing across justified paragraphs",
+            FindOptions { case_sensitive: false },
+        );
+        assert_eq!(
+            kp_matches.len(),
+            1,
+            "expected Knuth-Plass phrase match across line break"
+        );
+        let rects = cache.match_rects(kp_matches[0], compiled.layout());
+        assert!(!rects.is_empty(), "expected non-empty highlight rects for Knuth-Plass match");
+        let target = cache
+            .match_scroll_target(kp_matches[0])
+            .expect("expected scroll target for match");
+        assert!(target.static_rect.y >= 85.0 && target.static_rect.width > 10.0);
     }
 }

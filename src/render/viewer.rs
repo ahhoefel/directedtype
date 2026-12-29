@@ -27,7 +27,9 @@ use crate::interaction::{Event, EventKind, Modifiers, MouseButton, Point};
 use crate::parser::parse_document_with_file;
 use crate::render::browser_bar::{BrowserBar, BrowserBarHitResult, NavigationHistory};
 use crate::render::scene::{build_scene, ClipSceneCache, SceneOptions, TextSceneCache};
-use crate::selection::{ClickGranularity, DocumentSelection, SelectionMove};
+use crate::selection::{
+    ClickGranularity, DocumentSelection, FindMatch, FindOptions, FindScrollTarget, SelectionMove,
+};
 
 fn has_interactive_pointer_handler(layout: &ResolvedLayout, bubble_path: &[NodeId]) -> bool {
     for &id in bubble_path {
@@ -41,6 +43,64 @@ fn has_interactive_pointer_handler(layout: &ResolvedLayout, bubble_path: &[NodeI
         }
     }
     false
+}
+
+fn compute_find_bar_rect(canvas_w: f64, nav_bar_h: f64) -> vello::kurbo::Rect {
+    let bar_w = 310.0f64.min((canvas_w - 24.0).max(180.0));
+    let x0 = (canvas_w - bar_w - 14.0).max(8.0);
+    let y0 = nav_bar_h + 10.0;
+    vello::kurbo::Rect::new(x0, y0, x0 + bar_w, y0 + 34.0)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_find_bar_text(
+    scene: &mut Scene,
+    font_cx: &mut FontContext,
+    layout_cx: &mut LayoutContext<()>,
+    text: &str,
+    font_size: f32,
+    color: Color,
+    x: f64,
+    baseline_y: f64,
+) -> f64 {
+    use parley::layout::{Alignment, AlignmentOptions, PositionedLayoutItem};
+    use parley::style::StyleProperty;
+
+    if text.is_empty() {
+        return 0.0;
+    }
+    let mut builder = layout_cx.ranged_builder(font_cx, text, 1.0, true);
+    builder.push_default(StyleProperty::FontSize(font_size));
+    let mut layout = builder.build(text);
+    layout.break_all_lines(None);
+    layout.align(Alignment::Start, AlignmentOptions::default());
+
+    let layout_baseline = layout
+        .lines()
+        .next()
+        .map(|l| l.metrics().baseline as f64)
+        .unwrap_or(font_size as f64 * 0.8);
+    let text_affine = vello::kurbo::Affine::translate((x, baseline_y - layout_baseline));
+    for line in layout.lines() {
+        for item in line.items() {
+            if let PositionedLayoutItem::GlyphRun(glyph_run) = item {
+                let run = glyph_run.run();
+                let font = run.font();
+                let glyphs = glyph_run.positioned_glyphs().map(|g| vello::Glyph {
+                    id: g.id,
+                    x: g.x,
+                    y: g.y,
+                });
+                scene
+                    .draw_glyphs(font)
+                    .font_size(run.font_size())
+                    .transform(text_affine)
+                    .brush(vello::peniko::Brush::Solid(color))
+                    .draw(vello::peniko::Fill::NonZero, glyphs);
+            }
+        }
+    }
+    layout.full_width() as f64
 }
 
 /// Copies clean UTF-8 text to the native OS clipboard without adding extra crate dependencies.
@@ -259,6 +319,13 @@ pub struct ViewerApp {
     last_click_pos: Option<Point>,
     click_count: u8,
 
+    // In-document Find state (Cmd/Ctrl+F)
+    find_open: bool,
+    find_query: String,
+    find_case_sensitive: bool,
+    find_matches: Vec<FindMatch>,
+    find_active_index: Option<usize>,
+
     // Browser navigation bar
     browser_bar: Option<BrowserBar>,
     watch_tx: Option<std::sync::mpsc::Sender<()>>,
@@ -334,6 +401,11 @@ impl ViewerApp {
             last_click_instant: None,
             last_click_pos: None,
             click_count: 0,
+            find_open: false,
+            find_query: String::new(),
+            find_case_sensitive: false,
+            find_matches: Vec::new(),
+            find_active_index: None,
             browser_bar,
             watch_tx: None,
         }
@@ -401,6 +473,11 @@ impl ViewerApp {
             last_click_instant: None,
             last_click_pos: None,
             click_count: 0,
+            find_open: false,
+            find_query: String::new(),
+            find_case_sensitive: false,
+            find_matches: Vec::new(),
+            find_active_index: None,
             browser_bar,
             watch_tx: None,
         }
@@ -417,6 +494,223 @@ impl ViewerApp {
     fn clear_text_selection(&mut self) -> bool {
         self.is_selecting_text = false;
         self.active_text_selection.take().is_some()
+    }
+
+    fn open_find_bar(&mut self) {
+        if !self.find_open {
+            let sel = self.selected_text();
+            let trimmed = sel.trim();
+            if !trimmed.is_empty() && !trimmed.contains('\n') && trimmed.len() <= 120 {
+                self.find_query = trimmed.to_string();
+            }
+            self.find_open = true;
+        }
+        self.update_find(true);
+        if let Some(w) = &self.window {
+            w.request_redraw();
+        }
+    }
+
+    fn close_find_bar(&mut self) {
+        self.find_open = false;
+        self.find_matches.clear();
+        self.find_active_index = None;
+        if let Some(w) = &self.window {
+            w.request_redraw();
+        }
+    }
+
+    fn update_find(&mut self, scroll_to_match: bool) {
+        if self.find_query.is_empty() {
+            self.find_matches.clear();
+            self.find_active_index = None;
+            return;
+        }
+        self.find_matches = self.text_cache.shaped_texts().find_all(
+            &self.find_query,
+            FindOptions {
+                case_sensitive: self.find_case_sensitive,
+            },
+        );
+        self.find_active_index = if self.find_matches.is_empty() {
+            None
+        } else {
+            Some(
+                self.find_active_index
+                    .unwrap_or(0)
+                    .min(self.find_matches.len() - 1),
+            )
+        };
+        if scroll_to_match {
+            self.scroll_active_find_into_view();
+        }
+    }
+
+    fn step_find(&mut self, delta: i32) {
+        let total = self.find_matches.len();
+        if total == 0 {
+            self.find_active_index = None;
+            return;
+        }
+        let cur = self.find_active_index.unwrap_or(0) as isize;
+        let next = (cur + delta as isize).rem_euclid(total as isize) as usize;
+        self.find_active_index = Some(next);
+        self.scroll_active_find_into_view();
+        if let Some(w) = &self.window {
+            w.request_redraw();
+        }
+    }
+
+    fn scroll_active_find_into_view(&mut self) {
+        let Some(idx) = self.find_active_index else {
+            return;
+        };
+        let Some(&m) = self.find_matches.get(idx) else {
+            return;
+        };
+        let Some(target) = self.text_cache.shaped_texts().match_scroll_target(m) else {
+            return;
+        };
+        self.scroll_find_target_into_view(target);
+    }
+
+    fn scroll_find_target_into_view(&mut self, target: FindScrollTarget) {
+        // 1. Scroll any enclosing \ScrollView container so the match is visible inside it
+        if let Some(clip_id) = target.clip {
+            let mut chain = Vec::new();
+            let mut curr = Some(clip_id);
+            let mut depth = 0;
+            {
+                let layout = current_layout(&self.compiled, &self.static_layout);
+                while let Some(id) = curr {
+                    if id.is_window() || depth >= 32 {
+                        break;
+                    }
+                    depth += 1;
+                    chain.push(id);
+                    curr = layout
+                        .get_value(id, "up")
+                        .and_then(|v| v.as_node())
+                        .filter(|u| !u.is_window());
+                }
+            }
+            for cid in chain {
+                let scroll_update = self.compiled.as_ref().and_then(|compiled| {
+                    let layout = compiled.layout();
+                    let box_id = layout.get_value(cid, "box")?.as_node()?;
+                    if box_id.is_window() {
+                        return None;
+                    }
+                    let get_box = |p: &str| {
+                        layout
+                            .get_value(box_id, p)
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0)
+                    };
+                    let by = get_box("y");
+                    let bh = get_box("height");
+                    let cur_sy = layout
+                        .get_value(cid, "scroll_y")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0);
+                    let pad = 16.0f64.min(bh * 0.25);
+                    if target.static_rect.y < by + cur_sy + pad
+                        || target.static_rect.y + target.static_rect.height > by + cur_sy + bh - pad
+                    {
+                        let desired_sy = (target.static_rect.y
+                            - by
+                            - (bh - target.static_rect.height).max(0.0) * 0.35)
+                            .max(0.0);
+                        let mut owner = layout.get_node(cid).and_then(|n| n.parent);
+                        let mut hops = 0;
+                        while let Some(oid) = owner {
+                            if oid.is_window() || hops >= 8 {
+                                break;
+                            }
+                            hops += 1;
+                            if layout
+                                .get_node(oid)
+                                .is_some_and(|n| n.state_vars.contains_key("scroll_y"))
+                            {
+                                return Some((oid, desired_sy));
+                            }
+                            owner = layout.get_node(oid).and_then(|n| n.parent);
+                        }
+                    }
+                    None
+                });
+                if let Some((owner_id, desired_sy)) = scroll_update {
+                    if let Some(compiled) = self.compiled.as_mut() {
+                        let _ = compiled.set_state(owner_id, "scroll_y", Value::Distance(desired_sy));
+                    }
+                }
+            }
+        }
+
+        // 2. Scroll the outer viewport so the match is comfortably visible
+        let (clip_sx, clip_sy) = {
+            let layout = current_layout(&self.compiled, &self.static_layout);
+            layout.clip_scroll_offset(target.clip)
+        };
+        let doc_x = target.static_rect.x - clip_sx;
+        let doc_y = target.static_rect.y - clip_sy;
+        let (vp_w, vp_h) = self.viewport_size();
+        let eff_w = vp_w / self.zoom.max(0.1);
+        let eff_h = vp_h / self.zoom.max(0.1);
+        let max_sy = self.max_scroll_y(vp_h);
+        let max_sx = self.max_scroll_x(vp_w);
+
+        let pad_y = 48.0f64.min(eff_h * 0.25);
+        if max_sy > 0.0
+            && (doc_y < self.scroll_y + pad_y
+                || doc_y + target.static_rect.height > self.scroll_y + eff_h - pad_y)
+        {
+            self.scroll_y = (doc_y - (eff_h - target.static_rect.height).max(0.0) * 0.35)
+                .clamp(0.0, max_sy);
+            self.sync_window_scroll();
+        }
+
+        let pad_x = 32.0f64.min(eff_w * 0.2);
+        if max_sx > 0.0
+            && (doc_x < self.scroll_x + pad_x
+                || doc_x + target.static_rect.width > self.scroll_x + eff_w - pad_x)
+        {
+            self.scroll_x = (doc_x - (eff_w - target.static_rect.width).max(0.0) * 0.25)
+                .clamp(0.0, max_sx);
+            self.sync_window_scroll();
+        }
+    }
+
+    fn handle_find_bar_click(&mut self, point: Point, canvas_w: f64, nav_bar_h: f64) -> bool {
+        if !self.find_open {
+            return false;
+        }
+        let bar = compute_find_bar_rect(canvas_w, nav_bar_h);
+        if point.x < bar.x0 || point.x > bar.x1 || point.y < bar.y0 || point.y > bar.y1 {
+            return false;
+        }
+        // Buttons at right edge (each 22px wide with 4px gap): [Aa] [Up] [Down] [X]
+        let btn_w = 22.0;
+        let gap = 4.0;
+        let close_x0 = bar.x1 - 6.0 - btn_w;
+        let next_x0 = close_x0 - gap - btn_w;
+        let prev_x0 = next_x0 - gap - btn_w;
+        let case_x0 = prev_x0 - gap - btn_w;
+
+        if point.x >= close_x0 && point.x <= close_x0 + btn_w {
+            self.close_find_bar();
+        } else if point.x >= next_x0 && point.x <= next_x0 + btn_w {
+            self.step_find(1);
+        } else if point.x >= prev_x0 && point.x <= prev_x0 + btn_w {
+            self.step_find(-1);
+        } else if point.x >= case_x0 && point.x <= case_x0 + btn_w {
+            self.find_case_sensitive = !self.find_case_sensitive;
+            self.update_find(true);
+            if let Some(w) = &self.window {
+                w.request_redraw();
+            }
+        }
+        true
     }
 
     /// Registers a callback to receive high-level interaction events.
@@ -2018,6 +2312,8 @@ impl ViewerApp {
         self.target_node = None;
         self.active_text_selection = None;
         self.is_selecting_text = false;
+        self.find_matches.clear();
+        self.find_active_index = None;
         self.text_cache.clear();
 
         let display_str = if let Some(anchor) = anchor_part {
@@ -2157,6 +2453,8 @@ impl ViewerApp {
         self.target_node = None;
         self.active_text_selection = None;
         self.is_selecting_text = false;
+        self.find_matches.clear();
+        self.find_active_index = None;
         self.text_cache.clear();
 
         if let Some(_) = &self.window {
@@ -2308,8 +2606,13 @@ impl ViewerApp {
                     *compiled = new_compiled;
                     self.active_text_selection = None;
                     self.is_selecting_text = false;
+                    self.find_matches.clear();
+                    self.find_active_index = None;
                     self.text_cache.clear();
                     self.render_frame();
+                    if self.find_open && !self.find_query.is_empty() {
+                        self.update_find(false);
+                    }
                     if let Some(window) = &self.window {
                         self.update_window_title();
                         self.update_window_min_size();
@@ -2332,8 +2635,13 @@ impl ViewerApp {
                     self.static_layout = new_layout;
                     self.active_text_selection = None;
                     self.is_selecting_text = false;
+                    self.find_matches.clear();
+                    self.find_active_index = None;
                     self.text_cache.clear();
                     self.render_frame();
+                    if self.find_open && !self.find_query.is_empty() {
+                        self.update_find(false);
+                    }
                     if let Some(window) = &self.window {
                         self.update_window_title();
                         self.update_window_min_size();
@@ -2457,6 +2765,37 @@ impl ViewerApp {
         } else {
             scene.append(&doc_scene, None);
         }
+        if !self.find_matches.is_empty() {
+            let find_transform = vello::kurbo::Affine::translate((0.0, nav_bar_h * scale))
+                * vello::kurbo::Affine::scale(scale * self.zoom)
+                * vello::kurbo::Affine::translate((-self.scroll_x, -self.scroll_y));
+            let match_brush = vello::peniko::Brush::Solid(Color::from_rgba8(250, 204, 21, 92));
+            let active_brush = vello::peniko::Brush::Solid(Color::from_rgba8(249, 115, 22, 132));
+            let active_stroke = vello::peniko::Brush::Solid(Color::from_rgba8(234, 88, 12, 220));
+            let stroke_style = vello::kurbo::Stroke::new(1.25 / self.zoom.max(0.1));
+            for (idx, &m) in self.find_matches.iter().enumerate() {
+                let is_active = self.find_active_index == Some(idx);
+                for r in self.text_cache.shaped_texts().match_rects(m, layout) {
+                    let krect = vello::kurbo::Rect::new(r.x, r.y, r.x + r.width, r.y + r.height);
+                    scene.fill(
+                        vello::peniko::Fill::NonZero,
+                        find_transform,
+                        if is_active { &active_brush } else { &match_brush },
+                        None,
+                        &krect,
+                    );
+                    if is_active {
+                        scene.stroke(
+                            &stroke_style,
+                            find_transform,
+                            &active_stroke,
+                            None,
+                            &krect,
+                        );
+                    }
+                }
+            }
+        }
         if let Some(sel) = self.active_text_selection {
             let rects = self.text_cache.shaped_texts().selection_rects(sel, layout);
             if !rects.is_empty() {
@@ -2477,6 +2816,193 @@ impl ViewerApp {
             }
         }
         scene.pop_layer();
+
+        if self.find_open {
+            let bar = compute_find_bar_rect(canvas_w, nav_bar_h);
+            let mut bar_scene = Scene::new();
+            let bg_rr = vello::kurbo::RoundedRect::from_rect(bar, 8.0);
+            bar_scene.fill(
+                vello::peniko::Fill::NonZero,
+                vello::kurbo::Affine::IDENTITY,
+                vello::peniko::Brush::Solid(Color::from_rgba8(30, 41, 59, 245)),
+                None,
+                &bg_rr,
+            );
+            bar_scene.stroke(
+                &vello::kurbo::Stroke::new(1.0),
+                vello::kurbo::Affine::IDENTITY,
+                vello::peniko::Brush::Solid(Color::from_rgba8(51, 65, 85, 255)),
+                None,
+                &bg_rr,
+            );
+
+            let btn_w = 22.0;
+            let gap = 4.0;
+            let close_x0 = bar.x1 - 6.0 - btn_w;
+            let next_x0 = close_x0 - gap - btn_w;
+            let prev_x0 = next_x0 - gap - btn_w;
+            let case_x0 = prev_x0 - gap - btn_w;
+            let count_w = 42.0;
+            let input_rect = vello::kurbo::Rect::new(
+                bar.x0 + 7.0,
+                bar.y0 + 5.0,
+                (case_x0 - count_w - 6.0).max(bar.x0 + 60.0),
+                bar.y1 - 5.0,
+            );
+            let input_rr = vello::kurbo::RoundedRect::from_rect(input_rect, 5.0);
+            bar_scene.fill(
+                vello::peniko::Fill::NonZero,
+                vello::kurbo::Affine::IDENTITY,
+                vello::peniko::Brush::Solid(Color::from_rgba8(15, 23, 42, 255)),
+                None,
+                &input_rr,
+            );
+            let no_matches = !self.find_query.is_empty() && self.find_matches.is_empty();
+            let input_border = if no_matches {
+                Color::from_rgba8(239, 68, 68, 200)
+            } else {
+                Color::from_rgba8(56, 189, 248, 200)
+            };
+            bar_scene.stroke(
+                &vello::kurbo::Stroke::new(1.0),
+                vello::kurbo::Affine::IDENTITY,
+                vello::peniko::Brush::Solid(input_border),
+                None,
+                &input_rr,
+            );
+
+            let baseline_y = bar.y0 + 21.5;
+            if self.find_query.is_empty() {
+                draw_find_bar_text(
+                    &mut bar_scene,
+                    &mut self.font_cx,
+                    &mut self.layout_cx,
+                    "Find...",
+                    12.0,
+                    Color::from_rgba8(148, 163, 184, 180),
+                    input_rect.x0 + 6.0,
+                    baseline_y,
+                );
+            } else {
+                let text_w = draw_find_bar_text(
+                    &mut bar_scene,
+                    &mut self.font_cx,
+                    &mut self.layout_cx,
+                    &self.find_query,
+                    12.0,
+                    Color::from_rgba8(226, 232, 240, 255),
+                    input_rect.x0 + 6.0,
+                    baseline_y,
+                );
+                let caret_x = (input_rect.x0 + 6.0 + text_w + 1.0).min(input_rect.x1 - 4.0);
+                let caret = vello::kurbo::Rect::new(
+                    caret_x,
+                    input_rect.y0 + 4.0,
+                    caret_x + 1.2,
+                    input_rect.y1 - 4.0,
+                );
+                bar_scene.fill(
+                    vello::peniko::Fill::NonZero,
+                    vello::kurbo::Affine::IDENTITY,
+                    vello::peniko::Brush::Solid(Color::from_rgba8(56, 189, 248, 255)),
+                    None,
+                    &caret,
+                );
+            }
+
+            if !self.find_query.is_empty() {
+                let count_label = if self.find_matches.is_empty() {
+                    "0/0".to_string()
+                } else {
+                    format!(
+                        "{}/{}",
+                        self.find_active_index.unwrap_or(0) + 1,
+                        self.find_matches.len()
+                    )
+                };
+                let count_color = if no_matches {
+                    Color::from_rgba8(252, 165, 165, 255)
+                } else {
+                    Color::from_rgba8(148, 163, 184, 255)
+                };
+                draw_find_bar_text(
+                    &mut bar_scene,
+                    &mut self.font_cx,
+                    &mut self.layout_cx,
+                    &count_label,
+                    11.0,
+                    count_color,
+                    input_rect.x1 + 6.0,
+                    baseline_y,
+                );
+            }
+
+            if self.find_case_sensitive {
+                let case_rr = vello::kurbo::RoundedRect::new(
+                    case_x0,
+                    bar.y0 + 6.0,
+                    case_x0 + btn_w,
+                    bar.y1 - 6.0,
+                    4.0,
+                );
+                bar_scene.fill(
+                    vello::peniko::Fill::NonZero,
+                    vello::kurbo::Affine::IDENTITY,
+                    vello::peniko::Brush::Solid(Color::from_rgba8(56, 189, 248, 55)),
+                    None,
+                    &case_rr,
+                );
+            }
+            let muted = Color::from_rgba8(148, 163, 184, 255);
+            let active_c = Color::from_rgba8(224, 242, 254, 255);
+            draw_find_bar_text(
+                &mut bar_scene,
+                &mut self.font_cx,
+                &mut self.layout_cx,
+                "Aa",
+                11.0,
+                if self.find_case_sensitive { active_c } else { muted },
+                case_x0 + 4.0,
+                baseline_y,
+            );
+            draw_find_bar_text(
+                &mut bar_scene,
+                &mut self.font_cx,
+                &mut self.layout_cx,
+                "↑",
+                12.0,
+                muted,
+                prev_x0 + 7.0,
+                baseline_y,
+            );
+            draw_find_bar_text(
+                &mut bar_scene,
+                &mut self.font_cx,
+                &mut self.layout_cx,
+                "↓",
+                12.0,
+                muted,
+                next_x0 + 7.0,
+                baseline_y,
+            );
+            draw_find_bar_text(
+                &mut bar_scene,
+                &mut self.font_cx,
+                &mut self.layout_cx,
+                "×",
+                13.0,
+                muted,
+                close_x0 + 6.5,
+                baseline_y,
+            );
+
+            let bar_affine = if (scale - 1.0).abs() > 0.001 {
+                Some(vello::kurbo::Affine::scale(scale))
+            } else {
+                None
+            };
+            scene.append(&bar_scene, bar_affine);
+        }
 
         if self.inspect_mode {
             let overlay = crate::inspector::InspectOverlayComponent::default();
@@ -3736,6 +4262,11 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     let show_h = self.is_hscroll_active() && content_w > eff_canvas_w + 0.5;
 
                     if state == ElementState::Pressed {
+                        if btn == MouseButton::Left
+                            && self.handle_find_bar_click(point, canvas_w, nav_bar_h)
+                        {
+                            return;
+                        }
                         let v_bottom_limit = if show_h {
                             nav_bar_h + canvas_h - 14.0
                         } else {
@@ -4236,6 +4767,23 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     return;
                 }
 
+                // In-document Find shortcuts (Cmd/Ctrl+F opens Find bar, Cmd/Ctrl+G steps matches)
+                if (self.modifiers.meta || self.modifiers.ctrl)
+                    && (logical_key == Key::Character("f".into())
+                        || logical_key == Key::Character("F".into()))
+                {
+                    self.open_find_bar();
+                    return;
+                }
+                if self.find_open
+                    && (self.modifiers.meta || self.modifiers.ctrl)
+                    && (logical_key == Key::Character("g".into())
+                        || logical_key == Key::Character("G".into()))
+                {
+                    self.step_find(if self.modifiers.shift { -1 } else { 1 });
+                    return;
+                }
+
                 // Text selection clipboard & select-all shortcuts (Cmd/Ctrl+C, Cmd/Ctrl+A)
                 if (self.modifiers.meta || self.modifiers.ctrl)
                     && (logical_key == Key::Character("c".into()) || logical_key == Key::Character("C".into()))
@@ -4257,6 +4805,45 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                         }
                     }
                     return;
+                }
+
+                // When the floating Find bar is open, route typing/Enter/Escape/Backspace to it
+                if self.find_open {
+                    match &logical_key {
+                        Key::Named(NamedKey::Escape) => {
+                            self.close_find_bar();
+                            return;
+                        }
+                        Key::Named(NamedKey::Enter) => {
+                            self.step_find(if self.modifiers.shift { -1 } else { 1 });
+                            return;
+                        }
+                        Key::Named(NamedKey::Backspace) => {
+                            self.find_query.pop();
+                            self.update_find(true);
+                            if let Some(w) = &self.window {
+                                w.request_redraw();
+                            }
+                            return;
+                        }
+                        Key::Named(NamedKey::Space) => {
+                            self.find_query.push(' ');
+                            self.update_find(true);
+                            if let Some(w) = &self.window {
+                                w.request_redraw();
+                            }
+                            return;
+                        }
+                        Key::Character(s) if !self.modifiers.ctrl && !self.modifiers.meta => {
+                            self.find_query.push_str(s.as_str());
+                            self.update_find(true);
+                            if let Some(w) = &self.window {
+                                w.request_redraw();
+                            }
+                            return;
+                        }
+                        _ => {}
+                    }
                 }
 
                 // Shift+Arrow / Shift+Home / Shift+End extends active text selection
