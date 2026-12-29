@@ -12,6 +12,7 @@ use crate::compiler::expanded::NodeId;
 use crate::compiler::layout::{extract_corner_radii, ResolvedLayout};
 use crate::compiler::value::Value;
 use crate::render::color::{color_to_rgba8, parse_color};
+use crate::selection::{ShapedTextCache, ShapedTextEntry};
 
 /// Captures styling parameters for an inline rich text span to detect visual changes.
 #[derive(Clone, Debug, PartialEq)]
@@ -64,13 +65,20 @@ pub struct CachedTextScene {
 #[derive(Default)]
 pub struct TextSceneCache {
     pub entries: HashMap<NodeId, CachedTextScene>,
+    pub shaped_texts: ShapedTextCache,
 }
 
 impl TextSceneCache {
     pub fn new() -> Self {
         Self {
             entries: HashMap::new(),
+            shaped_texts: ShapedTextCache::new(),
         }
+    }
+
+    /// Returns the retained Parley text layouts captured for hit-testing, selection, and copy.
+    pub fn shaped_texts(&self) -> &ShapedTextCache {
+        &self.shaped_texts
     }
 
     pub fn get(&self, id: &NodeId) -> Option<&CachedTextScene> {
@@ -83,6 +91,7 @@ impl TextSceneCache {
 
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.shaped_texts.clear();
     }
 
     pub fn len(&self) -> usize {
@@ -96,6 +105,7 @@ impl TextSceneCache {
     /// Prunes entries for nodes that no longer exist in the active layout.
     pub fn prune(&mut self, active_nodes: &HashSet<NodeId>) {
         self.entries.retain(|id, _| active_nodes.contains(id));
+        self.shaped_texts.retain(active_nodes);
     }
 }
 
@@ -354,6 +364,7 @@ pub fn build_scene(
     }
 
     let mut clip_stack: Vec<ActiveClipEntry> = Vec::new();
+    let mut active_text_order: Vec<NodeId> = Vec::new();
 
     // 2. Iterate in topological painter's order
     for node in layout.render_order() {
@@ -514,6 +525,17 @@ pub fn build_scene(
 
         // If any clip in the active stack is skipped, skip rendering this node
         if clip_stack.iter().any(|e| e.is_skipped) {
+            if node.name == "Text" {
+                let selectable = node
+                    .properties
+                    .get("selectable")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(true);
+                active_text_order.push(node.id);
+                text_cache
+                    .shaped_texts
+                    .update_entry_metadata(node.id, node.rect, node.clip, selectable);
+            }
             continue;
         }
 
@@ -910,6 +932,13 @@ pub fn build_scene(
                     para_opts: para_opts.cache_key(),
                 };
 
+                let selectable = node
+                    .properties
+                    .get("selectable")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(true);
+                active_text_order.push(node.id);
+
                 // Check 1-element cache:
                 if let Some(cached) = text_cache.get(&node.id) {
                     if cached.key == current_key {
@@ -935,6 +964,12 @@ pub fn build_scene(
                         } else {
                             active_scene.append(&cached.scene, Some(tx));
                         }
+                        text_cache.shaped_texts.update_entry_metadata(
+                            node.id,
+                            node.rect,
+                            node.clip,
+                            selectable,
+                        );
                         continue;
                     }
                 }
@@ -1154,6 +1189,7 @@ pub fn build_scene(
                 // Render lines and glyphs into local_scene
                 let all_lines: Vec<_> = layout_text.lines().collect();
                 let total_lines = all_lines.len();
+                let mut line_justify: Vec<(f32, usize)> = Vec::with_capacity(total_lines);
                 for (line_idx, line) in all_lines.into_iter().enumerate() {
                     let (line_space_extra, line_space_limit) =
                         crate::compiler::text::compute_manual_justify_line_spaces(
@@ -1164,6 +1200,7 @@ pub fn build_scene(
                             align_str,
                             node.rect.width,
                         );
+                    line_justify.push((line_space_extra, line_space_limit));
 
                     let mut spaces_applied = 0usize;
                     let mut line_extra_x = 0.0f32;
@@ -1293,6 +1330,19 @@ pub fn build_scene(
                     active_scene.append(&local_scene, Some(tx));
                 }
 
+                let shaped_text = text.to_string();
+                text_cache.shaped_texts.insert(ShapedTextEntry {
+                    node_id: node.id,
+                    layout: layout_text,
+                    shaped_text,
+                    prepared: prep,
+                    rect: node.rect,
+                    y_offset,
+                    clip: node.clip,
+                    line_justify,
+                    selectable,
+                });
+
                 // Save in 1-element cache:
                 text_cache.insert(node.id, CachedTextScene {
                     key: current_key,
@@ -1311,6 +1361,8 @@ pub fn build_scene(
         };
         pop_clip_entry(clip_entry, parent_scene, clip_cache, layout);
     }
+
+    text_cache.shaped_texts.set_active_order(active_text_order);
 
     // Periodically prune dead nodes from caches if they have grown noticeably larger than active nodes
     if text_cache.len() > layout.nodes.len() + 64 {
@@ -1585,6 +1637,85 @@ mod tests {
 
         // Content hash must be 100% identical!
         assert_eq!(hash_before, hash_after, "Clip content hash must be identical when scrolling");
+    }
+
+    #[test]
+    fn test_build_scene_populates_shaped_texts_across_cache_hits() {
+        let src = r#"
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                Native Vello Heading
+            }
+            \Text(x: 20px, y: 55px, font: \Font(size: 16px), selectable: false) {
+                Non-Selectable Button
+            }
+            \Text(x: 20px, y: 90px, font: \Font(size: 16px)) {
+                Body Paragraph
+            }
+        "#;
+        let doc = crate::parser::parse_document(src).expect("parse");
+        let registry = crate::component::ComponentRegistry::standard();
+        let compiled = crate::compiler::CompiledDocument::compile_with_registry(
+            &doc,
+            400.0,
+            200.0,
+            std::path::Path::new("."),
+            &crate::compiler::module::FsResolver,
+            &registry,
+        )
+        .expect("compile");
+
+        let mut font_cx = crate::compiler::text::create_font_context();
+        let mut layout_cx = LayoutContext::new();
+        let mut text_cache = TextSceneCache::new();
+        let mut clip_cache = ClipSceneCache::new();
+        let options = SceneOptions::default();
+
+        // Frame 1: cache miss populates ShapedTextCache
+        let _s1 = build_scene(
+            compiled.layout(),
+            &mut font_cx,
+            &mut layout_cx,
+            &mut text_cache,
+            &mut clip_cache,
+            &options,
+        );
+        assert_eq!(text_cache.shaped_texts().len(), 3);
+        let all1 = text_cache
+            .shaped_texts()
+            .select_all_document()
+            .expect("select_all_document on frame 1");
+        assert_eq!(
+            text_cache.shaped_texts().selected_text(all1),
+            "Native Vello Heading\nBody Paragraph"
+        );
+        let rects1 = text_cache
+            .shaped_texts()
+            .selection_rects(all1, compiled.layout());
+        assert_eq!(rects1.len(), 2);
+
+        // Frame 2: 100% cache hit keeps ShapedTextCache intact and accurate
+        let _s2 = build_scene(
+            compiled.layout(),
+            &mut font_cx,
+            &mut layout_cx,
+            &mut text_cache,
+            &mut clip_cache,
+            &options,
+        );
+        let all2 = text_cache
+            .shaped_texts()
+            .select_all_document()
+            .expect("select_all_document on frame 2");
+        assert_eq!(
+            text_cache.shaped_texts().selected_text(all2),
+            "Native Vello Heading\nBody Paragraph"
+        );
+        assert_eq!(
+            text_cache
+                .shaped_texts()
+                .selection_rects(all2, compiled.layout()),
+            rects1
+        );
     }
 }
 

@@ -619,6 +619,9 @@ impl PlaygroundSession {
             2 => {
                 if self.is_selecting_text {
                     self.is_selecting_text = false;
+                    if let Some(sel) = self.active_selection {
+                        self.active_selection = Some(sel.finish_drag_gesture());
+                    }
                     if self.active_selection.is_some_and(|s| s.is_collapsed())
                         || self.selected_text().is_empty()
                     {

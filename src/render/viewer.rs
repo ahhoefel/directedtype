@@ -27,6 +27,62 @@ use crate::interaction::{Event, EventKind, Modifiers, MouseButton, Point};
 use crate::parser::parse_document_with_file;
 use crate::render::browser_bar::{BrowserBar, BrowserBarHitResult, NavigationHistory};
 use crate::render::scene::{build_scene, ClipSceneCache, SceneOptions, TextSceneCache};
+use crate::selection::{ClickGranularity, DocumentSelection, SelectionMove};
+
+fn has_interactive_pointer_handler(layout: &ResolvedLayout, bubble_path: &[NodeId]) -> bool {
+    for &id in bubble_path {
+        if let Some(node) = layout.get_node(id) {
+            if node.event_handlers.contains_key("on_click")
+                || node.event_handlers.contains_key("on_pointer_down")
+                || node.properties.contains_key("url")
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Copies clean UTF-8 text to the native OS clipboard without adding extra crate dependencies.
+fn copy_to_system_clipboard(text: &str) -> bool {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let run_cmd = |program: &str, args: &[&str], utf8_env: bool| -> bool {
+        let mut cmd = Command::new(program);
+        cmd.args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        if utf8_env {
+            cmd.env("LC_CTYPE", "UTF-8");
+        }
+        let Ok(mut child) = cmd.spawn() else {
+            return false;
+        };
+        if let Some(mut stdin) = child.stdin.take() {
+            if stdin.write_all(text.as_bytes()).is_err() {
+                return false;
+            }
+        }
+        child.wait().map(|s| s.success()).unwrap_or(false)
+    };
+
+    #[cfg(target_os = "macos")]
+    {
+        run_cmd("pbcopy", &[], true)
+    }
+    #[cfg(target_os = "windows")]
+    {
+        run_cmd("clip", &[], false)
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        run_cmd("wl-copy", &[], false)
+            || run_cmd("xclip", &["-selection", "clipboard"], false)
+            || run_cmd("xsel", &["--clipboard", "--input"], false)
+    }
+}
 
 #[cfg(target_os = "macos")]
 fn configure_metal_layer(window: &Window) {
@@ -196,6 +252,13 @@ pub struct ViewerApp {
     focused_node: Option<NodeId>,
     target_node: Option<NodeId>,
 
+    // Text selection state
+    active_text_selection: Option<DocumentSelection>,
+    is_selecting_text: bool,
+    last_click_instant: Option<std::time::Instant>,
+    last_click_pos: Option<Point>,
+    click_count: u8,
+
     // Browser navigation bar
     browser_bar: Option<BrowserBar>,
     watch_tx: Option<std::sync::mpsc::Sender<()>>,
@@ -266,6 +329,11 @@ impl ViewerApp {
             inspector_scrollbar_drag: None,
             focused_node: None,
             target_node: None,
+            active_text_selection: None,
+            is_selecting_text: false,
+            last_click_instant: None,
+            last_click_pos: None,
+            click_count: 0,
             browser_bar,
             watch_tx: None,
         }
@@ -328,9 +396,27 @@ impl ViewerApp {
             inspector_scrollbar_drag: None,
             focused_node,
             target_node: None,
+            active_text_selection: None,
+            is_selecting_text: false,
+            last_click_instant: None,
+            last_click_pos: None,
+            click_count: 0,
             browser_bar,
             watch_tx: None,
         }
+    }
+
+    /// Returns the currently selected clean UTF-8 text in the document (or empty if none).
+    pub fn selected_text(&self) -> String {
+        let Some(sel) = self.active_text_selection else {
+            return String::new();
+        };
+        self.text_cache.shaped_texts().selected_text(sel)
+    }
+
+    fn clear_text_selection(&mut self) -> bool {
+        self.is_selecting_text = false;
+        self.active_text_selection.take().is_some()
     }
 
     /// Registers a callback to receive high-level interaction events.
@@ -1930,6 +2016,9 @@ impl ViewerApp {
         self.selected_node = None;
         self.focused_node = None;
         self.target_node = None;
+        self.active_text_selection = None;
+        self.is_selecting_text = false;
+        self.text_cache.clear();
 
         let display_str = if let Some(anchor) = anchor_part {
             format!("{}#{}", resolved.display(), anchor)
@@ -2066,6 +2155,9 @@ impl ViewerApp {
         self.selected_node = None;
         self.focused_node = None;
         self.target_node = None;
+        self.active_text_selection = None;
+        self.is_selecting_text = false;
+        self.text_cache.clear();
 
         if let Some(_) = &self.window {
             self.update_window_title();
@@ -2214,6 +2306,8 @@ impl ViewerApp {
                     self.inspector_state.console_warnings =
                         new_compiled.warnings().iter().map(|w| w.to_string()).collect();
                     *compiled = new_compiled;
+                    self.active_text_selection = None;
+                    self.is_selecting_text = false;
                     self.text_cache.clear();
                     self.render_frame();
                     if let Some(window) = &self.window {
@@ -2236,6 +2330,8 @@ impl ViewerApp {
                     );
                     self.doc = Some(new_doc);
                     self.static_layout = new_layout;
+                    self.active_text_selection = None;
+                    self.is_selecting_text = false;
                     self.text_cache.clear();
                     self.render_frame();
                     if let Some(window) = &self.window {
@@ -2360,6 +2456,25 @@ impl ViewerApp {
             );
         } else {
             scene.append(&doc_scene, None);
+        }
+        if let Some(sel) = self.active_text_selection {
+            let rects = self.text_cache.shaped_texts().selection_rects(sel, layout);
+            if !rects.is_empty() {
+                let sel_transform = vello::kurbo::Affine::translate((0.0, nav_bar_h * scale))
+                    * vello::kurbo::Affine::scale(scale * self.zoom)
+                    * vello::kurbo::Affine::translate((-self.scroll_x, -self.scroll_y));
+                let sel_brush = vello::peniko::Brush::Solid(Color::from_rgba8(59, 130, 246, 72));
+                for r in rects {
+                    let krect = vello::kurbo::Rect::new(r.x, r.y, r.x + r.width, r.y + r.height);
+                    scene.fill(
+                        vello::peniko::Fill::NonZero,
+                        sel_transform,
+                        &sel_brush,
+                        None,
+                        &krect,
+                    );
+                }
+            }
         }
         scene.pop_layer();
 
@@ -2837,6 +2952,28 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
 
                 let nav_bar_h = self.nav_bar_height();
 
+                // Active text drag selection: extend smoothly without firing element hover events
+                if self.is_selecting_text {
+                    let doc_point = self.window_to_doc_point(point);
+                    if let Some(sel) = self.active_text_selection {
+                        let layout = current_layout(&self.compiled, &self.static_layout);
+                        let next_sel = self
+                            .text_cache
+                            .shaped_texts()
+                            .extend_document_selection(sel, doc_point, layout);
+                        if next_sel != sel {
+                            self.active_text_selection = Some(next_sel);
+                            if let Some(w) = &self.window {
+                                w.request_redraw();
+                            }
+                        }
+                    }
+                    if let Some(w) = &self.window {
+                        w.set_cursor(winit::window::CursorIcon::Text);
+                    }
+                    return;
+                }
+
                 // If pointer is captured by a node, route all movements directly to that node
                 if let Some(target_id) = self.captured_node {
                     let doc_point = self.window_to_doc_point(point);
@@ -3250,7 +3387,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     self.dispatch_event_with_bubble(move_event, &hit_res.bubble_path);
                 }
 
-                // Update cursor icon on hover (e.g. CursorIcon::Pointer when hovering over links or pointer elements)
+                // Update cursor icon on hover (Pointer for links/controls, Text I-beam for selectable Text)
                 if let Some(w) = &self.window {
                     let is_pointer = hit.as_ref().map_or(false, |h| {
                         h.bubble_path.iter().any(|&nid| {
@@ -3264,6 +3401,13 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
 
                     if is_pointer {
                         w.set_cursor(winit::window::CursorIcon::Pointer);
+                    } else if self
+                        .text_cache
+                        .shaped_texts()
+                        .hit_test_text(doc_point, self.layout())
+                        .is_some()
+                    {
+                        w.set_cursor(winit::window::CursorIcon::Text);
                     } else {
                         w.set_cursor(winit::window::CursorIcon::Default);
                     }
@@ -3293,6 +3437,25 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     winit::event::MouseButton::Forward => MouseButton::Other(2),
                     winit::event::MouseButton::Other(c) => MouseButton::Other(c),
                 };
+
+                // If text drag selection was active and left mouse button is released, finalize it
+                if state == ElementState::Released && btn == MouseButton::Left && self.is_selecting_text {
+                    self.is_selecting_text = false;
+                    if let Some(sel) = self.active_text_selection {
+                        self.active_text_selection = Some(sel.finish_drag_gesture());
+                    }
+                    if self
+                        .active_text_selection
+                        .is_some_and(|s| s.is_collapsed())
+                        || self.selected_text().is_empty()
+                    {
+                        self.active_text_selection = None;
+                    }
+                    if let Some(w) = &self.window {
+                        w.request_redraw();
+                    }
+                    return;
+                }
 
                 // If a node held pointer capture and the button is released, dispatch PointerUp directly to it
                 // even if cursor_pos was cleared (e.g. cursor left the window before release).
@@ -3694,6 +3857,10 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                             self.set_focused_node(focus_target);
 
                             // Normal page interaction: inspect cursor is inactive
+                            let interactive_hit = hit.as_ref().is_some_and(|h| {
+                                has_interactive_pointer_handler(self.layout(), &h.bubble_path)
+                            });
+
                             if let Some(ref hit_res) = hit {
                                 self.pressed_node = Some((hit_res.target, btn));
                                 let down_event = Event::new(
@@ -3706,6 +3873,92 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                                 self.dispatch_event_with_bubble(down_event, &hit_res.bubble_path);
                             } else {
                                 self.pressed_node = None;
+                            }
+
+                            // Document text selection on left press when no interactive control owns the hit
+                            if btn == MouseButton::Left {
+                                let consumed = interactive_hit || self.captured_node.is_some();
+                                let mut selection_changed = false;
+                                if !consumed {
+                                    let now = std::time::Instant::now();
+                                    let is_multi = self
+                                        .last_click_instant
+                                        .is_some_and(|t| now.duration_since(t).as_millis() <= 450)
+                                        && self.last_click_pos.is_some_and(|p| {
+                                            let dx = point.x - p.x;
+                                            let dy = point.y - p.y;
+                                            (dx * dx + dy * dy).sqrt() <= 6.0
+                                        });
+                                    self.click_count = if is_multi {
+                                        (self.click_count % 3) + 1
+                                    } else {
+                                        1
+                                    };
+                                    self.last_click_instant = Some(now);
+                                    self.last_click_pos = Some(point);
+
+                                    let layout = current_layout(&self.compiled, &self.static_layout);
+                                    let cache = self.text_cache.shaped_texts();
+                                    let granularity = match self.click_count {
+                                        1 => ClickGranularity::Character,
+                                        2 => ClickGranularity::Word,
+                                        _ => ClickGranularity::Paragraph,
+                                    };
+
+                                    if self.click_count == 1
+                                        && self.modifiers.shift
+                                        && self.active_text_selection.is_some()
+                                    {
+                                        if let Some(existing) = self.active_text_selection {
+                                            let extended = cache.extend_document_selection(
+                                                existing, doc_point, layout,
+                                            );
+                                            self.active_text_selection = Some(extended);
+                                            self.is_selecting_text = true;
+                                            self.pressed_node = None;
+                                            selection_changed = true;
+                                        }
+                                    } else if granularity != ClickGranularity::Character {
+                                        if let Some(sel) =
+                                            cache.selection_from_click(doc_point, granularity, layout)
+                                        {
+                                            self.active_text_selection = Some(sel);
+                                            self.is_selecting_text = true;
+                                            self.pressed_node = None;
+                                            selection_changed = true;
+                                        } else {
+                                            selection_changed = self.clear_text_selection();
+                                        }
+                                    } else {
+                                        let text_hit = if let Some(direct) =
+                                            cache.hit_test_text(doc_point, layout)
+                                        {
+                                            Some(direct)
+                                        } else if !cache.hits_non_selectable_text(doc_point, layout)
+                                        {
+                                            cache.hit_test_for_drag(doc_point, layout)
+                                        } else {
+                                            None
+                                        };
+                                        if let Some(th) = text_hit {
+                                            let had_prev = self.active_text_selection.is_some();
+                                            self.active_text_selection =
+                                                Some(DocumentSelection::collapsed(th.into()));
+                                            self.is_selecting_text = true;
+                                            self.pressed_node = None;
+                                            selection_changed = had_prev;
+                                        } else {
+                                            selection_changed = self.clear_text_selection();
+                                        }
+                                    }
+                                } else {
+                                    selection_changed = self.clear_text_selection();
+                                }
+                                if selection_changed {
+                                    if let Some(w) = &self.window {
+                                        w.request_redraw();
+                                    }
+                                }
                             }
                         }
                         ElementState::Released => {
@@ -3814,6 +4067,7 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                         }
                     }
                     self.pressed_node = None;
+                    self.is_selecting_text = false;
                     self.is_dragging_scrollbar = false;
                     self.is_dragging_h_scrollbar = false;
                     self.inspector_scrollbar_drag = None;
@@ -3982,6 +4236,71 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     return;
                 }
 
+                // Text selection clipboard & select-all shortcuts (Cmd/Ctrl+C, Cmd/Ctrl+A)
+                if (self.modifiers.meta || self.modifiers.ctrl)
+                    && (logical_key == Key::Character("c".into()) || logical_key == Key::Character("C".into()))
+                {
+                    let text = self.selected_text();
+                    if !text.is_empty() {
+                        let _ = copy_to_system_clipboard(&text);
+                    }
+                    return;
+                }
+                if (self.modifiers.meta || self.modifiers.ctrl)
+                    && (logical_key == Key::Character("a".into()) || logical_key == Key::Character("A".into()))
+                {
+                    if let Some(all) = self.text_cache.shaped_texts().select_all_document() {
+                        self.active_text_selection = Some(all);
+                        self.is_selecting_text = false;
+                        if let Some(w) = &self.window {
+                            w.request_redraw();
+                        }
+                    }
+                    return;
+                }
+
+                // Shift+Arrow / Shift+Home / Shift+End extends active text selection
+                if self.modifiers.shift && self.active_text_selection.is_some() {
+                    let word_mod = self.modifiers.alt || self.modifiers.ctrl;
+                    let movement = match &logical_key {
+                        Key::Named(NamedKey::ArrowLeft) => Some(if self.modifiers.meta {
+                            SelectionMove::LineStart
+                        } else if word_mod {
+                            SelectionMove::WordLeft
+                        } else {
+                            SelectionMove::Left
+                        }),
+                        Key::Named(NamedKey::ArrowRight) => Some(if self.modifiers.meta {
+                            SelectionMove::LineEnd
+                        } else if word_mod {
+                            SelectionMove::WordRight
+                        } else {
+                            SelectionMove::Right
+                        }),
+                        Key::Named(NamedKey::ArrowUp) => Some(SelectionMove::Up),
+                        Key::Named(NamedKey::ArrowDown) => Some(SelectionMove::Down),
+                        Key::Named(NamedKey::Home) => Some(SelectionMove::LineStart),
+                        Key::Named(NamedKey::End) => Some(SelectionMove::LineEnd),
+                        _ => None,
+                    };
+                    if let Some(mv) = movement {
+                        if let Some(sel) = self.active_text_selection {
+                            let layout = current_layout(&self.compiled, &self.static_layout);
+                            let next_sel = self
+                                .text_cache
+                                .shaped_texts()
+                                .extend_selection_by_key(sel, mv, layout);
+                            if next_sel != sel {
+                                self.active_text_selection = Some(next_sel);
+                                if let Some(w) = &self.window {
+                                    w.request_redraw();
+                                }
+                            }
+                        }
+                        return;
+                    }
+                }
+
                 // 3. Document interaction shortcuts:
                 match logical_key {
                 Key::Named(NamedKey::Tab) => {
@@ -4052,7 +4371,11 @@ impl ApplicationHandler<ViewerUserEvent> for ViewerApp {
                     event_loop.exit();
                 }
                 Key::Named(NamedKey::Escape) => {
-                    if self.inspect_mode && self.inspector_state.inspect_cursor_active {
+                    if self.clear_text_selection() {
+                        if let Some(w) = &self.window {
+                            w.request_redraw();
+                        }
+                    } else if self.inspect_mode && self.inspector_state.inspect_cursor_active {
                         self.inspector_state.inspect_cursor_active = false;
                         self.inspector_state.set_hovered_id(None);
                         println!("[Inspector] Pick cursor deactivated (Escape)");

@@ -116,6 +116,10 @@ pub enum SelectionMove {
 pub struct DocumentSelection {
     pub anchor: TextPosition,
     pub focus: TextPosition,
+    /// When initiated by a double-click (`Word`) or triple-click (`Paragraph`), pins the
+    /// initial `(granularity, unit_start, unit_end)` in `anchor.node_id` so pointer jitter
+    /// or dragging extends by whole words/paragraphs instead of collapsing back to the click point.
+    anchor_unit: Option<(ClickGranularity, Cursor, Cursor)>,
     single_node_selection: Option<Selection>,
 }
 
@@ -126,6 +130,7 @@ impl DocumentSelection {
         Self {
             anchor: pos,
             focus: pos,
+            anchor_unit: None,
             single_node_selection: Some(Selection::from(pos.cursor)),
         }
     }
@@ -141,19 +146,54 @@ impl DocumentSelection {
         Self {
             anchor,
             focus,
+            anchor_unit: None,
             single_node_selection,
         }
     }
 
-    /// Wraps a native Parley `Selection` within a single `\Text` node (preserving word/line
-    /// granularity metadata for drag extension).
+    /// Wraps a native Parley `Selection` within a single `\Text` node.
     #[inline]
     pub fn from_node_selection(node_id: NodeId, selection: Selection) -> Self {
         Self {
             anchor: TextPosition::new(node_id, selection.anchor()),
             focus: TextPosition::new(node_id, selection.focus()),
+            anchor_unit: None,
             single_node_selection: Some(selection),
         }
+    }
+
+    /// Wraps a double-click (`Word`) or triple-click (`Paragraph`) selection, pinning the
+    /// initial word/paragraph unit for the duration of the drag gesture.
+    #[inline]
+    pub fn from_unit_selection(
+        node_id: NodeId,
+        granularity: ClickGranularity,
+        unit_start: Cursor,
+        unit_end: Cursor,
+    ) -> Self {
+        let (start, end) = if unit_start.index() <= unit_end.index() {
+            (unit_start, unit_end)
+        } else {
+            (unit_end, unit_start)
+        };
+        let sel = Selection::new(start, end);
+        Self {
+            anchor: TextPosition::new(node_id, start),
+            focus: TextPosition::new(node_id, end),
+            anchor_unit: match granularity {
+                ClickGranularity::Character => None,
+                g => Some((g, start, end)),
+            },
+            single_node_selection: Some(sel),
+        }
+    }
+
+    /// Releases any pinned word/paragraph drag unit once the pointer button is released,
+    /// so subsequent `Shift+Click` gestures extend at exact character granularity.
+    #[inline]
+    pub fn finish_drag_gesture(mut self) -> Self {
+        self.anchor_unit = None;
+        self
     }
 
     /// Returns `true` if `anchor` and `focus` refer to the exact same byte position in the same node.
@@ -744,6 +784,36 @@ impl ShapedTextCache {
         self.entries.insert(id, entry);
     }
 
+    /// Updates mutable per-frame coordinate/clip/selectability metadata on an already-cached
+    /// `ShapedTextEntry` (used by `TextSceneCache` / `ClipSceneCache` hits to avoid re-shaping).
+    pub fn update_entry_metadata(
+        &mut self,
+        id: NodeId,
+        rect: Rect,
+        clip: Option<NodeId>,
+        selectable: bool,
+    ) {
+        if let Some(entry) = self.entries.get_mut(&id) {
+            entry.rect = rect;
+            entry.clip = clip;
+            entry.selectable = selectable;
+        }
+    }
+
+    /// Replaces the active painter's order with `active_order` (filtering to IDs currently cached).
+    pub fn set_active_order(&mut self, active_order: Vec<NodeId>) {
+        self.order = active_order
+            .into_iter()
+            .filter(|id| self.entries.contains_key(id))
+            .collect();
+    }
+
+    /// Retains only cached entries whose `NodeId` is in `active_ids`.
+    pub fn retain(&mut self, active_ids: &HashSet<NodeId>) {
+        self.entries.retain(|id, _| active_ids.contains(id));
+        self.order.retain(|id| active_ids.contains(id));
+    }
+
     pub fn get(&self, id: NodeId) -> Option<&ShapedTextEntry> {
         self.entries.get(&id)
     }
@@ -870,8 +940,8 @@ impl ShapedTextCache {
         Some(TextHit { node_id, cursor })
     }
 
-    /// Extends an active `DocumentSelection` to `doc_point`, smoothly transitioning between
-    /// single-node Parley selection and multi-node cross-block selection.
+    /// Extends an active `DocumentSelection` to `doc_point`, preserving pinned word/paragraph
+    /// granularity for double/triple-click drags and smoothly crossing `\Text` block boundaries.
     pub fn extend_document_selection(
         &self,
         current: DocumentSelection,
@@ -881,6 +951,88 @@ impl ShapedTextCache {
         let Some(target) = self.hit_test_for_drag(doc_point, layout) else {
             return current;
         };
+
+        if let Some((granularity, unit_start, unit_end)) = current.anchor_unit {
+            let order = self.selectable_reading_order();
+            let Some(anchor_idx) = order.iter().position(|&id| id == current.anchor.node_id) else {
+                return current;
+            };
+            let Some(target_idx) = order.iter().position(|&id| id == target.node_id) else {
+                return current;
+            };
+            let Some(target_entry) = self.entries.get(&target.node_id) else {
+                return current;
+            };
+
+            let (next_anchor, next_focus) = match granularity {
+                ClickGranularity::Paragraph => match target_idx.cmp(&anchor_idx) {
+                    std::cmp::Ordering::Equal => (
+                        TextPosition::new(current.anchor.node_id, unit_start),
+                        TextPosition::new(current.anchor.node_id, unit_end),
+                    ),
+                    std::cmp::Ordering::Greater => (
+                        TextPosition::new(current.anchor.node_id, unit_start),
+                        TextPosition::new(target.node_id, target_entry.end_cursor()),
+                    ),
+                    std::cmp::Ordering::Less => (
+                        TextPosition::new(current.anchor.node_id, unit_end),
+                        TextPosition::new(target.node_id, target_entry.start_cursor()),
+                    ),
+                },
+                ClickGranularity::Word => {
+                    let (tw_start, tw_end) = if target_entry.contains_doc_point(doc_point, layout)
+                        || target_entry
+                            .visible_doc_bounds(layout)
+                            .is_some_and(|v| doc_point.y >= v.y && doc_point.y <= v.y + v.height)
+                    {
+                        let (lx, ly) = target_entry.doc_point_to_local(doc_point, layout);
+                        let word = target_entry.word_selection_from_point_local(lx, ly);
+                        if word.anchor().index() <= word.focus().index() {
+                            (word.anchor(), word.focus())
+                        } else {
+                            (word.focus(), word.anchor())
+                        }
+                    } else {
+                        (target.cursor, target.cursor)
+                    };
+
+                    match target_idx.cmp(&anchor_idx) {
+                        std::cmp::Ordering::Equal => {
+                            if tw_start.index() < unit_start.index() {
+                                (
+                                    TextPosition::new(current.anchor.node_id, unit_end),
+                                    TextPosition::new(target.node_id, tw_start),
+                                )
+                            } else if tw_end.index() > unit_end.index() {
+                                (
+                                    TextPosition::new(current.anchor.node_id, unit_start),
+                                    TextPosition::new(target.node_id, tw_end),
+                                )
+                            } else {
+                                (
+                                    TextPosition::new(current.anchor.node_id, unit_start),
+                                    TextPosition::new(current.anchor.node_id, unit_end),
+                                )
+                            }
+                        }
+                        std::cmp::Ordering::Greater => (
+                            TextPosition::new(current.anchor.node_id, unit_start),
+                            TextPosition::new(target.node_id, tw_end),
+                        ),
+                        std::cmp::Ordering::Less => (
+                            TextPosition::new(current.anchor.node_id, unit_end),
+                            TextPosition::new(target.node_id, tw_start),
+                        ),
+                    }
+                }
+                ClickGranularity::Character => (current.anchor, target.into()),
+            };
+
+            let mut updated = DocumentSelection::new(next_anchor, next_focus);
+            updated.anchor_unit = current.anchor_unit;
+            return updated;
+        }
+
         if target.node_id == current.anchor.node_id {
             if let (Some(entry), Some(single_sel)) = (
                 self.entries.get(&target.node_id),
@@ -922,11 +1074,19 @@ impl ShapedTextCache {
             ClickGranularity::Word => {
                 let (lx, ly) = entry.doc_point_to_local(doc_point, layout);
                 let word_sel = entry.word_selection_from_point_local(lx, ly);
-                Some(DocumentSelection::from_node_selection(hit.node_id, word_sel))
+                Some(DocumentSelection::from_unit_selection(
+                    hit.node_id,
+                    ClickGranularity::Word,
+                    word_sel.anchor(),
+                    word_sel.focus(),
+                ))
             }
-            ClickGranularity::Paragraph => {
-                Some(DocumentSelection::from_node_selection(hit.node_id, entry.select_all()))
-            }
+            ClickGranularity::Paragraph => Some(DocumentSelection::from_unit_selection(
+                hit.node_id,
+                ClickGranularity::Paragraph,
+                entry.start_cursor(),
+                entry.end_cursor(),
+            )),
         }
     }
 
@@ -1049,6 +1209,9 @@ impl ShapedTextCache {
             return Vec::new();
         }
         if let Some((node_id, single_sel)) = selection.single_node_selection() {
+            if !self.order.contains(&node_id) {
+                return Vec::new();
+            }
             return self.selection_rects_for_node(node_id, single_sel, layout);
         }
 
@@ -1090,6 +1253,9 @@ impl ShapedTextCache {
             return String::new();
         }
         if let Some((node_id, single_sel)) = selection.single_node_selection() {
+            if !self.order.contains(&node_id) {
+                return String::new();
+            }
             return self.selected_text_for_node(node_id, single_sel);
         }
 
@@ -1748,6 +1914,43 @@ mod tests {
         assert!(
             down_text.contains('\n') && down_text.starts_with("Hello World\n"),
             "expected Shift+Down to cross into Second Line, got {down_text:?}"
+        );
+
+        // Regression test: pointer jitter after triple-click must keep the entire paragraph selected
+        let para_after_jitter = cache.extend_document_selection(
+            para_sel,
+            Point::new(click_pt.x + 2.0, click_pt.y + 1.0),
+            compiled.layout(),
+        );
+        assert_eq!(
+            cache.selected_text(para_after_jitter),
+            "Hello World",
+            "triple-click followed by 2px pointer jitter must NOT shrink paragraph selection"
+        );
+
+        // Dragging down after triple-click extends whole-paragraph to include all of "Second Line"
+        let e1 = cache.get(order[1]).unwrap();
+        let para_drag_down = cache.extend_document_selection(
+            para_after_jitter,
+            Point::new(e1.rect.x + 8.0, e1.rect.y + 8.0),
+            compiled.layout(),
+        );
+        assert_eq!(
+            cache.selected_text(para_drag_down),
+            "Hello World\nSecond Line",
+            "triple-click drag down should select full second paragraph"
+        );
+
+        // Regression test: pointer jitter after double-click must keep the entire word selected
+        let word_after_jitter = cache.extend_document_selection(
+            word_sel,
+            Point::new(click_pt.x - 2.0, click_pt.y),
+            compiled.layout(),
+        );
+        assert_eq!(
+            cache.selected_text(word_after_jitter).trim(),
+            "Hello",
+            "double-click followed by 2px pointer jitter must NOT shrink word selection"
         );
     }
 }
