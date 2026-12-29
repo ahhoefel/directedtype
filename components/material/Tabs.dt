@@ -481,14 +481,16 @@
     \let icon_node = \Text(
         x: icon_x,
         y: icon_y,
-        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000)
+        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000),
+        selectable: false
     ) { \(icon) };
 
     \let label_node = \Text(
         x: label_x,
         y: label_y,
         font: \Font(font: label_font, color: has_label ? resolved_text_color : #00000000),
-        text_bounds: tab_text_bounds
+        text_bounds: tab_text_bounds,
+        selectable: false
     ) { \(label) };
 }
 
@@ -676,14 +678,16 @@
     \let icon_node = \Text(
         x: icon_x,
         y: icon_y,
-        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000)
+        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000),
+        selectable: false
     ) { \(icon) };
 
     \let label_node = \Text(
         x: label_x,
         y: label_y,
         font: \Font(font: label_font, color: has_label ? resolved_text_color : #00000000),
-        text_bounds: tab_text_bounds
+        text_bounds: tab_text_bounds,
+        selectable: false
     ) { \(label) };
 }
 
@@ -865,14 +869,16 @@
     \let icon_node = \Text(
         x: icon_x,
         y: icon_y,
-        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000)
+        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000),
+        selectable: false
     ) { \(icon) };
 
     \let label_node = \Text(
         x: label_x,
         y: label_y,
         font: \Font(font: env.font, color: has_label ? resolved_text_color : #00000000),
-        text_bounds: tab_text_bounds
+        text_bounds: tab_text_bounds,
+        selectable: false
     ) {
         \Children
     };
@@ -1061,14 +1067,16 @@
     \let icon_node = \Text(
         x: icon_x,
         y: icon_y,
-        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000)
+        font: \Font(font: icon_font, color: has_icon ? resolved_text_color : #00000000),
+        selectable: false
     ) { \(icon) };
 
     \let label_node = \Text(
         x: label_x,
         y: label_y,
         font: \Font(font: env.font, color: has_label ? resolved_text_color : #00000000),
-        text_bounds: tab_text_bounds
+        text_bounds: tab_text_bounds,
+        selectable: false
     ) {
         \Children
     };

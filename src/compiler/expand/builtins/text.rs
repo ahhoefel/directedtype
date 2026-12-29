@@ -113,6 +113,7 @@ impl BuiltinPrimitive for TextPrimitive {
         const TEXT_DEFAULTS: &[(&str, BuiltinDefault)] = &[
             ("width", BuiltinDefault::Unset),
             ("underline", BuiltinDefault::Bool(false)),
+            ("selectable", BuiltinDefault::Bool(true)),
             ("z", BuiltinDefault::Integer(0)),
             ("pagination", BuiltinDefault::Expr("\\Pagination(breakable: true)")),
             ("cursor", BuiltinDefault::String("Default")),
@@ -138,6 +139,7 @@ impl BuiltinPrimitive for TextPrimitive {
             "font",
             "paragraph_style",
             "underline",
+            "selectable",
             "text_bounds",
             "lang",
             "clip",
@@ -165,7 +167,7 @@ impl BuiltinPrimitive for TextPrimitive {
             "hyphens" => Some(StaticType::Enum("Hyphens".to_string())),
             "overflow_wrap" => Some(StaticType::Enum("OverflowWrap".to_string())),
             "paragraph_style" => Some(StaticType::Node("ParagraphStyle".to_string())),
-            "underline" => Some(StaticType::Boolean),
+            "underline" | "selectable" => Some(StaticType::Boolean),
             "text_bounds" => Some(StaticType::Node("TextBounds".to_string())),
             _ => default_builtin_port_type(port_name),
         }

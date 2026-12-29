@@ -390,7 +390,7 @@ pub(in crate::compiler::expand) fn default_builtin_port_type(port_name: &str) ->
             Some(StaticType::String)
         }
         p if p == "__text" || p.starts_with("__inline_") => Some(StaticType::String),
-        "underline" | "italic" | "small_caps" => Some(StaticType::Boolean),
+        "underline" | "italic" | "small_caps" | "selectable" => Some(StaticType::Boolean),
         "clip" | "up" => Some(StaticType::Node("Clip".to_string())),
         "pagination" => Some(StaticType::Node("Pagination".to_string())),
         "paragraph_style" => Some(StaticType::Node("ParagraphStyle".to_string())),

@@ -1669,7 +1669,7 @@ fn builtin_member_type(member: &str) -> Option<&'static str> {
             Some("Color")
         }
         "underline" | "hover_underline" | "focused_underline" | "italic" | "bold"
-        | "small_caps" | "breakable" | "is_first" | "is_last" | "is_odd" | "is_even"
+        | "small_caps" | "selectable" | "breakable" | "is_first" | "is_last" | "is_odd" | "is_even"
         | "checked" | "disabled" | "selected" | "active" | "focused" | "hovered"
         | "pressed" | "dragging" => Some("Boolean"),
         "text" | "title" | "label" | "family" | "url" | "name" | "running_chapter" => {

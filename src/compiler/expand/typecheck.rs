@@ -752,7 +752,7 @@ pub(super) fn validate_and_coerce_primitive_port_literal(
                 });
             }
         }
-    } else if matches!(port_name, "italic" | "small_caps" | "underline") {
+    } else if matches!(port_name, "italic" | "small_caps" | "underline" | "selectable") {
         let unlowered_lit = match orig_expr {
             Expr::Literal(lit) => Some(lit.clone()),
             _ => None,

@@ -188,7 +188,8 @@
     \let radio_label = \Text(
         x: x + control_size + eff_gap,
         y: y + max(0px, (resolved_h - radio_label.height) / 2),
-        font: \Font(font: env.font, color: has_label ? label_color : #00000000)
+        font: \Font(font: env.font, color: has_label ? label_color : #00000000),
+        selectable: false
     ) { \(label) };
 }
 

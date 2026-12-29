@@ -62,6 +62,104 @@ pub struct TextHit {
     pub cursor: Cursor,
 }
 
+/// A single endpoint (anchor or focus) of a document-wide text selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextPosition {
+    pub node_id: NodeId,
+    pub cursor: Cursor,
+}
+
+impl TextPosition {
+    #[inline]
+    pub const fn new(node_id: NodeId, cursor: Cursor) -> Self {
+        Self { node_id, cursor }
+    }
+}
+
+impl From<TextHit> for TextPosition {
+    #[inline]
+    fn from(hit: TextHit) -> Self {
+        Self {
+            node_id: hit.node_id,
+            cursor: hit.cursor,
+        }
+    }
+}
+
+/// A document-wide text selection spanning one or more selectable `\Text` nodes
+/// in canonical reading order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DocumentSelection {
+    pub anchor: TextPosition,
+    pub focus: TextPosition,
+    single_node_selection: Option<Selection>,
+}
+
+impl DocumentSelection {
+    /// Creates a collapsed selection at `pos`.
+    #[inline]
+    pub fn collapsed(pos: TextPosition) -> Self {
+        Self {
+            anchor: pos,
+            focus: pos,
+            single_node_selection: Some(Selection::from(pos.cursor)),
+        }
+    }
+
+    /// Creates a selection between `anchor` and `focus` (same or different `\Text` nodes).
+    #[inline]
+    pub fn new(anchor: TextPosition, focus: TextPosition) -> Self {
+        let single_node_selection = if anchor.node_id == focus.node_id {
+            Some(Selection::new(anchor.cursor, focus.cursor))
+        } else {
+            None
+        };
+        Self {
+            anchor,
+            focus,
+            single_node_selection,
+        }
+    }
+
+    /// Wraps a native Parley `Selection` within a single `\Text` node (preserving word/line
+    /// granularity metadata for drag extension).
+    #[inline]
+    pub fn from_node_selection(node_id: NodeId, selection: Selection) -> Self {
+        Self {
+            anchor: TextPosition::new(node_id, selection.anchor()),
+            focus: TextPosition::new(node_id, selection.focus()),
+            single_node_selection: Some(selection),
+        }
+    }
+
+    /// Returns `true` if `anchor` and `focus` refer to the exact same byte position in the same node.
+    #[inline]
+    pub fn is_collapsed(&self) -> bool {
+        self.anchor.node_id == self.focus.node_id
+            && self.anchor.cursor.index() == self.focus.cursor.index()
+    }
+
+    /// Returns `true` when both endpoints live within the same `\Text` node.
+    #[inline]
+    pub fn is_single_node(&self) -> bool {
+        self.anchor.node_id == self.focus.node_id
+    }
+
+    /// Returns the single-node Parley `Selection` when both endpoints share one `\Text` node.
+    #[inline]
+    pub fn single_node_selection(&self) -> Option<(NodeId, Selection)> {
+        if self.anchor.node_id == self.focus.node_id {
+            Some((
+                self.anchor.node_id,
+                self.single_node_selection
+                    .unwrap_or_else(|| Selection::new(self.anchor.cursor, self.focus.cursor)),
+            ))
+        } else {
+            None
+        }
+    }
+}
+
 /// Retained Parley layout and coordinate metadata for a single rendered `\Text` primitive.
 ///
 /// Populated during painting (e.g. `CpuRenderer` or Vello `TextSceneCache`) so hit-testing,
@@ -135,11 +233,53 @@ impl ShapedTextEntry {
         selection.extend_to_point(&self.layout, unstretched_x as f32, local_y as f32)
     }
 
+    /// Returns a cursor positioned at the start (byte 0) of this text node.
+    #[inline]
+    pub fn start_cursor(&self) -> Cursor {
+        Cursor::from_byte_index(&self.layout, 0, Affinity::Downstream)
+    }
+
+    /// Returns a cursor positioned at the end of this text node.
+    #[inline]
+    pub fn end_cursor(&self) -> Cursor {
+        Cursor::from_byte_index(&self.layout, self.shaped_text.len(), Affinity::Upstream)
+    }
+
     /// Computes a full-node selection covering the entire shaped text.
     pub fn select_all(&self) -> Selection {
-        let start = Cursor::from_byte_index(&self.layout, 0, Affinity::Downstream);
-        let end = Cursor::from_byte_index(&self.layout, self.shaped_text.len(), Affinity::Upstream);
-        Selection::new(start, end)
+        Selection::new(self.start_cursor(), self.end_cursor())
+    }
+
+    /// Returns `true` if `doc_point` falls inside this node's visual text box and enclosing `\Clip` chain.
+    pub fn contains_doc_point(&self, doc_point: Point, layout: &ResolvedLayout) -> bool {
+        if !layout.clip_chain_contains(self.clip, doc_point) {
+            return false;
+        }
+        let (clip_sx, clip_sy) = layout.clip_scroll_offset(self.clip);
+        let static_pt = Point::new(doc_point.x + clip_sx, doc_point.y + clip_sy);
+
+        let visual_top = self.rect.y + self.y_offset;
+        let visual_bottom = visual_top + (self.layout.height() as f64);
+        let min_y = self.rect.y.min(visual_top);
+        let max_y = (self.rect.y + self.rect.height).max(visual_bottom);
+        let visual_width = self.rect.width.max(self.layout.width() as f64);
+
+        static_pt.x >= self.rect.x
+            && static_pt.x <= self.rect.x + visual_width
+            && static_pt.y >= min_y
+            && static_pt.y <= max_y
+    }
+
+    /// Returns the visible document-space bounding box of this text node after applying
+    /// `\Clip` scroll offsets and intersecting with every enclosing `\Clip` container.
+    pub fn visible_doc_bounds(&self, layout: &ResolvedLayout) -> Option<SelectionRect> {
+        let visual_top = self.rect.y + self.y_offset;
+        let visual_bottom = visual_top + (self.layout.height() as f64);
+        let min_y = self.rect.y.min(visual_top);
+        let max_y = (self.rect.y + self.rect.height).max(visual_bottom);
+        let visual_width = self.rect.width.max(self.layout.width() as f64);
+        let local = SelectionRect::new(0.0, min_y - visual_top, visual_width, max_y - min_y);
+        self.local_rect_to_clipped_doc(local, layout)
     }
 
     /// Computes the caret rectangle for `cursor` in document coordinates (clipped to `\Clip`).
@@ -596,6 +736,23 @@ impl ShapedTextCache {
         self.entries.is_empty()
     }
 
+    /// Returns all selectable, non-empty cached `\Text` nodes in canonical reading order
+    /// (document expansion / DOM tree order, independent of explicit `z`-index elevation).
+    pub fn selectable_reading_order(&self) -> Vec<NodeId> {
+        let mut ids: Vec<NodeId> = self
+            .order
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.entries
+                    .get(id)
+                    .is_some_and(|e| e.selectable && !e.shaped_text.is_empty())
+            })
+            .collect();
+        ids.sort_by_key(|id| id.0);
+        ids
+    }
+
     /// Hit-tests `doc_point` in reverse painter's order against all selectable cached `\Text`
     /// nodes, strictly respecting enclosing `\Clip` boundaries and scroll offsets.
     pub fn hit_test_text(&self, doc_point: Point, layout: &ResolvedLayout) -> Option<TextHit> {
@@ -603,37 +760,216 @@ impl ShapedTextCache {
             let Some(entry) = self.entries.get(&node_id) else {
                 continue;
             };
-            if !entry.selectable {
+            if !entry.selectable || entry.shaped_text.is_empty() {
                 continue;
             }
-            if !layout.clip_chain_contains(entry.clip, doc_point) {
-                continue;
-            }
-            let (clip_sx, clip_sy) = layout.clip_scroll_offset(entry.clip);
-            let static_pt = Point::new(doc_point.x + clip_sx, doc_point.y + clip_sy);
-
-            // Check against the visual line box bounds (which may extend slightly beyond trimmed
-            // `start_at`/`end_at` box edges for ascenders/descenders).
-            let visual_top = entry.rect.y + entry.y_offset;
-            let visual_bottom = visual_top + (entry.layout.height() as f64);
-            let min_y = entry.rect.y.min(visual_top);
-            let max_y = (entry.rect.y + entry.rect.height).max(visual_bottom);
-            let visual_width = entry.rect.width.max(entry.layout.width() as f64);
-
-            if static_pt.x < entry.rect.x
-                || static_pt.x > entry.rect.x + visual_width
-                || static_pt.y < min_y
-                || static_pt.y > max_y
-            {
+            if !entry.contains_doc_point(doc_point, layout) {
                 continue;
             }
 
-            let local_x = static_pt.x - entry.rect.x;
-            let local_y = static_pt.y - visual_top;
+            let (local_x, local_y) = entry.doc_point_to_local(doc_point, layout);
             let cursor = entry.hit_test_local(local_x, local_y);
             return Some(TextHit { node_id, cursor });
         }
         None
+    }
+
+    /// Returns `true` if `doc_point` directly hits a rendered non-selectable `\Text` node
+    /// (such as a Material button/switch/tab label or `\Text(selectable: false)`).
+    pub fn hits_non_selectable_text(&self, doc_point: Point, layout: &ResolvedLayout) -> bool {
+        for &node_id in self.order.iter().rev() {
+            let Some(entry) = self.entries.get(&node_id) else {
+                continue;
+            };
+            if entry.shaped_text.is_empty() || !entry.contains_doc_point(doc_point, layout) {
+                continue;
+            }
+            return !entry.selectable;
+        }
+        false
+    }
+
+    /// Resolves `doc_point` to a selectable `TextHit` for drag-selection, falling back to
+    /// nearest-block clamping when the pointer passes through margins or whitespace gaps
+    /// between `\Text` blocks.
+    pub fn hit_test_for_drag(&self, doc_point: Point, layout: &ResolvedLayout) -> Option<TextHit> {
+        if let Some(direct) = self.hit_test_text(doc_point, layout) {
+            return Some(direct);
+        }
+
+        let order = self.selectable_reading_order();
+        let mut best: Option<(NodeId, SelectionRect, f64)> = None;
+
+        for node_id in order {
+            let Some(entry) = self.entries.get(&node_id) else {
+                continue;
+            };
+            let Some(vis) = entry.visible_doc_bounds(layout) else {
+                continue;
+            };
+
+            let dx = if doc_point.x < vis.x {
+                vis.x - doc_point.x
+            } else if doc_point.x > vis.x + vis.width {
+                doc_point.x - (vis.x + vis.width)
+            } else {
+                0.0
+            };
+            let dy = if doc_point.y < vis.y {
+                vis.y - doc_point.y
+            } else if doc_point.y > vis.y + vis.height {
+                doc_point.y - (vis.y + vis.height)
+            } else {
+                0.0
+            };
+            let dist_sq = dx * dx + dy * dy;
+
+            let is_better = match best {
+                None => true,
+                Some((_, _, best_sq)) => dist_sq < best_sq - 1e-6,
+            };
+            if is_better {
+                best = Some((node_id, vis, dist_sq));
+            }
+        }
+
+        let (node_id, vis, _) = best?;
+        let entry = self.entries.get(&node_id)?;
+        let cursor = if doc_point.y < vis.y {
+            entry.start_cursor()
+        } else if doc_point.y > vis.y + vis.height {
+            entry.end_cursor()
+        } else {
+            let (lx, ly) = entry.doc_point_to_local(doc_point, layout);
+            entry.hit_test_local(lx, ly)
+        };
+        Some(TextHit { node_id, cursor })
+    }
+
+    /// Extends an active `DocumentSelection` to `doc_point`, smoothly transitioning between
+    /// single-node Parley selection and multi-node cross-block selection.
+    pub fn extend_document_selection(
+        &self,
+        current: DocumentSelection,
+        doc_point: Point,
+        layout: &ResolvedLayout,
+    ) -> DocumentSelection {
+        let Some(target) = self.hit_test_for_drag(doc_point, layout) else {
+            return current;
+        };
+        if target.node_id == current.anchor.node_id {
+            if let (Some(entry), Some(single_sel)) = (
+                self.entries.get(&target.node_id),
+                current.single_node_selection,
+            ) {
+                let (lx, ly) = entry.doc_point_to_local(doc_point, layout);
+                let next_sel = entry.extend_selection_to_point_local(single_sel, lx, ly);
+                return DocumentSelection::from_node_selection(target.node_id, next_sel);
+            }
+        }
+        DocumentSelection::new(current.anchor, target.into())
+    }
+
+    /// Selects all selectable text across the entire document in canonical reading order.
+    pub fn select_all_document(&self) -> Option<DocumentSelection> {
+        let order = self.selectable_reading_order();
+        let first_id = *order.first()?;
+        let last_id = *order.last()?;
+        let first = self.entries.get(&first_id)?;
+        let last = self.entries.get(&last_id)?;
+        Some(DocumentSelection::new(
+            TextPosition::new(first_id, first.start_cursor()),
+            TextPosition::new(last_id, last.end_cursor()),
+        ))
+    }
+
+    /// Computes clipped document-space highlight rectangles for a single-node or multi-node
+    /// `DocumentSelection`.
+    pub fn selection_rects(
+        &self,
+        selection: DocumentSelection,
+        layout: &ResolvedLayout,
+    ) -> Vec<SelectionRect> {
+        if selection.is_collapsed() {
+            return Vec::new();
+        }
+        if let Some((node_id, single_sel)) = selection.single_node_selection() {
+            return self.selection_rects_for_node(node_id, single_sel, layout);
+        }
+
+        let order = self.selectable_reading_order();
+        let Some(a_idx) = order.iter().position(|&id| id == selection.anchor.node_id) else {
+            return Vec::new();
+        };
+        let Some(f_idx) = order.iter().position(|&id| id == selection.focus.node_id) else {
+            return Vec::new();
+        };
+
+        let (start_idx, start_pos, end_idx, end_pos) = if a_idx <= f_idx {
+            (a_idx, selection.anchor, f_idx, selection.focus)
+        } else {
+            (f_idx, selection.focus, a_idx, selection.anchor)
+        };
+
+        let mut out = Vec::new();
+        for (idx, &node_id) in order.iter().enumerate().take(end_idx + 1).skip(start_idx) {
+            let Some(entry) = self.entries.get(&node_id) else {
+                continue;
+            };
+            let node_sel = if idx == start_idx {
+                Selection::new(start_pos.cursor, entry.end_cursor())
+            } else if idx == end_idx {
+                Selection::new(entry.start_cursor(), end_pos.cursor)
+            } else {
+                entry.select_all()
+            };
+            out.extend(entry.selection_rects(node_sel, layout));
+        }
+        out
+    }
+
+    /// Extracts clean UTF-8 text for a single-node or multi-node `DocumentSelection`,
+    /// joining distinct `\Text` blocks in canonical reading order with `\n`.
+    pub fn selected_text(&self, selection: DocumentSelection) -> String {
+        if selection.is_collapsed() {
+            return String::new();
+        }
+        if let Some((node_id, single_sel)) = selection.single_node_selection() {
+            return self.selected_text_for_node(node_id, single_sel);
+        }
+
+        let order = self.selectable_reading_order();
+        let Some(a_idx) = order.iter().position(|&id| id == selection.anchor.node_id) else {
+            return String::new();
+        };
+        let Some(f_idx) = order.iter().position(|&id| id == selection.focus.node_id) else {
+            return String::new();
+        };
+
+        let (start_idx, start_pos, end_idx, end_pos) = if a_idx <= f_idx {
+            (a_idx, selection.anchor, f_idx, selection.focus)
+        } else {
+            (f_idx, selection.focus, a_idx, selection.anchor)
+        };
+
+        let mut parts: Vec<String> = Vec::new();
+        for (idx, &node_id) in order.iter().enumerate().take(end_idx + 1).skip(start_idx) {
+            let Some(entry) = self.entries.get(&node_id) else {
+                continue;
+            };
+            let node_sel = if idx == start_idx {
+                Selection::new(start_pos.cursor, entry.end_cursor())
+            } else if idx == end_idx {
+                Selection::new(entry.start_cursor(), end_pos.cursor)
+            } else {
+                entry.select_all()
+            };
+            let chunk = entry.selected_text(node_sel);
+            if !chunk.is_empty() {
+                parts.push(chunk);
+            }
+        }
+        parts.join("\n")
     }
 
     /// Computes clipped document-space highlight rectangles for a single-node `Selection`.
@@ -1049,5 +1385,120 @@ mod tests {
                 r
             );
         }
+    }
+
+    #[test]
+    fn test_selectable_false_excluded_from_hit_test_and_reading_order() {
+        let src = r#"
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                Top Selectable
+            }
+            \Text(x: 20px, y: 55px, font: \Font(size: 16px), selectable: false) {
+                Button Label
+            }
+            \Text(x: 20px, y: 90px, font: \Font(size: 16px)) {
+                Bottom Selectable
+            }
+        "#;
+        let (compiled, renderer) = compile_and_render(src, 400.0, 160.0);
+        let cache = renderer.shaped_texts();
+        assert_eq!(cache.len(), 3);
+        assert_eq!(cache.selectable_reading_order().len(), 2);
+
+        // Directly over the `selectable: false` node: hit_test_text returns None, hits_non_selectable_text returns true
+        let mid_pt = Point::new(50.0, 62.0);
+        assert!(cache.hit_test_text(mid_pt, compiled.layout()).is_none());
+        assert!(cache.hits_non_selectable_text(mid_pt, compiled.layout()));
+
+        // Select all document skips the non-selectable node completely
+        let all = cache.select_all_document().expect("select_all_document");
+        let text = cache.selected_text(all);
+        assert_eq!(text, "Top Selectable\nBottom Selectable");
+
+        let rects = cache.selection_rects(all, compiled.layout());
+        assert_eq!(rects.len(), 2);
+        // Neither rect should cover y=55..70
+        for r in &rects {
+            assert!(
+                r.y + r.height < 52.0 || r.y > 75.0,
+                "non-selectable middle text should not be highlighted: {r:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_multi_node_forward_backward_drag_and_gap_clamping() {
+        let src = r#"
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                Alpha First
+            }
+            \Text(x: 20px, y: 70px, font: \Font(size: 16px)) {
+                Beta Middle
+            }
+            \Text(x: 20px, y: 120px, font: \Font(size: 16px)) {
+                Gamma Third
+            }
+        "#;
+        let (compiled, renderer) = compile_and_render(src, 400.0, 200.0);
+        let cache = renderer.shaped_texts();
+        let order = cache.selectable_reading_order();
+        assert_eq!(order.len(), 3);
+
+        let e0 = cache.get(order[0]).unwrap();
+        let e2 = cache.get(order[2]).unwrap();
+
+        // Start inside First, drag forward across Middle into Third
+        let hit0 = cache
+            .hit_test_text(
+                Point::new(e0.rect.x + e0.rect.width * 0.5, e0.rect.y + 8.0),
+                compiled.layout(),
+            )
+            .expect("hit First");
+        let sel0 = DocumentSelection::collapsed(hit0.into());
+
+        // Drag into whitespace gap between First (y~36) and Middle (y~70) -> clamps cleanly without jumping past Middle
+        let sel_gap = cache.extend_document_selection(
+            sel0,
+            Point::new(40.0, 48.0),
+            compiled.layout(),
+        );
+        let gap_text = cache.selected_text(sel_gap);
+        assert!(
+            !gap_text.contains("Beta") && !gap_text.contains("Gamma"),
+            "dragging into gap below First should not prematurely grab Middle: {gap_text:?}"
+        );
+
+        // Continue dragging down into Third
+        let sel_fwd = cache.extend_document_selection(
+            sel_gap,
+            Point::new(e2.rect.x + e2.rect.width * 0.65, e2.rect.y + 8.0),
+            compiled.layout(),
+        );
+        let fwd_text = cache.selected_text(sel_fwd);
+        let lines: Vec<&str> = fwd_text.split('\n').collect();
+        assert_eq!(lines.len(), 3, "expected 3 joined blocks, got {fwd_text:?}");
+        assert_eq!(lines[1], "Beta Middle", "middle block should be fully selected");
+        assert!(lines[2].starts_with("Gamma"), "third block head: {:?}", lines[2]);
+
+        let fwd_rects = cache.selection_rects(sel_fwd, compiled.layout());
+        assert_eq!(fwd_rects.len(), 3);
+
+        // Drag backward from Third up into First -> produces canonical top-to-bottom order
+        let hit2 = cache
+            .hit_test_text(
+                Point::new(e2.rect.x + e2.rect.width * 0.65, e2.rect.y + 8.0),
+                compiled.layout(),
+            )
+            .expect("hit Third");
+        let sel_back = cache.extend_document_selection(
+            DocumentSelection::collapsed(hit2.into()),
+            Point::new(e0.rect.x + e0.rect.width * 0.5, e0.rect.y + 8.0),
+            compiled.layout(),
+        );
+        assert_eq!(
+            cache.selected_text(sel_back),
+            fwd_text,
+            "backward drag between the same two points must match forward drag text"
+        );
     }
 }

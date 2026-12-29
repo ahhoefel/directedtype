@@ -11,8 +11,7 @@ use directedtype::interaction::{Event, EventKind, Modifiers, MouseButton, Point}
 use directedtype::parser::parse_document;
 use directedtype::render::color::Rgba8;
 use directedtype::render::cpu::{CpuRenderOptions, CpuRenderer};
-use directedtype::selection::SelectionRect;
-use parley::editing::Selection;
+use directedtype::selection::{DocumentSelection, SelectionRect};
 use parley::fontique::GenericFamily;
 use serde::Serialize;
 
@@ -93,7 +92,7 @@ pub struct PlaygroundSession {
     hovered_path: Vec<NodeId>,
     pressed_node: Option<(NodeId, MouseButton)>,
     captured_node: Option<NodeId>,
-    active_selection: Option<(NodeId, Selection)>,
+    active_selection: Option<DocumentSelection>,
     is_selecting_text: bool,
     last_result: Vec<u8>,
     pixel_buf: Vec<u8>,
@@ -407,16 +406,15 @@ impl PlaygroundSession {
             // PointerMove
             0 => {
                 if self.is_selecting_text {
-                    if let Some((sel_node_id, sel)) = self.active_selection {
-                        if let (Some(compiled), Some(entry)) = (
-                            self.compiled.as_ref(),
-                            self.renderer.shaped_texts().get(sel_node_id),
-                        ) {
-                            let (lx, ly) = entry.doc_point_to_local(doc_pt, compiled.layout());
-                            let next_sel = entry.extend_selection_to_point_local(sel, lx, ly);
-                            self.active_selection = Some((sel_node_id, next_sel));
-                            selection_changed = true;
-                        }
+                    if let (Some(sel), Some(compiled)) =
+                        (self.active_selection, self.compiled.as_ref())
+                    {
+                        let next_sel = self
+                            .renderer
+                            .shaped_texts()
+                            .extend_document_selection(sel, doc_pt, compiled.layout());
+                        self.active_selection = Some(next_sel);
+                        selection_changed = true;
                     }
                     return self.make_interaction_response(false, selection_changed, "text", None);
                 }
@@ -544,17 +542,24 @@ impl PlaygroundSession {
                     self.pressed_node = None;
                 }
 
-                // Begin single-node text selection on left press when no interactive control owns the hit
+                // Begin document-wide text selection on left press when no interactive control owns the hit
                 if button == MouseButton::Left {
                     let consumed_by_control =
                         interactive_hit || self.captured_node.is_some() || dirty;
                     if !consumed_by_control {
                         let text_hit = self.compiled.as_ref().and_then(|c| {
-                            self.renderer.shaped_texts().hit_test_text(doc_pt, c.layout())
+                            let cache = self.renderer.shaped_texts();
+                            if let Some(direct) = cache.hit_test_text(doc_pt, c.layout()) {
+                                Some(direct)
+                            } else if !cache.hits_non_selectable_text(doc_pt, c.layout()) {
+                                cache.hit_test_for_drag(doc_pt, c.layout())
+                            } else {
+                                None
+                            }
                         });
                         if let Some(th) = text_hit {
                             let had_prev = self.active_selection.is_some();
-                            self.active_selection = Some((th.node_id, Selection::from(th.cursor)));
+                            self.active_selection = Some(DocumentSelection::collapsed(th.into()));
                             self.is_selecting_text = true;
                             self.pressed_node = None;
                             selection_changed = had_prev;
@@ -573,9 +578,10 @@ impl PlaygroundSession {
             2 => {
                 if self.is_selecting_text {
                     self.is_selecting_text = false;
-                    if let Some((_, sel)) = self.active_selection {
-                        if sel.is_collapsed() {
-                            self.active_selection = None;
+                    if self.active_selection.is_some_and(|s| s.is_collapsed())
+                        || self.selected_text().is_empty()
+                    {
+                        if self.active_selection.take().is_some() {
                             selection_changed = true;
                         }
                     }
@@ -892,24 +898,20 @@ impl PlaygroundSession {
 
     /// Returns the currently selected clean UTF-8 text (empty string if nothing is selected).
     pub fn selected_text(&self) -> String {
-        let Some((node_id, sel)) = self.active_selection else {
+        let Some(sel) = self.active_selection else {
             return String::new();
         };
-        self.renderer
-            .shaped_texts()
-            .selected_text_for_node(node_id, sel)
+        self.renderer.shaped_texts().selected_text(sel)
     }
 
     /// Returns active selection highlight rectangles projected into logical viewport coordinates.
     pub fn current_selection_rects(&self) -> Vec<SelectionRect> {
-        let (Some((node_id, sel)), Some(compiled)) =
-            (self.active_selection, self.compiled.as_ref())
-        else {
+        let (Some(sel), Some(compiled)) = (self.active_selection, self.compiled.as_ref()) else {
             return Vec::new();
         };
         self.renderer
             .shaped_texts()
-            .selection_rects_for_node(node_id, sel, compiled.layout())
+            .selection_rects(sel, compiled.layout())
             .into_iter()
             .map(|r| r.translate(-self.scroll_x, -self.scroll_y))
             .collect()
@@ -1737,6 +1739,61 @@ mod tests {
         assert!(
             session.current_selection_rects().is_empty(),
             "Button interaction should not create a text selection"
+        );
+    }
+
+    #[test]
+    fn test_multi_node_drag_skips_material_control_labels() {
+        let mut session = PlaygroundSession::new();
+        let src = r#"
+            \use { Button, ButtonVariant } from material:Button
+            \use { Switch } from material:Switch
+            \use { Checkbox } from material:Checkbox
+            \use { Chip } from material:Chip
+
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                Intro paragraph
+            }
+            \Button("b1"; x: 20px, y: 54px, variant: ButtonVariant.Contained, disabled: true) {
+                Save Changes
+            }
+            \Switch("sw1"; x: 180px, y: 58px, label: "Dark Mode")
+            \Checkbox("cb1"; x: 20px, y: 108px, label: "Remember")
+            \Chip("ch1"; x: 160px, y: 108px, label: "Beta Tag")
+            \Text(x: 20px, y: 160px, font: \Font(size: 16px)) {
+                Outro paragraph
+            }
+        "#;
+        let compile_json = session.compile(src, 420.0, 220.0);
+        assert!(compile_json.contains("\"ok\":true"), "{compile_json}");
+        let _ = session.render(420, 220, 1.0);
+
+        // Hovering over the disabled Button label must NOT show an I-beam cursor
+        let hover_disabled = session.pointer_event(0, 75.0, 72.0, 0, 0, 0.0, 0.0);
+        assert!(
+            !hover_disabled.contains("\"cursor\":\"text\""),
+            "disabled Material Button label should not show text cursor: {hover_disabled}"
+        );
+
+        // Drag from Intro paragraph down across all Material controls into Outro paragraph
+        let _ = session.pointer_event(1, 21.0, 28.0, 0, 0, 0.0, 0.0);
+        let drag_json = session.pointer_event(0, 200.0, 168.0, 0, 0, 0.0, 0.0);
+        assert!(
+            drag_json.contains("\"dirty\":false"),
+            "multi-node drag must NOT trigger vello_cpu redraw: {drag_json}"
+        );
+        assert!(drag_json.contains("\"selection_changed\":true"), "{drag_json}");
+        let _ = session.pointer_event(2, 200.0, 168.0, 0, 0, 0.0, 0.0);
+
+        let copied = session.selected_text();
+        assert_eq!(
+            copied, "Intro paragraph\nOutro paragraph",
+            "multi-node drag should select Intro + Outro joined by newline and skip all Material control labels"
+        );
+        assert_eq!(
+            session.current_selection_rects().len(),
+            2,
+            "expected exactly 2 highlight rects (Intro and Outro only)"
         );
     }
 }

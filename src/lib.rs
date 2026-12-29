@@ -40,7 +40,9 @@ pub use inspector::{
     InspectTargetInfo, InspectorState,
 };
 pub use interaction::{Event, EventKind, HitTestResult, Modifiers, MouseButton, Point};
-pub use selection::{SelectionRect, ShapedTextCache, ShapedTextEntry, TextHit};
+pub use selection::{
+    DocumentSelection, SelectionRect, ShapedTextCache, ShapedTextEntry, TextHit, TextPosition,
+};
 pub use parser::parse_document as parse;
 
 pub mod prelude {
