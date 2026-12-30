@@ -3342,7 +3342,9 @@ pub fn compute_span_fragments_with_options(
     options: &ParagraphLayoutOptions,
 ) -> HashMap<NodeId, SpanLayoutMetrics> {
     let mut result: HashMap<NodeId, SpanLayoutMetrics> = HashMap::new();
-    if (text.is_empty() && inline_boxes.is_empty()) || spans.is_empty() {
+    if (text.is_empty() && inline_boxes.is_empty())
+        || (spans.is_empty() && inline_boxes.iter().all(|ib| ib.parent_span_ids.is_empty()))
+    {
         return result;
     }
 
@@ -3350,7 +3352,7 @@ pub fn compute_span_fragments_with_options(
     let weight = if font_weight > 0.0 { font_weight as f32 } else { 400.0 };
     let m = measure_font_metrics(font_size, font_weight, font_family);
 
-    // Collect all unique NodeIds across `node_id` and `node_ids`
+    // Collect all unique NodeIds across `spans` and `inline_boxes` parent span chains
     let mut all_node_ids: Vec<NodeId> = Vec::new();
     for span in spans {
         if let Some(id) = span.node_id {
@@ -3359,6 +3361,13 @@ pub fn compute_span_fragments_with_options(
             }
         }
         for &id in &span.node_ids {
+            if !all_node_ids.contains(&id) {
+                all_node_ids.push(id);
+            }
+        }
+    }
+    for ib in inline_boxes {
+        for &id in &ib.parent_span_ids {
             if !all_node_ids.contains(&id) {
                 all_node_ids.push(id);
             }
@@ -3520,48 +3529,56 @@ pub fn compute_span_fragments_with_options(
             let mut line_extra_x = 0.0f32;
             let mut run_cursor: Option<(usize, usize)> = None;
             let mut adjusted_glyphs: Vec<(u8, f32, f32)> = Vec::new();
+            let mut adjusted_boxes: Vec<(NodeId, f32, f32)> = Vec::new();
             for item in line.items() {
-                if let parley::layout::PositionedLayoutItem::GlyphRun(glyph_run) = item {
-                    let run = glyph_run.run();
-                    let glyph_count = glyph_run.glyphs().count();
-                    let start_idx = match run_cursor {
-                        Some((ri, idx)) if ri == run.index() => idx,
-                        _ => 0,
-                    };
-                    let cluster_ranges: Vec<Range<usize>> = if line_space_limit > 0 {
-                        let crs: Vec<Range<usize>> = run
-                            .visual_clusters()
-                            .flat_map(|c| {
-                                let r = c.text_range();
-                                c.glyphs().map(move |_| r.clone())
-                            })
-                            .skip(start_idx)
-                            .take(glyph_count)
-                            .collect();
-                        run_cursor = Some((run.index(), start_idx + crs.len()));
-                        crs
-                    } else {
-                        Vec::new()
-                    };
-                    let b0 = glyph_run.style().brush[0];
-                    for (idx_g, g) in glyph_run.positioned_glyphs().enumerate() {
-                        let gx = g.x + line_extra_x;
-                        let is_sp = spaces_applied < line_space_limit
-                            && cluster_ranges
-                                .get(idx_g)
-                                .and_then(|cr| eff_text.get(cr.clone()))
-                                .is_some_and(|s| {
-                                    !s.is_empty()
-                                        && s.chars().all(|ch| ch == ' ' || ch == '\u{00A0}')
-                                });
-                        let adv = if is_sp {
-                            spaces_applied += 1;
-                            line_extra_x += line_space_extra;
-                            g.advance + line_space_extra
-                        } else {
-                            g.advance
+                match item {
+                    parley::layout::PositionedLayoutItem::GlyphRun(glyph_run) => {
+                        let run = glyph_run.run();
+                        let glyph_count = glyph_run.glyphs().count();
+                        let start_idx = match run_cursor {
+                            Some((ri, idx)) if ri == run.index() => idx,
+                            _ => 0,
                         };
-                        adjusted_glyphs.push((b0, gx, gx + adv));
+                        let cluster_ranges: Vec<Range<usize>> = if line_space_limit > 0 {
+                            let crs: Vec<Range<usize>> = run
+                                .visual_clusters()
+                                .flat_map(|c| {
+                                    let r = c.text_range();
+                                    c.glyphs().map(move |_| r.clone())
+                                })
+                                .skip(start_idx)
+                                .take(glyph_count)
+                                .collect();
+                            run_cursor = Some((run.index(), start_idx + crs.len()));
+                            crs
+                        } else {
+                            Vec::new()
+                        };
+                        let b0 = glyph_run.style().brush[0];
+                        for (idx_g, g) in glyph_run.positioned_glyphs().enumerate() {
+                            let gx = g.x + line_extra_x;
+                            let is_sp = spaces_applied < line_space_limit
+                                && cluster_ranges
+                                    .get(idx_g)
+                                    .and_then(|cr| eff_text.get(cr.clone()))
+                                    .is_some_and(|s| {
+                                        !s.is_empty()
+                                            && s.chars().all(|ch| ch == ' ' || ch == '\u{00A0}')
+                                    });
+                            let adv = if is_sp {
+                                spaces_applied += 1;
+                                line_extra_x += line_space_extra;
+                                g.advance + line_space_extra
+                            } else {
+                                g.advance
+                            };
+                            adjusted_glyphs.push((b0, gx, gx + adv));
+                        }
+                    }
+                    parley::layout::PositionedLayoutItem::InlineBox(inline_box) => {
+                        let bx = inline_box.x + line_extra_x;
+                        let bx_end = bx + inline_box.width;
+                        adjusted_boxes.push((NodeId(inline_box.id as usize), bx, bx_end));
                     }
                 }
             }
@@ -3591,6 +3608,21 @@ pub fn compute_span_fragments_with_options(
                                 }
                                 if gx_end > max_gx {
                                     max_gx = gx_end;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                for ib in eff_boxes {
+                    if ib.parent_span_ids.contains(&child_id) {
+                        for &(box_id, bx, bx_end) in &adjusted_boxes {
+                            if box_id == ib.node_id {
+                                if bx < min_gx {
+                                    min_gx = bx;
+                                }
+                                if bx_end > max_gx {
+                                    max_gx = bx_end;
                                 }
                             }
                         }
@@ -4150,6 +4182,16 @@ pub struct InlineBoxSpan {
     pub height: f64,
     /// Evaluated baseline offset (`baseline - y`, defaulting to `height`).
     pub baseline_offset: f64,
+    /// Chain of enclosing `\Span` component NodeIds that wrap this inline box (innermost to outermost).
+    pub parent_span_ids: Vec<NodeId>,
+}
+
+impl InlineBoxSpan {
+    pub fn push_parent_span(&mut self, id: NodeId) {
+        if !self.parent_span_ids.contains(&id) {
+            self.parent_span_ids.push(id);
+        }
+    }
 }
 
 /// A styled range of text within a parent text element.
@@ -4857,6 +4899,55 @@ mod tests {
                 });
             });
         }
+    }
+
+    #[test]
+    fn test_span_fragments_include_child_inline_boxes() {
+        let src = r#"
+            \InlineBox Spacer(x: Distance, y: Distance, width: Distance) {
+                \alias height = 0px;
+                \alias baseline_offset = 0px;
+            }
+            \Span Pill(env font: Font, bg: Color = #e9e9e9) {
+                \Children
+            }
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                Before \let plain = \Pill { code } and \let padded = \Pill { \Spacer(width: 6px)//
+code//
+\Spacer(width: 6px) } and \let box_only = \Pill { \Spacer(width: 24px) } after
+            }
+        "#;
+        let doc = crate::parser::parse_document(src).expect("parse");
+        let layout = crate::compiler::evaluate_document_with_window(&doc, 600.0, 200.0)
+            .expect("evaluate");
+
+        let find_var = |name: &str| {
+            layout
+                .nodes
+                .iter()
+                .find(|n| n.var_name.as_deref() == Some(name))
+                .unwrap_or_else(|| panic!("missing node for var '{name}'"))
+        };
+        let plain = find_var("plain");
+        let padded = find_var("padded");
+        let box_only = find_var("box_only");
+
+        assert_eq!(plain.fragments.len(), 1);
+        assert_eq!(padded.fragments.len(), 1);
+        assert_eq!(box_only.fragments.len(), 1);
+
+        let delta = padded.fragments[0].width - plain.fragments[0].width;
+        assert!(
+            (delta - 12.0).abs() < 0.5,
+            "expected padded span width ({}) to exceed plain span width ({}) by ~12px, got delta={delta}",
+            padded.fragments[0].width,
+            plain.fragments[0].width
+        );
+        assert!(
+            (box_only.fragments[0].width - 24.0).abs() < 0.5,
+            "expected InlineBox-only span width ~24px, got {}",
+            box_only.fragments[0].width
+        );
     }
 }
 

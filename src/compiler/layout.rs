@@ -1023,6 +1023,7 @@ pub fn resolve_layout_with_graph(
                     width: bw,
                     height: bh,
                     baseline_offset: b_off,
+                    parent_span_ids: ib.parent_span_ids.clone(),
                 }
             })
             .collect();
@@ -1425,6 +1426,7 @@ pub fn project_inline_fragments(layout: &mut ResolvedLayout) {
                     width: bw,
                     height: bh,
                     baseline_offset: b_off,
+                    parent_span_ids: ib.parent_span_ids.clone(),
                 }
             })
             .collect();

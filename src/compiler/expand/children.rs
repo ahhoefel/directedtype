@@ -1864,6 +1864,7 @@ pub(super) fn expand_span_consumer_children(
                 width: 0.0,
                 height: 0.0,
                 baseline_offset: 0.0,
+                parent_span_ids: vec![ctx.comp_node_id],
             });
             for dep_id in super::text_flow::collect_subtree_deposit_ids(doc, child_id) {
                 doc.nodes[ctx.comp_node_id.0]
@@ -1883,6 +1884,7 @@ pub(super) fn expand_span_consumer_children(
 
         for mut sub_ib in doc.nodes[child_id.0].inline_boxes.clone() {
             sub_ib.index += start;
+            sub_ib.push_parent_span(ctx.comp_node_id);
             span_inline_boxes.push(sub_ib);
         }
         let child_deposits = doc.nodes[child_id.0].inline_deposits.clone();

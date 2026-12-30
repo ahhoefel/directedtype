@@ -267,6 +267,7 @@ pub(super) fn accumulate_text_child(
             width: 0.0,
             height: 0.0,
             baseline_offset: 0.0,
+            parent_span_ids: Vec::new(),
         });
         let box_deposits = collect_subtree_deposit_ids(doc, child_id);
         for dep_id in box_deposits {
@@ -327,8 +328,12 @@ pub(super) fn accumulate_text_child(
         }
     }
 
+    let child_is_span = doc.nodes[child_id.0].is_span;
     for mut sub_ib in doc.nodes[child_id.0].inline_boxes.clone() {
         sub_ib.index += start;
+        if child_is_span {
+            sub_ib.push_parent_span(child_id);
+        }
         inline_boxes.push(sub_ib);
     }
 

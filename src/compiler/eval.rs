@@ -739,6 +739,7 @@ fn decode_rich_text_style_chunks<E: EvalEnv>(
                 width: b_w,
                 height: b_h,
                 baseline_offset: b_off,
+                parent_span_ids: Vec::new(),
             });
         } else {
             let s_start = raw_first.max(0.0) as usize;
