@@ -1658,7 +1658,8 @@ fn builtin_member_type(member: &str) -> Option<&'static str> {
     match member {
         "x" | "y" | "left" | "top" | "right" | "bottom" | "width" | "height" | "baseline"
         | "baseline_offset" | "cap_height" | "ascent" | "descent" | "size" | "line_height"
-        | "padding" | "padding_x" | "padding_y" | "radius" | "border_width" | "thickness"
+        | "padding" | "padding_x" | "padding_y" | "radius" | "bg_radius" | "bg_outset"
+        | "bg_outset_x" | "bg_outset_y" | "border_width" | "thickness"
         | "gap" | "offset_x" | "offset_y" | "blur" | "spread" | "scroll_x" | "scroll_y"
         | "content_width" | "content_height" | "viewport_width" | "viewport_height"
         | "max_scroll_x" | "max_scroll_y" | "dpi" => Some("Distance"),

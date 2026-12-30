@@ -1809,7 +1809,14 @@ pub fn prepare_rich_text_for_shaping_with_options(
     let has_auto_hyphens = options.hyphens == HyphensMode::Auto
         && options.lang.is_some()
         && max_width.is_some_and(|w| w > 0.0);
-    if !any_small_caps && !has_shy_raw && !run_kp && !has_auto_hyphens {
+    let has_glued_boxes = !inline_boxes.is_empty()
+        && max_width.is_some_and(|w| w > 0.0)
+        && inline_boxes.iter().any(|ib| {
+            let idx = ib.index.min(text.len());
+            text.is_char_boundary(idx)
+                && (text[idx..].starts_with('\u{2060}') || text[..idx].ends_with('\u{2060}'))
+        });
+    if !any_small_caps && !has_shy_raw && !run_kp && !has_auto_hyphens && !has_glued_boxes {
         return None;
     }
 
@@ -2178,6 +2185,102 @@ pub fn prepare_rich_text_for_shaping_with_options(
             }
 
             byte_deltas.sort_by_key(|&(pos, _)| pos);
+        }
+    }
+
+    // Keep U+2060-glued InlineBoxes (e.g. `\InlineSpacer \InlineGlue \Children \InlineGlue \InlineSpacer`)
+    // attached to their adjacent word when Parley's greedy line breaker splits around an InlineBox.
+    if !has_explicit_breaks && !cur_boxes.is_empty() {
+        if let Some(w) = max_width.filter(|&w| w > 0.0) {
+            let any_glued = cur_boxes.iter().any(|ib| {
+                let idx = ib.index.min(cur_text.len());
+                cur_text.is_char_boundary(idx)
+                    && (cur_text[idx..].starts_with('\u{2060}')
+                        || cur_text[..idx].ends_with('\u{2060}'))
+            });
+            if any_glued {
+                let mut probe_layout_cx = LayoutContext::<()>::new();
+                let w_f32 = w as f32;
+                let max_iters = cur_boxes.len().saturating_mul(2).max(4);
+                for _ in 0..max_iters {
+                    let layout = build_probe_layout(
+                        font_cx,
+                        &mut probe_layout_cx,
+                        &cur_text,
+                        font_size,
+                        font_weight,
+                        font_family,
+                        font_italic,
+                        letter_spacing,
+                        options.word_spacing,
+                        options.overflow_wrap,
+                        line_height,
+                        Some(w_f32),
+                        indent,
+                        &cur_spans,
+                        &smcp_ranges,
+                        &synthetic_size_ranges,
+                        &cur_boxes,
+                    );
+                    let lines: Vec<_> = layout.lines().collect();
+                    let num_lines = lines.len();
+                    let mut break_space_pos: Option<usize> = None;
+
+                    for line_idx in 0..num_lines.saturating_sub(1) {
+                        let line = &lines[line_idx];
+                        let next_line = &lines[line_idx + 1];
+                        let lr = line.text_range();
+
+                        // Case 1: Leading right-glued InlineBox stranded at end of `line`
+                        if let Some(parley::layout::PositionedLayoutItem::InlineBox(ib)) =
+                            line.items().last()
+                        {
+                            let box_id = NodeId(ib.id as usize);
+                            if let Some(spec) = cur_boxes.iter().find(|b| b.node_id == box_id) {
+                                let idx = spec.index.min(cur_text.len());
+                                if cur_text.is_char_boundary(idx)
+                                    && cur_text[idx..].starts_with('\u{2060}')
+                                    && idx > lr.start
+                                {
+                                    if let Some(rel) = cur_text[lr.start..idx].rfind(' ') {
+                                        break_space_pos = Some(lr.start + rel);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Case 2: Trailing left-glued InlineBox stranded at start of `next_line`
+                        if let Some(parley::layout::PositionedLayoutItem::InlineBox(ib)) =
+                            next_line.items().next()
+                        {
+                            let box_id = NodeId(ib.id as usize);
+                            if let Some(spec) = cur_boxes.iter().find(|b| b.node_id == box_id) {
+                                let idx = spec.index.min(cur_text.len());
+                                if cur_text.is_char_boundary(idx)
+                                    && cur_text[..idx].ends_with('\u{2060}')
+                                    && idx > lr.start
+                                {
+                                    if let Some(rel) = cur_text[lr.start..idx].rfind(' ') {
+                                        break_space_pos = Some(lr.start + rel);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    let Some(sp_pos) = break_space_pos else {
+                        break;
+                    };
+                    // Replace the 1-byte ASCII space before the glued unit with a 1-byte `\n`
+                    // (preserving 1:1 byte alignment with spans, inline boxes, and `pdf_text`).
+                    // Safety: `cur_text.as_bytes()[sp_pos] == b' '` is valid ASCII UTF-8.
+                    unsafe {
+                        cur_text.as_bytes_mut()[sp_pos] = b'\n';
+                    }
+                }
+            }
         }
     }
 
@@ -4253,6 +4356,9 @@ impl TextSpan {
 pub struct SpanStyle {
     pub color: Option<String>,
     pub bg_color: Option<String>,
+    pub bg_outset_x: Option<f64>,
+    pub bg_outset_y: Option<f64>,
+    pub bg_radius: Option<f64>,
     pub font_size: Option<f64>,
     pub font_weight: Option<f64>,
     pub font_family: Option<String>,
@@ -4262,6 +4368,124 @@ pub struct SpanStyle {
     pub baseline_shift: f64,
     pub url: Option<String>,
     pub cursor: Option<CursorKind>,
+}
+
+/// Resolved background pill geometry for a single `\Span` node, painted strictly behind
+/// glyphs in outermost-to-innermost order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedSpanBackground {
+    pub node_id: NodeId,
+    pub bg_color: String,
+    pub outset_x: f64,
+    pub outset_y: f64,
+    pub radius: f64,
+}
+
+/// Collects unique `\Span` nodes with backgrounds in outermost-to-innermost order across
+/// `resolved_spans` and `resolved_boxes`, reading each span's own `current_bg`/`bg`,
+/// `bg_outset_x`/`bg_outset_y`/`bg_outset`, and `bg_radius`.
+pub fn collect_span_backgrounds(
+    layout: &crate::compiler::layout::ResolvedLayout,
+    resolved_spans: &[TextSpan],
+    resolved_boxes: &[InlineBoxSpan],
+) -> Vec<ResolvedSpanBackground> {
+    let mut seen: std::collections::HashSet<NodeId> = std::collections::HashSet::new();
+    let mut ordered_ids: Vec<(NodeId, Option<&SpanStyle>)> = Vec::new();
+
+    for span in resolved_spans {
+        if !span.node_ids.is_empty() {
+            for &id in span.node_ids.iter().rev() {
+                if seen.insert(id) {
+                    ordered_ids.push((id, None));
+                }
+            }
+        } else if let Some(id) = span.node_id {
+            if seen.insert(id) {
+                ordered_ids.push((id, Some(&span.style)));
+            }
+        }
+    }
+    for ib in resolved_boxes {
+        for &id in ib.parent_span_ids.iter().rev() {
+            if seen.insert(id) {
+                ordered_ids.push((id, None));
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+    for (span_id, fallback_style) in ordered_ids {
+        let Some(snode) = layout.get_node(span_id) else {
+            continue;
+        };
+        let bg_opt = snode
+            .properties
+            .get("current_bg")
+            .or_else(|| snode.properties.get("bg"))
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .or_else(|| fallback_style.and_then(|st| st.bg_color.as_deref()));
+        let Some(bg_str) = bg_opt else {
+            continue;
+        };
+        let outset_both = snode.properties.get("bg_outset").and_then(|v| v.as_f64());
+        let outset_x = snode
+            .properties
+            .get("bg_outset_x")
+            .and_then(|v| v.as_f64())
+            .or(outset_both)
+            .or_else(|| fallback_style.and_then(|st| st.bg_outset_x))
+            .unwrap_or(0.0);
+        let outset_y = snode
+            .properties
+            .get("bg_outset_y")
+            .and_then(|v| v.as_f64())
+            .or(outset_both)
+            .or_else(|| fallback_style.and_then(|st| st.bg_outset_y))
+            .unwrap_or(0.0);
+        let radius = snode
+            .properties
+            .get("bg_radius")
+            .and_then(|v| v.as_f64())
+            .or_else(|| fallback_style.and_then(|st| st.bg_radius))
+            .unwrap_or(0.0)
+            .max(0.0);
+
+        out.push(ResolvedSpanBackground {
+            node_id: span_id,
+            bg_color: bg_str.to_string(),
+            outset_x,
+            outset_y,
+            radius,
+        });
+    }
+    out
+}
+
+/// Computes `(underline_top_y, underline_thickness)` in Y-down coordinates relative to `baseline_y`,
+/// using the font's OpenType `underline_offset` and `underline_size` from Parley's `RunMetrics`
+/// (with safe font-size-proportional fallbacks if a font omits or reports degenerate metrics).
+#[inline]
+pub fn compute_underline_geometry<B: parley::style::Brush>(
+    run: &parley::layout::Run<'_, B>,
+    baseline_y: f64,
+) -> (f64, f64) {
+    let font_size = (run.font_size() as f64).max(1.0);
+    let metrics = run.metrics();
+    let raw_size = metrics.underline_size as f64;
+    let thickness = if raw_size > 0.0 && raw_size <= font_size * 0.35 {
+        raw_size
+    } else {
+        font_size * 0.075
+    };
+    // Skrifa/Parley `underline_offset` is Y-up (negative below the baseline).
+    let raw_offset = metrics.underline_offset as f64;
+    let drop_below_baseline = if raw_offset < 0.0 && (-raw_offset) <= font_size * 0.5 {
+        -raw_offset
+    } else {
+        font_size * 0.12
+    };
+    (baseline_y + drop_below_baseline, thickness)
 }
 
 /// Mouse cursor representation for interactive inline elements.
@@ -4948,6 +5172,163 @@ code//
             "expected InlineBox-only span width ~24px, got {}",
             box_only.fragments[0].width
         );
+    }
+
+    #[test]
+    fn test_code_uses_inline_spacer_glue_and_bg_outset_radius() {
+        let src = r#"
+            \use std:text/Code
+            \use std:text/Link
+            \use { LinkStyle } from std:text/Link
+
+            \env link_style = \LinkStyle(color: #1d4ed8, underline: true, bg: #dbeafe);
+
+            \Span Highlight(env font: Font, bg: Color = #fef08a, bg_outset: Distance = 3px) {
+                \Children
+            }
+
+            \let t = \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                Call \let c_pad = \Code { foo } vs \let c_nopad = \Code(padding_x: 0px) { foo } and \let lnk = \Link(url: "https://example.com") { docs } and \let hl = \Highlight { mark }
+            };
+            \let t_big = \Text(x: 20px, y: 80px, font: \Font(size: 32px)) {
+                Big \let c_big = \Code { foo } and \let lnk_big = \Link(url: "https://example.com") { docs }
+            };
+        "#;
+        let doc = crate::parser::parse_document(src).expect("parse");
+        let registry = crate::component::ComponentRegistry::standard();
+        let compiled = crate::compiler::CompiledDocument::compile_with_registry(
+            &doc,
+            800.0,
+            240.0,
+            std::path::Path::new("."),
+            &crate::compiler::module::FsResolver,
+            &registry,
+        )
+        .expect("compile");
+        let layout = compiled.layout();
+
+        let find_var = |name: &str| {
+            layout
+                .nodes
+                .iter()
+                .find(|n| n.var_name.as_deref() == Some(name))
+                .unwrap_or_else(|| panic!("missing node '{name}'"))
+        };
+        let t_node = find_var("t");
+        let t_big = find_var("t_big");
+        let c_pad = find_var("c_pad");
+        let c_nopad = find_var("c_nopad");
+        let lnk = find_var("lnk");
+        let hl = find_var("hl");
+        let c_big = find_var("c_big");
+        let lnk_big = find_var("lnk_big");
+
+        // At 16px: default Code has 0.25em (4px) InlineSpacer on each side -> +8px over padding_x: 0px
+        let delta = c_pad.fragments[0].width - c_nopad.fragments[0].width;
+        assert!(
+            (delta - 8.0).abs() < 0.5,
+            "expected default \\Code width ({}) to exceed 0px-padded \\Code ({}) by ~8px, got {delta}",
+            c_pad.fragments[0].width,
+            c_nopad.fragments[0].width
+        );
+
+        // Background collection deduplicates spans and respects per-span bg_outset & bg_radius
+        let bgs = collect_span_backgrounds(layout, &t_node.text_spans, &t_node.inline_boxes);
+        assert_eq!(bgs.len(), 4, "expected exactly 4 backgrounds (c_pad, c_nopad, lnk, hl), got {bgs:?}");
+
+        fn bg_for<'a>(
+            list: &'a [ResolvedSpanBackground],
+            id: NodeId,
+        ) -> &'a ResolvedSpanBackground {
+            list.iter().find(|b| b.node_id == id).expect("missing bg")
+        }
+        let code_bg = bg_for(&bgs, c_pad.id);
+        assert_eq!(code_bg.outset_x, 0.0);
+        assert_eq!(code_bg.outset_y, 0.0);
+        assert!((code_bg.radius - 4.0).abs() < 1e-6);
+
+        let link_bg = bg_for(&bgs, lnk.id);
+        assert!((link_bg.outset_x - 2.0).abs() < 1e-6);
+        assert_eq!(link_bg.outset_y, 0.0);
+        assert!((link_bg.radius - 4.0).abs() < 1e-6);
+
+        // Highlight omits bg_radius -> defaults cleanly to 0.0
+        let hl_bg = bg_for(&bgs, hl.id);
+        assert_eq!(hl_bg.outset_x, 3.0);
+        assert_eq!(hl_bg.outset_y, 3.0);
+        assert_eq!(hl_bg.radius, 0.0);
+
+        // At 32px: font-relative em defaults scale 2x (0.25em = 8px radius, 0.125em = 4px outset)
+        let big_bgs = collect_span_backgrounds(layout, &t_big.text_spans, &t_big.inline_boxes);
+        let code_big_bg = bg_for(&big_bgs, c_big.id);
+        assert!((code_big_bg.radius - 8.0).abs() < 1e-6);
+        let link_big_bg = bg_for(&big_bgs, lnk_big.id);
+        assert!((link_big_bg.outset_x - 4.0).abs() < 1e-6);
+        assert!((link_big_bg.radius - 8.0).abs() < 1e-6);
+
+        // Underline font metrics scale cleanly with font size and place underline below baseline
+        FONT_CONTEXT.with(|fc| {
+            let mut font_cx = fc.borrow_mut();
+            let mut lcx = LayoutContext::<()>::new();
+            let measure_ul = |sz: f32, font_cx: &mut FontContext, lcx: &mut LayoutContext<()>| {
+                let mut b = lcx.ranged_builder(font_cx, "Hello", 1.0, true);
+                b.push_default(parley::style::StyleProperty::FontSize(sz));
+                let mut lay = b.build("Hello");
+                lay.break_all_lines(None);
+                let line = lay.lines().next().unwrap();
+                let item = line.items().next().unwrap();
+                let parley::layout::PositionedLayoutItem::GlyphRun(gr) = item else {
+                    panic!("expected glyph run");
+                };
+                compute_underline_geometry(&gr.run(), 100.0)
+            };
+            let (y16, th16) = measure_ul(16.0, &mut font_cx, &mut lcx);
+            let (y32, th32) = measure_ul(32.0, &mut font_cx, &mut lcx);
+            assert!(y16 > 100.0 && th16 > 0.5 && th16 < 4.0, "16px underline: y={y16}, th={th16}");
+            assert!(
+                y32 > y16 && th32 > th16 * 1.5,
+                "32px underline should scale proportionally over 16px: ({y16}, {th16}) -> ({y32}, {th32})"
+            );
+        });
+    }
+
+    #[test]
+    fn test_inline_glue_keeps_code_spacer_attached_on_wrap() {
+        // Test widths sweeping across the wrap boundary of "alpha " + \Code { beta } so that
+        // the leading/trailing 6px InlineSpacers never strand on a separate line from "beta".
+        for col_w in [60.0, 68.0, 74.0, 80.0, 86.0, 92.0, 100.0] {
+            let src = format!(
+                r#"
+                \use std:text/Code
+                \Text(x: 20px, y: 20px, width: {col_w}px, font: \Font(size: 16px)) {{
+                    alpha \let c = \Code(padding_x: 6px) {{ beta }} omega
+                }}
+                "#
+            );
+            let doc = crate::parser::parse_document(&src).expect("parse");
+            let registry = crate::component::ComponentRegistry::standard();
+            let compiled = crate::compiler::CompiledDocument::compile_with_registry(
+                &doc,
+                300.0,
+                300.0,
+                std::path::Path::new("."),
+                &crate::compiler::module::FsResolver,
+                &registry,
+            )
+            .expect("compile");
+            let c = compiled
+                .layout()
+                .nodes
+                .iter()
+                .find(|n| n.var_name.as_deref() == Some("c"))
+                .expect("code node");
+            assert_eq!(
+                c.fragments.len(),
+                1,
+                "single-word \\Code {{ beta }} with \\InlineGlue must stay on 1 line at width={col_w}, got fragments: {:?}",
+                c.fragments
+            );
+        }
     }
 }
 

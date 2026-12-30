@@ -1,0 +1,6 @@
+// DirectedType Standard Component Library: InlineGlue
+// Zero-width non-breaking Word Joiner (U+2060) span that prevents line breaks between adjacent inline items.
+
+\export \Span InlineGlue() {
+    \("\u{2060}")
+}

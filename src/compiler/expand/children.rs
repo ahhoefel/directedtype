@@ -1720,6 +1720,7 @@ pub(super) fn expand_span_consumer_children(
     doc: &mut ExpandedDocument,
     node_fonts: &mut HashMap<NodeId, NodeId>,
     all_children_ids: &mut Vec<NodeId>,
+    inline_port_offset: usize,
 ) -> Result<(String, Vec<TextSpan>, Vec<InlineBoxSpan>, Vec<(String, Expr)>), CompileError> {
     let num_consumer_children = consumer_child_entries.len();
     let mut full_text = String::new();
@@ -1769,7 +1770,7 @@ pub(super) fn expand_span_consumer_children(
                 ie.expr.clone()
             };
             let wrapped = super::text_flow::wrap_inline_str(rewritten, ie.span);
-            let port_name = format!("__inline_{}", span_inline_ports.len());
+            let port_name = format!("__inline_{}", inline_port_offset + span_inline_ports.len());
             span_inline_ports.push((port_name.clone(), wrapped));
             let pos = full_text.len();
             span_text_spans.push(

@@ -584,10 +584,10 @@ impl ShapedTextEntry {
             if prep.has_explicit_breaks {
                 return normalize_knuth_plass_copy_text(slice);
             }
-            return slice.to_string();
+            return slice.replace('\u{2060}', "");
         }
 
-        self.shaped_text[clamped_shaped].to_string()
+        self.shaped_text[clamped_shaped].replace('\u{2060}', "")
     }
 
     /// Finds all non-overlapping matches of `query` in this text node, returning exact byte
@@ -705,11 +705,12 @@ impl ShapedTextEntry {
 
         while i < raw_chars.len() {
             let (b_start, b_end, ch) = raw_chars[i];
+            // Always ignore invisible Unicode Word Joiners (U+2060, e.g. from \InlineGlue or \=)
+            if ch == '\u{2060}' {
+                i += 1;
+                continue;
+            }
             if has_explicit_breaks {
-                if ch == '\u{2060}' {
-                    i += 1;
-                    continue;
-                }
                 // Rejoin auto-hyphenated line break (`-\n` or `-\u{2060}\n`)
                 if ch == '-' {
                     if i + 1 < raw_chars.len() && raw_chars[i + 1].2 == '\n' {
@@ -742,7 +743,7 @@ impl ShapedTextEntry {
                 if !pdf_slice.is_empty() {
                     let mut emitted = false;
                     for pch in pdf_slice.chars() {
-                        if has_explicit_breaks && pch == '\u{2060}' {
+                        if pch == '\u{2060}' {
                             continue;
                         }
                         clean_chars.push(pch);
@@ -2287,5 +2288,28 @@ mod tests {
             .match_scroll_target(kp_matches[0])
             .expect("expected scroll target for match");
         assert!(target.static_rect.y >= 85.0 && target.static_rect.width > 10.0);
+    }
+
+    #[test]
+    fn test_selection_and_find_strip_inline_glue_word_joiners() {
+        let src = r#"
+            \use std:text/Code
+            \Text(x: 20px, y: 20px, font: \Font(size: 16px)) {
+                Call \Code { render_frame } now
+            }
+        "#;
+        let (compiled, renderer) = compile_and_render(src, 400.0, 100.0);
+        let cache = renderer.shaped_texts();
+
+        let all = cache.select_all_document().expect("select all");
+        let copied = cache.selected_text(all);
+        assert_eq!(
+            copied, "Call render_frame now",
+            "clipboard text across \\Code must not contain U+2060 glue characters"
+        );
+
+        let matches = cache.find_all("Call render_frame now", FindOptions { case_sensitive: true });
+        assert_eq!(matches.len(), 1, "Find should match across \\InlineGlue cleanly");
+        assert!(!cache.match_rects(matches[0], compiled.layout()).is_empty());
     }
 }

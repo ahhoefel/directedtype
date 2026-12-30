@@ -21,6 +21,9 @@ pub struct SpanRenderKey {
     pub color: Option<String>,
     pub underline: bool,
     pub bg_color: Option<String>,
+    pub bg_outset_x: Option<u64>,
+    pub bg_outset_y: Option<u64>,
+    pub bg_radius: Option<u64>,
     pub font_size: Option<u64>,
     pub font_weight: Option<u64>,
     pub font_family: Option<String>,
@@ -836,8 +839,14 @@ pub fn build_scene(
                     .and_then(|v| v.as_f64())
                     .unwrap_or(0.0);
 
+                let span_backgrounds = crate::compiler::text::collect_span_backgrounds(
+                    layout,
+                    &resolved_spans,
+                    &resolved_boxes,
+                );
+
                 // Build span render keys to detect hover/style changes
-                let mut span_keys = Vec::with_capacity(resolved_spans.len());
+                let mut span_keys = Vec::with_capacity(resolved_spans.len() + span_backgrounds.len());
                 for span in &resolved_spans {
                     let mut color_str = span.style.color.clone();
                     let mut underline = span.style.underline;
@@ -877,12 +886,32 @@ pub fn build_scene(
                         color: color_str,
                         underline,
                         bg_color: bg_str,
+                        bg_outset_x: span.style.bg_outset_x.map(|v| v.to_bits()),
+                        bg_outset_y: span.style.bg_outset_y.map(|v| v.to_bits()),
+                        bg_radius: span.style.bg_radius.map(|v| v.to_bits()),
                         font_size: span.style.font_size.map(|v| v.to_bits()),
                         font_weight: span.style.font_weight.map(|v| v.to_bits()),
                         font_family: span.style.font_family.clone(),
                         italic: span.style.italic,
                         small_caps: span.style.small_caps,
                         baseline_shift: span.style.baseline_shift.to_bits(),
+                    });
+                }
+                for sbg in &span_backgrounds {
+                    span_keys.push(SpanRenderKey {
+                        range: sbg.node_id.0..sbg.node_id.0,
+                        color: None,
+                        underline: false,
+                        bg_color: Some(sbg.bg_color.clone()),
+                        bg_outset_x: Some(sbg.outset_x.to_bits()),
+                        bg_outset_y: Some(sbg.outset_y.to_bits()),
+                        bg_radius: Some(sbg.radius.to_bits()),
+                        font_size: None,
+                        font_weight: None,
+                        font_family: None,
+                        italic: false,
+                        small_caps: None,
+                        baseline_shift: 0,
                     });
                 }
 
@@ -1150,37 +1179,30 @@ pub fn build_scene(
                 };
 
                 // Draw any span background highlights (e.g. focused_bg on links or bg on \Code) in local coordinates
-                for span in &resolved_spans {
-                    if let Some(child_id) = span.node_id {
-                        if let Some(child_node) = layout.get_node(child_id) {
-                            let bg_opt = child_node
-                                .properties
-                                .get("current_bg")
-                                .or_else(|| child_node.properties.get("bg"))
-                                .and_then(|v| v.as_str())
-                                .or(span.style.bg_color.as_deref());
-                            if let Some(bg_str) = bg_opt {
-                                let bg_color = parse_color(bg_str);
-                                if bg_color.components[3] > 0.0 {
-                                    for frag in &child_node.fragments {
-                                        let local_x = frag.x - node.rect.x;
-                                        let local_y = frag.y - (node.rect.y + y_offset);
-                                        let pad_rect = Rect::new(
-                                            local_x - 2.0,
-                                            local_y,
-                                            local_x + frag.width + 2.0,
-                                            local_y + frag.height,
-                                        );
-                                        let rounded = RoundedRect::from_rect(pad_rect, 4.0);
-                                        local_scene.fill(
-                                            Fill::NonZero,
-                                            Affine::IDENTITY,
-                                            Brush::Solid(bg_color),
-                                            None,
-                                            &rounded,
-                                        );
-                                    }
+                for sbg in &span_backgrounds {
+                    if let Some(child_node) = layout.get_node(sbg.node_id) {
+                        let bg_color = parse_color(&sbg.bg_color);
+                        if bg_color.components[3] > 0.0 {
+                            for frag in &child_node.fragments {
+                                let local_x = frag.x - node.rect.x;
+                                let local_y = frag.y - (node.rect.y + y_offset);
+                                let pad_rect = Rect::new(
+                                    local_x - sbg.outset_x,
+                                    local_y - sbg.outset_y,
+                                    local_x + frag.width + sbg.outset_x,
+                                    local_y + frag.height + sbg.outset_y,
+                                );
+                                if pad_rect.width() <= 0.0 || pad_rect.height() <= 0.0 {
+                                    continue;
                                 }
+                                let rounded = RoundedRect::from_rect(pad_rect, sbg.radius);
+                                local_scene.fill(
+                                    Fill::NonZero,
+                                    Affine::IDENTITY,
+                                    Brush::Solid(bg_color),
+                                    None,
+                                    &rounded,
+                                );
                             }
                         }
                     }
@@ -1288,11 +1310,16 @@ pub fn build_scene(
                                 }
 
                                 if min_gx < max_gx {
+                                    let (ul_top, ul_h) =
+                                        crate::compiler::text::compute_underline_geometry(
+                                            &run,
+                                            gy as f64,
+                                        );
                                     let underline_rect = vello::kurbo::Rect::new(
                                         min_gx as f64,
-                                        gy as f64 + 2.0,
+                                        ul_top,
                                         max_gx as f64,
-                                        gy as f64 + 3.2,
+                                        ul_top + ul_h,
                                     );
                                     local_scene.fill(
                                         Fill::NonZero,

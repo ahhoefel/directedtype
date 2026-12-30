@@ -18,8 +18,17 @@ pub struct ParserCursor<'a> {
 pub enum SlotMode {
     /// In a component definition: text is forbidden, top-level declarations like \state and \env are allowed
     ComponentDef,
+    /// In a \Span definition: like ComponentDef, plus inline interpolations `\(...)` are allowed
+    SpanDef,
     /// In an element content slot: text is allowed, \state and \env are forbidden
     ContentSlot,
+}
+
+impl SlotMode {
+    #[inline]
+    fn is_def_body(self) -> bool {
+        matches!(self, SlotMode::ComponentDef | SlotMode::SpanDef)
+    }
 }
 
 impl<'a> ParserCursor<'a> {
@@ -395,7 +404,7 @@ impl<'a> ParserCursor<'a> {
                         }
                     }
                 }
-                if mode == SlotMode::ComponentDef {
+                if mode.is_def_body() {
                     text_start = self.pos;
                 }
                 continue;
@@ -412,14 +421,14 @@ impl<'a> ParserCursor<'a> {
                 if self.source[self.pos..].starts_with("*/") {
                     self.pos += 2;
                 }
-                if mode == SlotMode::ComponentDef {
+                if mode.is_def_body() {
                     text_start = self.pos;
                 }
                 continue;
             }
 
-            // In ComponentDef mode, skip whitespace between items
-            if mode == SlotMode::ComponentDef {
+            // In ComponentDef / SpanDef mode, skip whitespace between items
+            if mode.is_def_body() {
                 let first_char = rem.chars().next().unwrap();
                 if first_char.is_whitespace() {
                     self.pos += first_char.len_utf8();
@@ -467,6 +476,19 @@ impl<'a> ParserCursor<'a> {
                         raw_buf.push_str("\u{2060}-\u{2060}");
                         self.pos += 2;
                         continue;
+                    } else if let Some(after_u) = after_backslash.strip_prefix("u{") {
+                        if let Some(close_pos) = after_u.find('}') {
+                            let hex = &after_u[..close_pos];
+                            if !hex.is_empty() && hex.len() <= 6 {
+                                if let Ok(code) = u32::from_str_radix(hex, 16) {
+                                    if let Some(ch) = char::from_u32(code) {
+                                        raw_buf.push(ch);
+                                        self.pos += 3 + close_pos + 1;
+                                        continue;
+                                    }
+                                }
+                            }
+                        }
                     } else if after_backslash.starts_with('|') {
                         while raw_buf
                             .chars()
@@ -568,6 +590,45 @@ impl<'a> ParserCursor<'a> {
                         text_start = self.pos;
                         continue;
                     }
+                } else if mode == SlotMode::SpanDef && after_backslash.starts_with('(') {
+                    let bs_start = self.pos;
+                    self.reset_pos(self.pos + 1);
+                    let open_span = self.consume_token(&Token::LParen)?;
+                    if matches!(self.peek_token()?, Some((Token::RParen, _))) {
+                        let close_span = self.consume_token(&Token::RParen)?;
+                        return Err(ParseError::Custom {
+                            message: "Empty inline interpolation '\\()' requires an expression"
+                                .to_string(),
+                            span: self.span(bs_start, close_span.end),
+                        });
+                    }
+                    let expr = crate::parser::expr::parse_expr(self)?;
+                    let close_span = match self.peek_token()?.cloned() {
+                        Some((Token::RParen, _)) => self.consume_token(&Token::RParen)?,
+                        Some((other, span)) => {
+                            return Err(ParseError::UnexpectedToken {
+                                expected: "')' to close inline interpolation '\\(...)'"
+                                    .to_string(),
+                                found: other.to_string(),
+                                span,
+                            });
+                        }
+                        None => {
+                            return Err(ParseError::UnclosedDelimiter {
+                                delimiter: ')',
+                                open_span,
+                            });
+                        }
+                    };
+                    let span = self.span(bs_start, close_span.end);
+                    items.push(ContentItem::InlineExpr(InlineExpr {
+                        expr,
+                        span,
+                        pre_rewritten: false,
+                    }));
+                    self.reset_pos(close_span.end);
+                    text_start = self.pos;
+                    continue;
                 } else if after_backslash.starts_with('(') {
                     let span = self.span(self.pos, self.pos + 2.min(rem.len()));
                     return Err(ParseError::Custom {
@@ -615,8 +676,8 @@ impl<'a> ParserCursor<'a> {
                 }
             }
 
-            // In ComponentDef mode, any non-whitespace, non-backslash character is illegal raw text!
-            if mode == SlotMode::ComponentDef {
+            // In ComponentDef / SpanDef mode, any non-whitespace, non-backslash character is illegal raw text!
+            if mode.is_def_body() {
                 let mut end = self.pos;
                 while end < self.source.len() {
                     let c = self.source[end..].chars().next().unwrap();

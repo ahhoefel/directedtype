@@ -444,6 +444,25 @@ pub(super) fn finalize_span_component_ports(
             own_style.bg_color = Some(c.clone());
         }
     }
+    let lit_f64 = |expr: &Expr| -> Option<f64> {
+        match expr {
+            Expr::Literal(Literal::Distance(d, _, _)) | Expr::Literal(Literal::Float(d, _)) => {
+                Some(*d)
+            }
+            Expr::Literal(Literal::Integer(i, _)) => Some(*i as f64),
+            _ => None,
+        }
+    };
+    let outset_both = rewritten_ports.get("bg_outset").and_then(lit_f64);
+    own_style.bg_outset_x = rewritten_ports
+        .get("bg_outset_x")
+        .and_then(lit_f64)
+        .or(outset_both);
+    own_style.bg_outset_y = rewritten_ports
+        .get("bg_outset_y")
+        .and_then(lit_f64)
+        .or(outset_both);
+    own_style.bg_radius = rewritten_ports.get("bg_radius").and_then(lit_f64);
     if let Some(ul_expr) = rewritten_ports
         .get("underline")
         .or_else(|| rewritten_ports.get("current_underline"))
@@ -506,6 +525,15 @@ pub(super) fn finalize_span_component_ports(
         }
         if sub_span.style.bg_color.is_none() {
             sub_span.style.bg_color = own_style.bg_color.clone();
+        }
+        if sub_span.style.bg_outset_x.is_none() {
+            sub_span.style.bg_outset_x = own_style.bg_outset_x;
+        }
+        if sub_span.style.bg_outset_y.is_none() {
+            sub_span.style.bg_outset_y = own_style.bg_outset_y;
+        }
+        if sub_span.style.bg_radius.is_none() {
+            sub_span.style.bg_radius = own_style.bg_radius;
         }
         if !sub_span.style.underline && own_style.underline {
             sub_span.style.underline = true;

@@ -1061,10 +1061,13 @@ pub fn validate_registered_component_def(
     if comp_def.kind == ComponentKind::Span {
         for item in &comp_def.body {
             match item {
-                ContentItem::Node(elem) if elem.name.as_str() != "Children" => {
+                ContentItem::Node(elem)
+                    if elem.name.as_str() != "Children"
+                        && !super::text_flow::is_allowed_in_single_text(elem, registry) =>
+                {
                     return Err(CompileError::Custom {
                         message: format!(
-                            "Visual component or primitive '\\{}' is not allowed inside a \\Span definition ('{}'); \\Span bodies may only contain port/environment directives and \\Children",
+                            "Visual component or primitive '\\{}' is not allowed inside a \\Span definition ('{}'); \\Span bodies may only contain port/environment directives, inline \\Span/\\InlineBox elements, and \\Children",
                             elem.name.as_str(),
                             comp_def.name.as_str()
                         ),
@@ -1075,10 +1078,11 @@ pub fn validate_registered_component_def(
                     if let Some(LetValue::Node(elem)) = &l.value {
                         if !matches!(elem.name.as_str(), "Font" | "TextBounds" | "Shadow")
                             && !elem.name.as_str().ends_with("Style")
+                            && !super::text_flow::is_inline_element(elem, registry)
                         {
                             return Err(CompileError::Custom {
                                 message: format!(
-                                    "Visual component or primitive '\\{}' is not allowed inside a \\Span definition ('{}'); \\Span bodies may only contain port/environment directives and \\Children",
+                                    "Visual component or primitive '\\{}' is not allowed inside a \\Span definition ('{}'); \\Span bodies may only contain port/environment directives, inline \\Span/\\InlineBox elements, and \\Children",
                                     elem.name.as_str(),
                                     comp_def.name.as_str()
                                 ),
@@ -1087,19 +1091,10 @@ pub fn validate_registered_component_def(
                         }
                     }
                 }
-                ContentItem::InlineExpr(ie) => {
-                    return Err(CompileError::Custom {
-                        message: format!(
-                            "Inline interpolation '\\(...)' is not allowed directly inside a \\Span definition ('{}'); \\Span bodies may only contain port/environment directives and \\Children",
-                            comp_def.name.as_str()
-                        ),
-                        span: ie.span,
-                    });
-                }
                 ContentItem::Text(chunk) if !chunk.text.trim().is_empty() => {
                     return Err(CompileError::Custom {
                         message: format!(
-                            "Literal text is not allowed directly inside a \\Span definition ('{}'); \\Span bodies may only contain port/environment directives and \\Children",
+                            "Literal text is not allowed directly inside a \\Span definition ('{}'); use \\(\"...\") or \\Children",
                             comp_def.name.as_str()
                         ),
                         span: chunk.span,

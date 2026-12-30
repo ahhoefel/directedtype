@@ -1523,6 +1523,26 @@ pub fn project_inline_fragments(layout: &mut ResolvedLayout) {
                             span.style.bg_color = Some(bg.to_string());
                         }
                     }
+                    let outset_both = snode.properties.get("bg_outset").and_then(|v| v.as_f64());
+                    if let Some(ox) = snode
+                        .properties
+                        .get("bg_outset_x")
+                        .and_then(|v| v.as_f64())
+                        .or(outset_both)
+                    {
+                        span.style.bg_outset_x = Some(ox);
+                    }
+                    if let Some(oy) = snode
+                        .properties
+                        .get("bg_outset_y")
+                        .and_then(|v| v.as_f64())
+                        .or(outset_both)
+                    {
+                        span.style.bg_outset_y = Some(oy);
+                    }
+                    if let Some(br) = snode.properties.get("bg_radius").and_then(|v| v.as_f64()) {
+                        span.style.bg_radius = Some(br);
+                    }
                     if let Some(u) = snode
                         .properties
                         .get("current_underline")

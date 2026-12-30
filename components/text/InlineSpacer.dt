@@ -1,0 +1,11 @@
+// DirectedType Standard Component Library: InlineSpacer
+// Zero-height atomic inline spacer box (\InlineBox) that reserves horizontal advance width in prose flow.
+
+\export \InlineBox InlineSpacer(
+    x: Distance,
+    y: Distance,
+    width: Distance
+) {
+    \alias height: Distance = 0px;
+    \alias baseline_offset: Distance = 0px;
+}

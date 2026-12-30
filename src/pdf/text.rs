@@ -424,53 +424,53 @@ pub(super) fn draw_text_node(
     };
 
     // 1. Pre-glyph span background highlights (`bg` / `current_bg`)
-    for span in &resolved_spans {
-        if let Some(child_id) = span.node_id {
-            if let Some(child_node) = layout.get_node(child_id) {
-                let bg_opt = child_node
-                    .properties
-                    .get("current_bg")
-                    .or_else(|| child_node.properties.get("bg"))
-                    .and_then(|v| v.as_str())
-                    .or(span.style.bg_color.as_deref());
-                if let Some(bg_str) = bg_opt {
-                    let bg_rgba = parse_color_rgba8(bg_str);
-                    if bg_rgba.a > 0 {
-                        let (bg_rgb, bg_alpha) = rgba_to_krilla(bg_rgba);
-                        for frag in &child_node.fragments {
-                            // `frag` is already in un-sliced document layout coordinates (`node.rect.y + full_y_offset + line_coord`).
-                            // Translate to active page coordinates cleanly:
-                            let fx = frag.x + node_offset.0;
-                            let fy = if slice_spec.is_some_and(|s| s.line_range.start > 0) {
-                                frag.y - full_y_offset
-                                    + (origin_y - node.rect.y)
-                            } else {
-                                frag.y + node_offset.1
-                            };
+    let span_backgrounds = crate::compiler::text::collect_span_backgrounds(
+        layout,
+        &resolved_spans,
+        &resolved_boxes,
+    );
+    for sbg in &span_backgrounds {
+        if let Some(child_node) = layout.get_node(sbg.node_id) {
+            let bg_rgba = parse_color_rgba8(&sbg.bg_color);
+            if bg_rgba.a > 0 {
+                let (bg_rgb, bg_alpha) = rgba_to_krilla(bg_rgba);
+                let r = sbg.radius;
+                for frag in &child_node.fragments {
+                    // `frag` is already in un-sliced document layout coordinates (`node.rect.y + full_y_offset + line_coord`).
+                    // Translate to active page coordinates cleanly:
+                    let fx = frag.x + node_offset.0;
+                    let fy = if slice_spec.is_some_and(|s| s.line_range.start > 0) {
+                        frag.y - full_y_offset + (origin_y - node.rect.y)
+                    } else {
+                        frag.y + node_offset.1
+                    };
 
-                            if let (Some(ymin), Some(ymax)) = (active_y_min, active_y_max) {
-                                let mid_y = fy + frag.height * 0.5;
-                                if mid_y < ymin || mid_y > ymax {
-                                    continue;
-                                }
-                            }
-
-                            if let Some(bg_path) = build_rect_path(
-                                fx - 2.0,
-                                fy,
-                                frag.width + 4.0,
-                                frag.height,
-                                (4.0, 4.0, 4.0, 4.0),
-                            ) {
-                                surface.set_fill(Some(Fill {
-                                    paint: bg_rgb.into(),
-                                    opacity: bg_alpha,
-                                    rule: FillRule::NonZero,
-                                }));
-                                surface.set_stroke(None);
-                                surface.draw_path(&bg_path);
-                            }
+                    if let (Some(ymin), Some(ymax)) = (active_y_min, active_y_max) {
+                        let mid_y = fy + frag.height * 0.5;
+                        if mid_y < ymin || mid_y > ymax {
+                            continue;
                         }
+                    }
+
+                    let bw = frag.width + 2.0 * sbg.outset_x;
+                    let bh = frag.height + 2.0 * sbg.outset_y;
+                    if bw <= 0.0 || bh <= 0.0 {
+                        continue;
+                    }
+                    if let Some(bg_path) = build_rect_path(
+                        fx - sbg.outset_x,
+                        fy - sbg.outset_y,
+                        bw,
+                        bh,
+                        (r, r, r, r),
+                    ) {
+                        surface.set_fill(Some(Fill {
+                            paint: bg_rgb.into(),
+                            opacity: bg_alpha,
+                            rule: FillRule::NonZero,
+                        }));
+                        surface.set_stroke(None);
+                        surface.draw_path(&bg_path);
                     }
                 }
             }
@@ -623,13 +623,17 @@ pub(super) fn draw_text_node(
                 false,
             );
 
-            // Post-glyph underline matching `scene.rs:1035-1065`
+            // Post-glyph underline using shared font-metric geometry
             if glyph_run.style().underline.is_some() && min_gx < max_gx {
+                let (ul_top, ul_h) = crate::compiler::text::compute_underline_geometry(
+                    &run,
+                    underline_gy as f64,
+                );
                 if let Some(ul_rect) = Rect::from_ltrb(
                     min_gx,
-                    underline_gy + 2.0,
+                    ul_top as f32,
                     max_gx,
-                    underline_gy + 3.2,
+                    (ul_top + ul_h) as f32,
                 ) {
                     let mut pb = PathBuilder::new();
                     pb.push_rect(ul_rect);

@@ -137,7 +137,12 @@ pub fn parse_component_def(cursor: &mut ParserCursor<'_>) -> Result<ComponentDef
     };
 
     let is_builtin = kind == crate::ast::ComponentKind::BuiltIn;
-    let slot = cursor.parse_content_slot_mode(SlotMode::ComponentDef, |c| {
+    let slot_mode = if kind == crate::ast::ComponentKind::Span {
+        SlotMode::SpanDef
+    } else {
+        SlotMode::ComponentDef
+    };
+    let slot = cursor.parse_content_slot_mode(slot_mode, |c| {
         parse_content_item(c, true, is_builtin)
     })?;
 

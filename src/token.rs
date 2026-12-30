@@ -169,6 +169,26 @@ pub enum Token {
                     Some('"') => unescaped.push('"'),
                     Some('-') => unescaped.push('\u{00AD}'),
                     Some('=') => unescaped.push_str("\u{2060}-\u{2060}"),
+                    Some('u') => {
+                        let rest = chars.as_str();
+                        if let Some(after_brace) = rest.strip_prefix('{') {
+                            if let Some(close_pos) = after_brace.find('}') {
+                                let hex = &after_brace[..close_pos];
+                                if !hex.is_empty() && hex.len() <= 6 {
+                                    if let Ok(code) = u32::from_str_radix(hex, 16) {
+                                        if let Some(ch) = char::from_u32(code) {
+                                            unescaped.push(ch);
+                                            for _ in 0..(close_pos + 2) {
+                                                chars.next();
+                                            }
+                                            continue;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        unescaped.push('u');
+                    }
                     Some(other) => unescaped.push(other),
                     None => unescaped.push('\\'),
                 }

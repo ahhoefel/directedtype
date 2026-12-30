@@ -83,6 +83,7 @@ struct ComponentExpander<'a> {
     span_text_spans: Vec<TextSpan>,
     span_inline_boxes: Vec<InlineBoxSpan>,
     span_inline_ports: Vec<(String, Expr)>,
+    span_children_expanded: bool,
     body_pagination_node_id: Option<NodeId>,
     body_in_unbreakable_flow_container: Option<&'a str>,
 }
@@ -203,6 +204,7 @@ impl<'a> ComponentExpander<'a> {
             span_text_spans: Vec::new(),
             span_inline_boxes: Vec::new(),
             span_inline_ports: Vec::new(),
+            span_children_expanded: false,
             body_pagination_node_id: None,
             body_in_unbreakable_flow_container: ctx.in_unbreakable_flow_container,
         }))
@@ -1661,6 +1663,179 @@ impl<'a> ComponentExpander<'a> {
         )?;
         self.all_children_ids.push(body_id);
         self.last_child_id = Some(body_id);
+        if self.schema.is_span_def {
+            self.accumulate_span_body_child(body_id);
+        }
+        Ok(())
+    }
+
+    fn accumulate_span_body_child(&mut self, child_id: NodeId) {
+        let comp_node_id = self.ctx.comp_node_id;
+        let full_text = self.span_full_text.get_or_insert_with(String::new);
+
+        if self.doc.nodes[child_id.0].name == "Font" {
+            self.node_fonts.insert(child_id, child_id);
+            return;
+        }
+        if self.doc.nodes[child_id.0].name == "Deposit" {
+            let off = full_text.len();
+            self.doc.nodes[comp_node_id.0]
+                .inline_deposits
+                .push((child_id, off));
+            return;
+        }
+        if self.doc.nodes[child_id.0].is_inline_box {
+            let ib_byte = full_text.len();
+            self.span_inline_boxes.push(InlineBoxSpan {
+                node_id: child_id,
+                index: ib_byte,
+                width: 0.0,
+                height: 0.0,
+                baseline_offset: 0.0,
+                parent_span_ids: vec![comp_node_id],
+            });
+            for dep_id in super::text_flow::collect_subtree_deposit_ids(self.doc, child_id) {
+                self.doc.nodes[comp_node_id.0]
+                    .inline_deposits
+                    .push((dep_id, ib_byte));
+            }
+            return;
+        }
+
+        let child_text = self.doc.nodes[child_id.0]
+            .text_content
+            .clone()
+            .unwrap_or_default();
+        let start = full_text.len();
+        full_text.push_str(&child_text);
+        let end = full_text.len();
+
+        for mut sub_ib in self.doc.nodes[child_id.0].inline_boxes.clone() {
+            sub_ib.index += start;
+            sub_ib.push_parent_span(comp_node_id);
+            self.span_inline_boxes.push(sub_ib);
+        }
+        let child_deposits = self.doc.nodes[child_id.0].inline_deposits.clone();
+        for (dep_id, off) in child_deposits {
+            self.doc.nodes[comp_node_id.0]
+                .inline_deposits
+                .push((dep_id, start + off));
+        }
+
+        if !self.doc.nodes[child_id.0].text_spans.is_empty() {
+            let sub_spans = self.doc.nodes[child_id.0].text_spans.clone();
+            for mut sub_span in sub_spans {
+                sub_span.range = (start + sub_span.range.start)..(start + sub_span.range.end);
+                sub_span.push_parent_node(comp_node_id);
+                self.span_text_spans.push(sub_span);
+            }
+        } else if start < end {
+            let mut sub_span = TextSpan::new(start..end).with_node(child_id);
+            sub_span.push_parent_node(comp_node_id);
+            self.span_text_spans.push(sub_span);
+        }
+    }
+
+    fn expand_span_body_inline_expr(
+        &mut self,
+        ie: &crate::ast::InlineExpr,
+    ) -> Result<(), CompileError> {
+        let rewritten = {
+            let scope_borrow = self.local_scope.borrow();
+            let inst_borrow = self.instantiated_children_ids.borrow();
+            let scope_ctx = ScopeContext::from_instance(
+                self.ctx,
+                &self.doc.nodes,
+                &scope_borrow,
+                &self.internal_body_env_scope,
+                self.node_fonts,
+                &inst_borrow,
+            )
+            .with_children(&inst_borrow, self.num_consumer_children)
+            .with_shadowed_ports(Some(&self.schema.comp_shadowed_ports))
+            .with_enclosing_component(Some(self.ctx.comp_node_id))
+            .with_self_target(SelfTarget::ComponentDirective(self.ctx.comp_node_id))
+            .with_comp_state(
+                Some(&self.comp_ports),
+                Some(&self.schema.declared_state_names),
+            );
+            rewrite_expr(&ie.expr, &scope_ctx)?
+        };
+        let full_text = self.span_full_text.get_or_insert_with(String::new);
+        if let Expr::Literal(Literal::String(s, _)) = rewritten {
+            let start = full_text.len();
+            full_text.push_str(&s);
+            let end = full_text.len();
+            if start < end {
+                self.span_text_spans
+                    .push(TextSpan::new(start..end).with_node(self.ctx.comp_node_id));
+            }
+        } else {
+            let wrapped = super::text_flow::wrap_inline_str(rewritten, ie.span);
+            let port_name = format!("__inline_{}", self.span_inline_ports.len());
+            self.span_inline_ports.push((port_name.clone(), wrapped));
+            let pos = full_text.len();
+            self.span_text_spans.push(
+                TextSpan::new(pos..pos)
+                    .with_node(self.ctx.comp_node_id)
+                    .with_dynamic_text_port(self.ctx.comp_node_id, port_name),
+            );
+        }
+        Ok(())
+    }
+
+    fn expand_span_children_at_cursor(&mut self) -> Result<(), CompileError> {
+        self.sync_consumer_children_env_scope()?;
+        let span_ctx = InstanceContext {
+            comp_node_id: self.ctx.comp_node_id,
+            parent_id: self.ctx.parent_id,
+            parent_name: self.ctx.parent_name,
+            prev_sibling_id: self.ctx.prev_sibling_id,
+            has_next_sibling: self.ctx.has_next_sibling,
+            parent_ports: self.ctx.parent_ports,
+            top_level_scope: self.ctx.top_level_scope,
+            ambient_authored_ports: self.ctx.ambient_authored_ports,
+            enclosing_component_id: self.ctx.enclosing_component_id,
+            enclosing_num_children: self.ctx.enclosing_num_children,
+            enclosing_instantiated_children: self.ctx.enclosing_instantiated_children,
+            shadowed_ports: self.ctx.shadowed_ports,
+            enums: self.ctx.enums,
+            active_scope_id: self.ctx.active_scope_id,
+            consumer_children: self.ctx.consumer_children,
+            in_page_template: self.ctx.in_page_template,
+            in_paged_flow: self.ctx.in_paged_flow,
+            in_unbreakable_flow_container: self.body_in_unbreakable_flow_container,
+        };
+        let port_offset = self.span_inline_ports.len();
+        let prev_deposits = self.doc.nodes[self.ctx.comp_node_id.0].inline_deposits.len();
+        let (child_text, child_spans, child_ibs, child_ports) = expand_span_consumer_children(
+            &span_ctx,
+            self.comp_def,
+            &self.comp_scope_ports,
+            &self.consumer_child_entries,
+            &self.children_env_scope,
+            self.registry,
+            self.doc,
+            self.node_fonts,
+            &mut self.all_children_ids,
+            port_offset,
+        )?;
+        let full_text = self.span_full_text.get_or_insert_with(String::new);
+        let start = full_text.len();
+        for dep in &mut self.doc.nodes[self.ctx.comp_node_id.0].inline_deposits[prev_deposits..] {
+            dep.1 += start;
+        }
+        full_text.push_str(&child_text);
+        for mut sp in child_spans {
+            sp.range = (start + sp.range.start)..(start + sp.range.end);
+            self.span_text_spans.push(sp);
+        }
+        for mut ib in child_ibs {
+            ib.index += start;
+            self.span_inline_boxes.push(ib);
+        }
+        self.span_inline_ports.extend(child_ports);
+        self.span_children_expanded = true;
         Ok(())
     }
 
@@ -1695,7 +1870,9 @@ impl<'a> ComponentExpander<'a> {
             in_paged_flow: self.ctx.in_paged_flow,
             in_unbreakable_flow_container: self.body_in_unbreakable_flow_container,
         };
-        if !self.schema.is_span_def {
+        if self.schema.is_span_def {
+            self.expand_span_children_at_cursor()?;
+        } else {
             expand_block_consumer_children(
                 &body_ctx,
                 self.comp_def,
@@ -1792,6 +1969,19 @@ impl<'a> ComponentExpander<'a> {
                             .insert(alias_binding.name.name, LexicalBinding::Expr(rewritten));
                     }
                 }
+                ComponentBodyItem::InlineExpr(ie) if self.schema.is_span_def => {
+                    self.expand_span_body_inline_expr(ie)?;
+                }
+                ComponentBodyItem::Text(t) if self.schema.is_span_def => {
+                    let full_text = self.span_full_text.get_or_insert_with(String::new);
+                    let start = full_text.len();
+                    full_text.push_str(&t.text);
+                    let end = full_text.len();
+                    if start < end {
+                        self.span_text_spans
+                            .push(TextSpan::new(start..end).with_node(self.ctx.comp_node_id));
+                    }
+                }
                 ComponentBodyItem::State(_)
                 | ComponentBodyItem::Text(_)
                 | ComponentBodyItem::InlineExpr(_)
@@ -1800,42 +1990,10 @@ impl<'a> ComponentExpander<'a> {
             }
         }
 
-        if self.schema.is_span_def {
-            let span_ctx = InstanceContext {
-                comp_node_id: self.ctx.comp_node_id,
-                parent_id: self.ctx.parent_id,
-                parent_name: self.ctx.parent_name,
-                prev_sibling_id: self.ctx.prev_sibling_id,
-                has_next_sibling: self.ctx.has_next_sibling,
-                parent_ports: self.ctx.parent_ports,
-                top_level_scope: self.ctx.top_level_scope,
-                ambient_authored_ports: self.ctx.ambient_authored_ports,
-                enclosing_component_id: self.ctx.enclosing_component_id,
-                enclosing_num_children: self.ctx.enclosing_num_children,
-                enclosing_instantiated_children: self.ctx.enclosing_instantiated_children,
-                shadowed_ports: self.ctx.shadowed_ports,
-                enums: self.ctx.enums,
-                active_scope_id: self.ctx.active_scope_id,
-                consumer_children: self.ctx.consumer_children,
-                in_page_template: self.ctx.in_page_template,
-                in_paged_flow: self.ctx.in_paged_flow,
-                in_unbreakable_flow_container: self.body_in_unbreakable_flow_container,
-            };
-            let (full_text, spans, ibs, inline_ports) = expand_span_consumer_children(
-                &span_ctx,
-                self.comp_def,
-                &self.comp_scope_ports,
-                &self.consumer_child_entries,
-                &self.children_env_scope,
-                self.registry,
-                self.doc,
-                self.node_fonts,
-                &mut self.all_children_ids,
-            )?;
-            self.span_full_text = Some(full_text);
-            self.span_text_spans = spans;
-            self.span_inline_boxes = ibs;
-            self.span_inline_ports = inline_ports;
+        if self.schema.is_span_def && !self.span_children_expanded {
+            if self.span_full_text.is_none() || !self.consumer_child_entries.is_empty() {
+                self.expand_span_children_at_cursor()?;
+            }
         }
 
         let local_scope_borrow = self.local_scope.borrow();

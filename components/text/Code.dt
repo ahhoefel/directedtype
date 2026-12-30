@@ -1,12 +1,23 @@
 // DirectedType Standard Component Library: Code
-// Inline monospace code span with optional background highlight and text color.
+// Inline monospace code span with in-flow horizontal padding, background pill, and text color.
+
+\use std:text/InlineSpacer
+\use std:text/InlineGlue
 
 \export \Span Code(
     env font: Font,
     family: String = "monospace",
     bg: Color = #e9e9e9,
-    color: Color = #0f172a
+    color: Color = #0f172a,
+    padding_x: Distance = 0.25em,
+    bg_radius: Distance = 0.25em,
+    bg_outset_x: Distance = 0px,
+    bg_outset_y: Distance = 0px
 ) {
     \env font = \Font(font: parent.font, family: family, size: parent.font.size * 0.9);
+    \InlineSpacer(width: padding_x)
+    \InlineGlue
     \Children
+    \InlineGlue
+    \InlineSpacer(width: padding_x)
 }

@@ -541,33 +541,31 @@ impl CpuRenderer {
         ctx.set_transform(text_transform);
 
         // Draw span background highlights (e.g. \Code bg, focused \Link)
-        for span in &resolved_spans {
-            if let Some(child_id) = span.node_id {
-                if let Some(child_node) = layout.get_node(child_id) {
-                    let bg_opt = child_node
-                        .properties
-                        .get("current_bg")
-                        .or_else(|| child_node.properties.get("bg"))
-                        .and_then(|v| v.as_str())
-                        .or(span.style.bg_color.as_deref());
-                    if let Some(bg_str) = bg_opt {
-                        let bg_rgba = parse_color_rgba8(bg_str);
-                        if bg_rgba.a > 0 {
-                            ctx.set_paint(rgba8_to_color(bg_rgba));
-                            for frag in &child_node.fragments {
-                                let local_x = frag.x - node.rect.x;
-                                let local_y = frag.y - (node.rect.y + y_offset);
-                                let pad_rect = Rect::new(
-                                    local_x - 2.0,
-                                    local_y,
-                                    local_x + frag.width + 2.0,
-                                    local_y + frag.height,
-                                );
-                                let rounded = RoundedRect::from_rect(pad_rect, 4.0)
-                                    .to_path(PATH_TOLERANCE);
-                                ctx.fill_path(&rounded);
-                            }
+        let span_backgrounds = crate::compiler::text::collect_span_backgrounds(
+            layout,
+            &resolved_spans,
+            &resolved_boxes,
+        );
+        for sbg in &span_backgrounds {
+            if let Some(child_node) = layout.get_node(sbg.node_id) {
+                let bg_rgba = parse_color_rgba8(&sbg.bg_color);
+                if bg_rgba.a > 0 {
+                    ctx.set_paint(rgba8_to_color(bg_rgba));
+                    for frag in &child_node.fragments {
+                        let local_x = frag.x - node.rect.x;
+                        let local_y = frag.y - (node.rect.y + y_offset);
+                        let pad_rect = Rect::new(
+                            local_x - sbg.outset_x,
+                            local_y - sbg.outset_y,
+                            local_x + frag.width + sbg.outset_x,
+                            local_y + frag.height + sbg.outset_y,
+                        );
+                        if pad_rect.width() <= 0.0 || pad_rect.height() <= 0.0 {
+                            continue;
                         }
+                        let rounded =
+                            RoundedRect::from_rect(pad_rect, sbg.radius).to_path(PATH_TOLERANCE);
+                        ctx.fill_path(&rounded);
                     }
                 }
             }
@@ -680,11 +678,16 @@ impl CpuRenderer {
                                 gy = vg.y;
                             }
                             if min_gx < max_gx {
+                                let (ul_top, ul_h) =
+                                    crate::compiler::text::compute_underline_geometry(
+                                        &run,
+                                        gy as f64,
+                                    );
                                 let underline_rect = Rect::new(
                                     min_gx as f64,
-                                    gy as f64 + 2.0,
+                                    ul_top,
                                     max_gx as f64,
-                                    gy as f64 + 3.2,
+                                    ul_top + ul_h,
                                 );
                                 ctx.fill_rect(&underline_rect);
                             }
